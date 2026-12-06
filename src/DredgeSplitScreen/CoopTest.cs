@@ -864,6 +864,10 @@ namespace DredgeSplitScreen
                 case "p1noharvest": c = () => !Harvesting(Seat.P1); break;
                 case "p2noharvest": c = () => !Harvesting(Seat.P2); break;
                 case "p1undocked": c = () => !Docked(Seat.P1); break;
+                case "p2undocked": c = () => !Docked(Seat.P2); break;
+                case "p2free": c = () => BoatFree(Seat.P2); break;
+                case "p1free": c = () => BoatFree(Seat.P1); break;
+                case "p1frozen": c = () => !BoatFree(Seat.P1); break;
                 case "p1docked": c = () => Docked(Seat.P1); break;
                 case "p2docked": c = () => Docked(Seat.P2); break;
                 case "running": c = () => GameManager.Instance != null && !GameManager.Instance.IsPaused && Time.timeScale > 0.5f; break;
@@ -1101,6 +1105,14 @@ namespace DredgeSplitScreen
 
         /// <summary>Сколько повреждений (предметы типа DAMAGE) в трюме игрока.</summary>
         private static Vector3? _edgeHome;
+
+        /// <summary>Лодка свободна: не у причала, движение разрешено, физика не заморожена.</summary>
+        private static bool BoatFree(Seat seat)
+        {
+            var b = seat == Seat.P2 ? CoopBoat.Secondary : CoopBoat.Primary;
+            var rb = b == null ? null : b.Controller.GetComponent<Rigidbody>();
+            return b != null && !b.IsDocked && b.Controller.IsMovementAllowed && rb != null && rb.constraints == RigidbodyConstraints.None;
+        }
         private static int[] _notesMark;
 
         /// <summary>Сколько уведомлений сбоку получила половина игрока (счётчик CoopTestNotes).</summary>

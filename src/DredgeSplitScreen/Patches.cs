@@ -243,6 +243,35 @@ namespace DredgeSplitScreen
     }
 
     /// <summary>
+    /// Отчаливание завершается от имени владельца лодки.
+    ///
+    /// Player.Undock подписывает OnUndockSaveComplete на SaveManager.OnSaveComplete
+    /// и сохраняет игру; SaveManager вызывает подписчиков синхронно, изнутри
+    /// сохранения — а сохранение мод выполняет от имени P1 (SaveAsP1Patch). Поэтому
+    /// событие «отчалил» (GameEvents.TogglePlayerDocked(null)), поднятое лодкой P2,
+    /// уходило компонентам P1: у P2 контроллер не снимал заморозку физики с
+    /// причала — лодка «выезжала не полностью» и застревала, а P1 у причала
+    /// получал ложное «отчалил». Найдено в игре владельца 2026-12-06.
+    /// </summary>
+    [HarmonyPatch(typeof(Player), "OnUndockSaveComplete")]
+    internal static class UndockAsOwnerPatch
+    {
+        private static void Prefix(Player __instance, out bool __state)
+        {
+            __state = CoopBoat.IsActive;
+            if (!__state) return;
+            var seat = CoopContext.OwnerOf(__instance) ?? (__instance == CoopBoat.Secondary ? Seat.P2 : Seat.P1);
+            CoopContext.Enter(seat);
+        }
+
+        private static System.Exception Finalizer(System.Exception __exception, bool __state)
+        {
+            if (__state) CoopContext.Exit();
+            return __exception;
+        }
+    }
+
+    /// <summary>
     /// Наборы действий P2 обновляются отдельным проходом.
     ///
     /// DredgeInputManager.Update / LateUpdate обновляют ТРИ набора:

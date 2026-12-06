@@ -1,0 +1,22 @@
+# P2 отчаливает от причала, где стоит и P1: лодка P2 свободна, P1 остаётся у причала замороженным (игра владельца 2026-12-06).
+continue
+waitfor game 120
+wait 3
+coop
+wait 4
+drive p2 5.5 0 3.5 60
+press p2 A 9
+wait 10
+waitfor p2docked 20
+expect p1frozen
+wait 2
+hold p2 B
+wait 2
+release p2 B
+waitfor p2undocked 12
+expect p2free 4
+expect p1frozen
+stick p2 left 0 1
+wait 3
+stick p2 left 0 0
+near
