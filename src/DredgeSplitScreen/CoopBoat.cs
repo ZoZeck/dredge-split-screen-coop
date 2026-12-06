@@ -202,6 +202,7 @@ namespace DredgeSplitScreen
                 CoopHits.Install();
                 CoopWorldEvents.Setup();
                 CoopBoundary.Setup();
+                CoopNearest.Install();
 
                 // Только геймпадные значки у обоих.
                 CoopGamepadOnly.Kick();

@@ -474,6 +474,21 @@ namespace DredgeSplitScreen
                         MoveBoat(me, target);
                     }
                     break;
+                case "spawnmarrow":
+                    {
+                        // spawnmarrow p2: ночная рыба Отмелей в 40 м от лодки игрока, но с целью P1 (как в оригинале).
+                        var seat = a.Length > 1 && a[1] == "p2" ? Seat.P2 : Seat.P1;
+                        var boat = seat == Seat.P2 ? CoopBoat.Secondary : CoopBoat.Primary;
+                        var mm = Object.FindObjectOfType<MonsterManager>();
+                        var cfgs = AccessTools.Field(typeof(MonsterManager), "monsterConfigs").GetValue(mm) as MonsterConfig[];
+                        var cfg = cfgs[0];
+                        var pos = boat.transform.position + boat.transform.forward * 40f;
+                        var go = Object.Instantiate(cfg.monsterData.prefab, pos, Quaternion.identity);
+                        var mon = go.GetComponent<MarrowMonster>();
+                        mon.Init(cfg.monsterData, CoopBoat.Primary, cfg.path);
+                        WinchCore.Log.Info($"[SplitScreen] TEST SPAWNMARROW near {seat} at ({pos.x:F0},{pos.z:F0})");
+                    }
+                    break;
                 case "eventsof":
                     WinchCore.Log.Info($"[SplitScreen] TEST EVENTSOF P1={NameOf(CoopWorldEvents.EventOf(Seat.P1))} P2={NameOf(CoopWorldEvents.EventOf(Seat.P2))} near={CoopWorldEvents.BoatsNear()}");
                     break;
@@ -678,6 +693,8 @@ namespace DredgeSplitScreen
                 case "clockcenter": c = Expect.ClockCentered; break;
                 case "hitonlytarget": c = HitOnlyTarget; break;
                 case "near": c = CoopWorldEvents.BoatsNear; break;
+                case "marrowtarget-p1": c = () => MarrowTarget() == CoopBoat.Primary; break;
+                case "marrowtarget-p2": c = () => MarrowTarget() == CoopBoat.Secondary; break;
                 case "p1warning": c = () => BoundaryWarning(Seat.P1); break;
                 case "p2warning": c = () => BoundaryWarning(Seat.P2); break;
                 case "p1nowarning": c = () => !BoundaryWarning(Seat.P1); break;
@@ -867,6 +884,12 @@ namespace DredgeSplitScreen
 
         /// <summary>Сколько повреждений (предметы типа DAMAGE) в трюме игрока.</summary>
         private static Vector3? _edgeHome;
+
+        private static Player MarrowTarget()
+        {
+            var m = Object.FindObjectOfType<MarrowMonster>();
+            return m == null ? null : AccessTools.Field(typeof(MarrowMonster), "player").GetValue(m) as Player;
+        }
 
         private static void MoveBoat(Player boat, Vector3 target)
         {
