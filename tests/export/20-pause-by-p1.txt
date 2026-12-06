@@ -1,0 +1,27 @@
+# Пауза, которую поставил P1: одна на двоих, на весь экран.
+continue
+waitfor game 120
+wait 3
+coop
+wait 5
+hold p2 B
+wait 2
+release p2 B
+waitfor p2undocked 12
+wait 1
+hold p1 B
+wait 2
+release p1 B
+waitfor p1undocked 12
+wait 2
+press p1 START
+wait 2
+wait 1.5
+ui off
+wait 0.5
+shot bg-c20-pause-by-p1
+ui on
+wait 1
+shot c20-pause-by-p1
+wait 0.1
+uiexport c20-pause-by-p1
