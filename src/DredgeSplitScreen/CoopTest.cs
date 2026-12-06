@@ -141,6 +141,13 @@ namespace DredgeSplitScreen
                     WinchCore.Log.Info($"[SplitScreen] TEST UNITY {type}: {(msg.Length > 300 ? msg.Substring(0, 300) : msg)}");
                 return;
             }
+            // Известные ошибки не нашего мода, есть и без коопа: меню модов Winch
+            // запускает корутину на скрытом списке модов, когда открывается пауза.
+            if (msg.Contains("game object 'ModsList' is inactive"))
+            {
+                WinchCore.Log.Info($"[SplitScreen] TEST UNITY known external {type}: {msg}");
+                return;
+            }
             UnityErrors++;
             string key = msg.Length > 160 ? msg.Substring(0, 160) : msg;
             if (!SeenErrors.Add(key)) return;
