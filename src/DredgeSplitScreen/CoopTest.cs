@@ -895,6 +895,7 @@ namespace DredgeSplitScreen
                 case "paused": c = () => GameManager.Instance != null && GameManager.Instance.IsPaused; break;
                 case "pausedbyp1": c = () => CoopPause.PausedBy == Seat.P1 && GameManager.Instance.IsPaused; break;
                 case "pausedbyp2": c = () => CoopPause.PausedBy == Seat.P2 && GameManager.Instance.IsPaused; break;
+                case "notpausedbyp1": c = () => CoopPause.PausedBy != Seat.P1; break;
                 case "p1notified": c = () => _notesMark != null && NotesShown(Seat.P1) > _notesMark[0]; break;
                 case "p2notified": c = () => _notesMark != null && NotesShown(Seat.P2) > _notesMark[1]; break;
                 case "p1quiet": c = () => _notesMark != null && NotesShown(Seat.P1) <= _notesMark[0]; break;

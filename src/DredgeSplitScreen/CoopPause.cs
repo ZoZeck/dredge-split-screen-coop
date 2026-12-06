@@ -24,7 +24,7 @@ namespace DredgeSplitScreen
         /// <summary>Кто поставил паузу; null — паузы нет.</summary>
         public static Seat? PausedBy { get; private set; }
         private static bool _grantedForPause;
-        private static int _unpausedFrame = -10;
+        private static int _unpausedFrame = -10, _grantedFrame;
 
         private static readonly Action<PauseListener> PausePressed =
             AccessTools.MethodDelegate<Action<PauseListener>>(AccessTools.Method(typeof(PauseListener), "OnPausePressComplete"), virtualCall: true);
@@ -40,17 +40,23 @@ namespace DredgeSplitScreen
             {
                 if (PausedBy.HasValue) OnUnpaused();
                 var p2 = CoopInput.Player2Bindings;
+                // Нажатие P2: отдаём ему ванильный набор и зовём тот же обработчик
+                // игры от его имени. Ввод остаётся у P2 ещё ~15 кадров, даже если игра
+                // паузу не поставила (у P2 открыто окно): если то же нажатие потом
+                // обработает ванильный слушатель, пауза запишется за P2. Раньше ввод
+                // возвращался P1 сразу — и пауза ставилась «от P1» (игра владельца).
                 if (p2 != null && p2.Pause.WasPressed && UnityEngine.Time.frameCount - _unpausedFrame > 2 && gm.CanPause && !CoopInput.P2HasFocus && gm.PauseListener != null)
                 {
                     CoopInput.GrantFocusToP2("pause");
                     _grantedForPause = true;
+                    _grantedFrame = UnityEngine.Time.frameCount;
                     using (CoopContext.As(Seat.P2)) PausePressed(gm.PauseListener);
-                    if (!gm.IsPaused)
-                    {
-                        // Пауза сейчас невозможна (открыто окно и т.п.) — фокус обратно.
-                        CoopInput.ReleaseFocus("pause refused");
-                        _grantedForPause = false;
-                    }
+                }
+                else if (_grantedForPause && !PausedBy.HasValue && UnityEngine.Time.frameCount - _grantedFrame > 15)
+                {
+                    // Игра паузу не поставила (например, нажатие закрыло окно) — ввод обратно P1.
+                    _grantedForPause = false;
+                    CoopInput.ReleaseFocus("pause not taken");
                 }
             }
         }

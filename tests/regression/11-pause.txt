@@ -33,3 +33,16 @@ wait 1
 expect pausedbyp1
 press p1 START
 expect running 3
+# Случай из игры владельца: у P2 открыто окно, P2 жмёт паузу — пауза никогда не «от P1».
+wait 2
+press p2 Y
+wait 2
+press p2 START
+wait 1
+expect notpausedbyp1
+press p2 START
+wait 1
+expect notpausedbyp1
+press p2 START
+wait 2
+expect running 5
