@@ -1,0 +1,40 @@
+# Затемнение карты без шва на стыке половин (замечание владельца 2026-12-06).
+continue
+waitfor game 120
+wait 3
+coop
+wait 4
+hold p1 B
+wait 2
+release p1 B
+waitfor p1undocked 12
+hold p2 B
+wait 2
+release p2 B
+waitfor p2undocked 12
+wait 2
+press p1 Y
+wait 2
+press p1 RB
+wait 1.5
+press p1 RIGHT
+wait 1
+press p1 A
+wait 3
+shot seam-p1map
+press p2 Y
+wait 2
+press p2 RB
+wait 1.5
+press p2 DOWN
+wait 1
+press p2 UP
+wait 0.7
+press p2 RIGHT
+wait 1
+press p2 A
+wait 3
+expect p1map
+expect p2map
+shot seam-bothmaps
+expect seamclosed 3

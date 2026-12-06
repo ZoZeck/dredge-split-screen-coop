@@ -135,6 +135,11 @@ namespace DredgeSplitScreen
             rt.sizeDelta = new Vector2(canvasRect.width * 0.5f / s, canvasRect.height / s);
             rt.anchoredPosition = Vector2.zero;
             rt.localScale = new Vector3(s, s, 1f);
+            // Маска половины заходит за стык на 1 px экрана: RectMask2D округляет
+            // край внутрь, и посередине экрана оставалась незатемнённая полоска.
+            var mask = go.GetComponent<RectMask2D>();
+            float over = 0.5f / s;
+            mask.padding = anchorX < 0.5f ? new Vector4(0f, 0f, -over, 0f) : new Vector4(-over, 0f, 0f, 0f);
             var children = new List<Transform>();
             for (int i = 0; i < canvas.childCount; i++) { var ch = canvas.GetChild(i); if (ch != rt) children.Add(ch); }
             foreach (var ch in children)
@@ -154,7 +159,9 @@ namespace DredgeSplitScreen
                     if (scrim != null)
                     {
                         Scrims.Add(new KeyValuePair<RectTransform, Vector3>(scrim, new Vector3(scrim.anchoredPosition.x, scrim.anchoredPosition.y, scrim.localScale.x)));
-                        scrim.localScale = new Vector3(1f / r, 1f / r, 1f);
+                        // С запасом 2%: ровно по половине затемнение на стыке не доходило
+                        // до края на пиксель (замечание владельца 2026-12-06); лишнее режет маска половины.
+                        scrim.localScale = new Vector3(1.02f / r, 1.02f / r, 1f);
                         scrim.anchoredPosition += new Vector2(0f, -dy / r);
                     }
                 }
