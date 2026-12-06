@@ -210,7 +210,7 @@ namespace DredgeSplitScreen
                 try { Exec(cmd); }
                 catch (Exception e) { WinchCore.Log.Error($"[SplitScreen] TEST command \"{cmd}\" failed: {e.Message}"); }
             }
-            if (_line >= Script.Count && _waitUntil <= now && _driveUntil < 0f && Script.Count > 0)
+            if (_line >= Script.Count && _waitUntil <= now && _driveUntil < 0f && _waitCond == null && Script.Count > 0)
             {
                 WinchCore.Log.Info($"[SplitScreen] TEST: script finished, unity errors={UnityErrors}, expect pass={ExpectPass} fail={ExpectFail}");
                 Script.Clear();
@@ -874,6 +874,10 @@ namespace DredgeSplitScreen
                 case "clockcenter": c = Expect.ClockCentered; break;
                 case "hitonlytarget": c = HitOnlyTarget; break;
                 case "near": c = CoopWorldEvents.BoatsNear; break;
+                case "p1loreglow": c = () => CoopLoreRocks.StrengthOf(Seat.P1) > 0.5f; break;
+                case "p2loreglow": c = () => CoopLoreRocks.StrengthOf(Seat.P2) > 0.5f; break;
+                case "p1lorequiet": c = () => CoopLoreRocks.StrengthOf(Seat.P1) < 0.2f; break;
+                case "p2lorequiet": c = () => CoopLoreRocks.StrengthOf(Seat.P2) < 0.2f; break;
                 case "p2rain": c = () => CoopWeather.ParticleCounts().p2 > 20; break;
                 case "p1rain": c = () => CoopWeather.ParticleCounts().p1 > 20; break;
                 case "dockedapart": c = () => Docked(Seat.P1) && Docked(Seat.P2) && Vector3.Distance(CoopBoat.Primary.transform.position, CoopBoat.Secondary.transform.position) > 4f; break;

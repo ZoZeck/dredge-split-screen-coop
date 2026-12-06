@@ -1,0 +1,23 @@
+# Светящиеся камни: порознь — по своей панике, рядом — у обоих (решение владельца 2026-12-06).
+continue
+waitfor game 120
+wait 3
+coop
+wait 4
+hold p1 B
+wait 2
+release p1 B
+waitfor p1undocked 12
+wait 1
+edge p2 soft
+sanity p1 1
+sanity p2 0
+wait 4
+sanity p1 1
+sanity p2 0
+expect p2loreglow 6
+expect p1lorequiet
+together p1
+sanity p1 1
+sanity p2 0
+expect p1loreglow 8
