@@ -21,6 +21,7 @@ wait 1
 press p2 A
 wait 4
 expect p2window-market
+givefish p1 1
 press p1 RIGHT
 wait 1
 click CoopHalf_P1/DockUI/DestinationButtonContainer/DestinationButton: Storage

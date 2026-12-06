@@ -702,6 +702,59 @@ namespace DredgeSplitScreen
                     _hitBefore = new[] { HullDamage(Seat.P1), HullDamage(Seat.P2) };
                     WinchCore.Log.Info($"[SplitScreen] TEST MARKHULL P1={_hitBefore[0]} P2={_hitBefore[1]}");
                     break;
+                case "toinspect":
+                    {
+                        // toinspect p2: лодку игрока — в ближайшее место осмотра с камерой (буй и т.п.).
+                        var seat = a[1] == "p2" ? Seat.P2 : Seat.P1;
+                        var boat = seat == Seat.P2 ? CoopBoat.Secondary : CoopBoat.Primary;
+                        var trig = Object.FindObjectsOfType<ConversationTrigger>()
+                            .Where(t => t is IConversationStarter cs && cs.VCam != null)
+                            .OrderBy(t => Vector3.Distance(t.transform.position, boat.transform.position)).FirstOrDefault();
+                        if (trig == null) { WinchCore.Log.Warn("[SplitScreen] TEST toinspect: none"); break; }
+                        _inspectVcam = ((IConversationStarter)trig).VCam;
+                        var target = trig.transform.position; target.y = boat.transform.position.y;
+                        MoveBoat(boat, target);
+                        WinchCore.Log.Info($"[SplitScreen] TEST TOINSPECT {seat} -> {PathOf(trig.transform)} vcam={_inspectVcam.name}");
+                    }
+                    break;
+                case "mark":
+                    _mark = new[] { FishCount(Seat.P1), FishCount(Seat.P2), HullDamage(Seat.P1), HullDamage(Seat.P2) };
+                    WinchCore.Log.Info($"[SplitScreen] TEST MARK fish P1={_mark[0]} P2={_mark[1]} damage P1={_mark[2]} P2={_mark[3]}");
+                    break;
+                case "focus":
+                    {
+                        var ft = AccessTools.Field(typeof(UIFocusObject), "targetObject");
+                        var t1 = CoopFocus.P1 == null ? null : ft.GetValue(CoopFocus.P1) as GameObject;
+                        var t2 = CoopFocus.P2 == null ? null : ft.GetValue(CoopFocus.P2) as GameObject;
+                        WinchCore.Log.Info($"[SplitScreen] TEST FOCUS P1={(t1 == null ? "none" : PathOf(t1.transform))} P2={(t2 == null ? "none" : PathOf(t2.transform))}");
+                    }
+                    break;
+                case "findtext":
+                    {
+                        // findtext <часть текста>: где на экране стоит такой текст (TMP).
+                        string q = string.Join(" ", a.Skip(1));
+                        var sb = new StringBuilder();
+                        var cs = new Vector3[4];
+                        foreach (var tx in Object.FindObjectsOfType<TMPro.TMP_Text>())
+                        {
+                            if (tx.text == null || tx.text.IndexOf(q, StringComparison.OrdinalIgnoreCase) < 0) continue;
+                            tx.rectTransform.GetWorldCorners(cs);
+                            var canvas = tx.canvas;
+                            sb.AppendLine($"  \"{tx.text}\" {PathOf(tx.transform)} x={cs[0].x:F0}..{cs[2].x:F0} y={Screen.height - cs[2].y:F0} canvas={(canvas == null ? "?" : canvas.rootCanvas.name)} owner={CoopContext.OwnerOf(tx)}");
+                        }
+                        foreach (var tx in Object.FindObjectsOfType<UnityEngine.UI.Text>())
+                            if (tx.text != null && tx.text.IndexOf(q, StringComparison.OrdinalIgnoreCase) >= 0)
+                            { tx.rectTransform.GetWorldCorners(cs); sb.AppendLine($"  UI.Text \"{tx.text}\" {PathOf(tx.transform)} x={cs[0].x:F0}..{cs[2].x:F0}"); }
+                        foreach (var tr in Object.FindObjectsOfType<RectTransform>())
+                        {
+                            var n = tr.name.ToLowerInvariant();
+                            if (!(n.Contains("timepass") || n.Contains("hourglass") || n.Contains("sleep") || n.Contains("passtime") || n.Contains("rest"))) continue;
+                            tr.GetWorldCorners(cs);
+                            sb.AppendLine($"  OBJ {PathOf(tr)} x={cs[0].x:F0}..{cs[2].x:F0} y={Screen.height - cs[2].y:F0}..{Screen.height - cs[0].y:F0} owner={CoopContext.OwnerOf(tr)} comps={string.Join(",", tr.GetComponents<Component>().Select(x => x.GetType().Name))}");
+                        }
+                        WinchCore.Log.Info("[SplitScreen] TEST FINDTEXT " + q + System.Environment.NewLine + sb);
+                    }
+                    break;
                 case "eventsof":
                     WinchCore.Log.Info($"[SplitScreen] TEST EVENTSOF P1={NameOf(CoopWorldEvents.EventOf(Seat.P1))} P2={NameOf(CoopWorldEvents.EventOf(Seat.P2))} near={CoopWorldEvents.BoatsNear()}");
                     break;
@@ -723,10 +776,14 @@ namespace DredgeSplitScreen
                             .Where(x => x.isActiveAndEnabled && PathOf(x.transform).IndexOf(q, StringComparison.OrdinalIgnoreCase) >= 0)
                             .FirstOrDefault();
                         if (sel == null) { WinchCore.Log.Warn($"[SplitScreen] TEST click: no button \"{q}\""); break; }
-                        var es = EventSystem.current;
-                        es?.SetSelectedGameObject(sel.gameObject);
-                        ExecuteEvents.Execute(sel.gameObject, new BaseEventData(es), ExecuteEvents.submitHandler);
-                        WinchCore.Log.Info($"[SplitScreen] TEST click {PathOf(sel.transform)}");
+                        // Нажатие — от имени владельца кнопки, как его геймпад через свою систему событий.
+                        using (CoopContext.As(CoopContext.OwnerOf(sel) ?? Seat.P1))
+                        {
+                            var es = EventSystem.current;
+                            es?.SetSelectedGameObject(sel.gameObject);
+                            ExecuteEvents.Execute(sel.gameObject, new BaseEventData(es), ExecuteEvents.submitHandler);
+                        }
+                        WinchCore.Log.Info($"[SplitScreen] TEST click {PathOf(sel.transform)} as {CoopContext.OwnerOf(sel)}");
                     }
                     break;
                 case "minigame":
@@ -910,9 +967,22 @@ namespace DredgeSplitScreen
                 case "p1focus": c = () => Expect.FocusIn(CoopFocus.P1, "CoopHalf_P1"); break;
                 case "p2focus": c = () => Expect.FocusIn(CoopFocus.P2, "GameCanvas_P2"); break;
                 case "clockcenter": c = Expect.ClockCentered; break;
+                case "p2notesclear": c = Expect.P2NotesClearOfClock; break;
                 case "hitonlytarget": c = HitOnlyTarget; break;
                 case "bothdamaged": c = () => _hitBefore != null && HullDamage(Seat.P1) > _hitBefore[0] && HullDamage(Seat.P2) > _hitBefore[1]; break;
                 case "near": c = CoopWorldEvents.BoatsNear; break;
+                case "p1fishkept": c = () => _mark != null && FishCount(Seat.P1) == _mark[0]; break;
+                case "p2fishkept": c = () => _mark != null && FishCount(Seat.P2) == _mark[1]; break;
+                case "p1hullkept": c = () => _mark != null && HullDamage(Seat.P1) == _mark[2]; break;
+                case "p2hullkept": c = () => _mark != null && HullDamage(Seat.P2) == _mark[3]; break;
+                case "sleeping": c = () => GameManager.Instance.Time.IsTimePassingForcefully(); break;
+                case "notsleeping": c = () => !GameManager.Instance.Time.IsTimePassingForcefully(); break;
+                case "p1waitssleep": c = () => CoopSleep.Wants[0]; break;
+                case "p2waitssleep": c = () => CoopSleep.Wants[1]; break;
+                case "p2spawnclear": c = () => SpawnClear(CoopBoat.Secondary); break;
+                case "p2startdocked": c = () => CoopStartDock.DockedSlot >= 0 && Docked(Seat.P2) && Docked(Seat.P1) && Vector3.Distance(CoopBoat.Primary.transform.position, CoopBoat.Secondary.transform.position) > 3f; break;
+                case "p2inspectcam": c = () => ActiveVcam(CoopBoat.Cam2) == (Object)_inspectVcam; break;
+                case "p1notinspectcam": c = () => _inspectVcam != null && ActiveVcam(CoopBoat.Cam1) != (Object)_inspectVcam; break;
                 case "p1loreglow": c = () => CoopLoreRocks.StrengthOf(Seat.P1) > 0.5f; break;
                 case "p2loreglow": c = () => CoopLoreRocks.StrengthOf(Seat.P2) > 0.5f; break;
                 case "p1lorequiet": c = () => CoopLoreRocks.StrengthOf(Seat.P1) < 0.2f; break;
@@ -1134,6 +1204,38 @@ namespace DredgeSplitScreen
 
         /// <summary>Сколько повреждений (предметы типа DAMAGE) в трюме игрока.</summary>
         private static Vector3? _edgeHome;
+        private static int[] _mark;
+
+        /// <summary>Лодка в свободной воде: рядом нет твёрдого, сверху нет суши.</summary>
+        private static bool SpawnClear(Player b)
+        {
+            if (b == null) return false;
+            int boatLayer = b.gameObject.layer;
+            var p = b.transform.position;
+            foreach (var c in Physics.OverlapSphere(p, 2.5f, ~0, QueryTriggerInteraction.Ignore))
+            {
+                if (Physics.GetIgnoreLayerCollision(boatLayer, c.gameObject.layer)) continue;
+                if (c.transform.IsChildOf(CoopBoat.Primary.transform.parent) || c.transform.IsChildOf(b.transform.parent)) continue;
+                WinchCore.Log.Info($"[SplitScreen] TEST spawn overlaps {PathOf(c.transform)}");
+                return false;
+            }
+            foreach (var hit in Physics.RaycastAll(p + Vector3.up * 500f, Vector3.down, 520f, ~0, QueryTriggerInteraction.Ignore))
+            {
+                if (hit.point.y <= p.y + 0.3f || Physics.GetIgnoreLayerCollision(boatLayer, hit.collider.gameObject.layer)) continue;
+                if (hit.collider.transform.IsChildOf(b.transform.parent) || hit.collider.transform.IsChildOf(CoopBoat.Primary.transform.parent)) continue;
+                WinchCore.Log.Info($"[SplitScreen] TEST spawn under {PathOf(hit.collider.transform)} y={hit.point.y:F1}");
+                return false;
+            }
+            return true;
+        }
+        private static Cinemachine.CinemachineVirtualCamera _inspectVcam;
+
+        private static Object ActiveVcam(Camera cam)
+        {
+            var brain = cam == null ? null : cam.GetComponent<Cinemachine.CinemachineBrain>();
+            var v = brain == null ? null : brain.ActiveVirtualCamera;
+            return v == null ? null : v.VirtualCameraGameObject == null ? null : v.VirtualCameraGameObject.GetComponent<Cinemachine.CinemachineVirtualCamera>();
+        }
 
         /// <summary>Лодка свободна: не у причала, движение разрешено, физика не заморожена.</summary>
         private static bool BoatFree(Seat seat)

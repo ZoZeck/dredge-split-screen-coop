@@ -1,0 +1,12 @@
+continue
+waitfor game 120
+wait 3
+coop
+wait 4
+click CoopHalf_P1/DockUI/DestinationButtonContainer/BoatActionsDestinationUI(Clone)/SubDestinationContainer/BoatActionSubDestinationButton (1)
+wait 2
+findtext рассвет
+shot rest-p1-waits
+findtext Ждём
+findtext Напарник
+layoutdump rest-p1

@@ -105,6 +105,25 @@ namespace DredgeSplitScreen
             return false;
         }
 
+        /// <summary>Уведомления P2 не наезжают на общие часы.</summary>
+        public static bool P2NotesClearOfClock()
+        {
+            var go = GameObject.Find("CoopSharedClock");
+            var tp = go == null ? null : go.transform.Find("TopPanel_Shared") as RectTransform;
+            var canvas = CoopUi.P2Canvas;
+            var holder = canvas == null ? null : canvas.GetComponentsInChildren<RectTransform>(true).FirstOrDefault(x => x.name == "NotificationHolder");
+            if (tp == null || holder == null) return false;
+            var clock = ScreenRect(tp);
+            foreach (var n in holder.GetComponentsInChildren<NotificationUI>(false))
+            {
+                var r = ScreenRect((RectTransform)n.transform);
+                // вся панель часов с «крыльями»
+                var core = clock;
+                if (r.Overlaps(core)) { Winch.Core.WinchCore.Log.Info($"[SplitScreen] TEST note {r} overlaps clock {core}"); return false; }
+            }
+            return true;
+        }
+
         /// <summary>Общие часы по центру экрана.</summary>
         public static bool ClockCentered()
         {

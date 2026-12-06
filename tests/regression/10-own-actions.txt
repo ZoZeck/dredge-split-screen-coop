@@ -23,11 +23,13 @@ wait 1
 hull before
 wait 4
 notes
+mark
 sellall p2
 expect p2notified 2
 expect p1quiet
 expect p2fish-0 2
-expect p1fish-2
+expect p1fishkept
+mark
 repairall p1
 expect p1hull-0 2
-expect p2hull-2
+expect p2hullkept

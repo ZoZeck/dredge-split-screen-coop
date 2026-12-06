@@ -4,6 +4,12 @@ waitfor game 120
 wait 3
 coop
 wait 4
+# С 2026-12-06 P2 начинает у причала P1 — сначала отчаливает.
+hold p2 B
+wait 2
+release p2 B
+waitfor p2undocked 12
+wait 1
 expect p1docked
 drive p2 5.5 0 3.5 60
 wait 2
