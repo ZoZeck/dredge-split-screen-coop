@@ -28,8 +28,36 @@ namespace DredgeSplitScreen
             WinchCore.Log.Info($"[SplitScreen] boat collision: Player-Player on (was ignored={_wasIgnored})");
         }
 
+        private static bool _pairIgnored;
+
+        /// <summary>
+        /// Каждый кадр: пока хотя бы одна лодка у причала или причаливает, лодки
+        /// друг с другом не сталкиваются — места у причалов стоят в 4–5 м, и
+        /// пришвартованные лодки задевали бы друг друга (и получали урон).
+        /// </summary>
+        public static void Tick()
+        {
+            var a = CoopBoat.Primary; var b = CoopBoat.Secondary;
+            if (a == null || b == null || _layer < 0) return;
+            bool ignore = Docking(a) || Docking(b);
+            if (ignore == _pairIgnored) return;
+            foreach (var c1 in a.GetComponentsInChildren<Collider>(true))
+                foreach (var c2 in b.GetComponentsInChildren<Collider>(true))
+                    if (!c1.isTrigger && !c2.isTrigger) Physics.IgnoreCollision(c1, c2, ignore);
+            _pairIgnored = ignore;
+            WinchCore.Log.Info($"[SplitScreen] boat collision: boats {(ignore ? "pass through (docked)" : "collide")}");
+        }
+
+        private static bool Docking(Player p)
+        {
+            if (p.IsDocked) return true;
+            var h = p.GetComponentInChildren<DockPOIHandler>(true);
+            return h != null && (bool)HarmonyLib.AccessTools.Field(typeof(DockPOIHandler), "isDockingInProgress").GetValue(h);
+        }
+
         public static void Teardown()
         {
+            _pairIgnored = false;
             if (_layer >= 0 && _wasIgnored.HasValue) Physics.IgnoreLayerCollision(_layer, _layer, _wasIgnored.Value);
             _wasIgnored = null;
         }

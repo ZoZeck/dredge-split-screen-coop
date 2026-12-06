@@ -1,0 +1,18 @@
+# F10 в море: P2 появляется рядом в свободной воде, не в скалах (замечание владельца 2026-12-06).
+continue
+waitfor game 120
+wait 3
+hold p1 B
+wait 2
+release p1 B
+wait 4
+stick p1 left 0 1
+wait 4
+stick p1 left 0 0
+wait 2
+coop
+wait 2
+expect p2spawnclear
+near
+hull start
+shot 20-spawn-sea

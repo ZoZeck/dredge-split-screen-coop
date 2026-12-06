@@ -366,11 +366,26 @@ namespace DredgeSplitScreen
                     WinchCore.Log.Info($"[SplitScreen] P2 spawn: ({p.x:F0},{p.z:F0}) blocked by \"{c.name}\" layer={LayerMask.LayerToName(c.gameObject.layer)}({c.gameObject.layer})");
                 return false;
             }
-            if (Physics.Raycast(p + Vector3.up * 60f, Vector3.down, out var hit, 80f, ~0, QueryTriggerInteraction.Ignore)
-                && hit.point.y > water + 0.3f && !Physics.GetIgnoreLayerCollision(boatLayer, hit.collider.gameObject.layer))
+            // Луч сверху — с большой высоты: луч, начатый внутри высокой скалы,
+            // её не видит (обратные грани), и точка внутри острова считалась водой.
+            foreach (var hit in Physics.RaycastAll(p + Vector3.up * 500f, Vector3.down, 520f, ~0, QueryTriggerInteraction.Ignore))
             {
+                if (hit.point.y <= water + 0.3f || Physics.GetIgnoreLayerCollision(boatLayer, hit.collider.gameObject.layer)) continue;
+                if (Primary != null && hit.collider.transform.IsChildOf(Primary.transform.parent)) continue;
                 if (_spawnLogged++ < 12)
                     WinchCore.Log.Info($"[SplitScreen] P2 spawn: ({p.x:F0},{p.z:F0}) land \"{hit.collider.name}\" at y={hit.point.y:F1}");
+                return false;
+            }
+            // От лодки P1 до точки по воде ничего не стоит: P2 не окажется за
+            // стеной, внутри острова или по ту сторону берега.
+            var from = Primary.transform.position + Vector3.up * 1.5f;
+            var to = new Vector3(p.x, water + 1.5f, p.z);
+            foreach (var hit in Physics.RaycastAll(from, (to - from).normalized, Vector3.Distance(from, to), ~0, QueryTriggerInteraction.Ignore))
+            {
+                if (Physics.GetIgnoreLayerCollision(boatLayer, hit.collider.gameObject.layer)) continue;
+                if (Primary != null && hit.collider.transform.IsChildOf(Primary.transform.parent)) continue;
+                if (_spawnLogged++ < 12)
+                    WinchCore.Log.Info($"[SplitScreen] P2 spawn: ({p.x:F0},{p.z:F0}) behind \"{hit.collider.name}\" from P1");
                 return false;
             }
             return true;
@@ -554,6 +569,9 @@ namespace DredgeSplitScreen
             _wireAtFrame = -1;
             try { WireSecondPlayerInput(); }
             catch (Exception e) { WinchCore.Log.Error($"[SplitScreen] wiring failed: {e}"); }
+            // P1 у причала — P2 швартуется у того же причала (CoopStartDock).
+            try { CoopStartDock.TryDockSecondary(); }
+            catch (Exception e) { WinchCore.Log.Error($"[SplitScreen] start dock failed: {e}"); }
         }
 
         /// <summary>
@@ -663,6 +681,7 @@ namespace DredgeSplitScreen
             CoopWeather.Teardown();
             CoopLoreRocks.Teardown();
             CoopBoatCollision.Teardown();
+            CoopSleep.Reset();
             CoopDialogue.Teardown();
             CoopVolumes.Teardown();
             CoopVcams.Teardown();

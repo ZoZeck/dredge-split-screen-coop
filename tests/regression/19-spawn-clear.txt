@@ -1,0 +1,17 @@
+# F10 у причала: P2 появляется у того же причала на свободном месте, пришвартован (решение владельца 2026-12-06).
+continue
+waitfor game 120
+wait 3
+expect p1docked
+coop
+wait 3
+expect p2startdocked 5
+near
+hull start
+shot 19-start-docked
+# P2 отчаливает и уплывает — свободен.
+hold p2 B
+wait 2
+release p2 B
+waitfor p2undocked 12
+expect p2free 4
