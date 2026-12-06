@@ -102,6 +102,13 @@ namespace DredgeSplitScreen
         private static readonly List<Transform> RootsP1 = new List<Transform>();
         private static readonly List<Transform> RootsP2 = new List<Transform>();
 
+        // Корни, добавленные по одному (AddRoot): холсты подсказки, окон каюты,
+        // рамки выбора и т.п. Живут до ClearRoots — SetRoots их не трогает.
+        // Раньше SetRoots (установка владельцев при запуске коопа) стирал их, и
+        // окна каюты P2 оставались «ничьими».
+        private static readonly List<Transform> ExtraP1 = new List<Transform>();
+        private static readonly List<Transform> ExtraP2 = new List<Transform>();
+
         public static void SetRoots(IEnumerable<Transform> p1, IEnumerable<Transform> p2)
         {
             RootsP1.Clear();
@@ -115,6 +122,8 @@ namespace DredgeSplitScreen
         {
             RootsP1.Clear();
             RootsP2.Clear();
+            ExtraP1.Clear();
+            ExtraP2.Clear();
             Owners.Clear();
             Fixed.Clear();
         }
@@ -138,8 +147,15 @@ namespace DredgeSplitScreen
         public static void AddRoot(Transform t, Seat seat)
         {
             if (t == null) return;
-            (seat == Seat.P1 ? RootsP1 : RootsP2).Add(t);
+            (seat == Seat.P1 ? ExtraP1 : ExtraP2).Add(t);
             Owners.Clear();
+        }
+
+        private static bool Under(Transform t, List<Transform> roots)
+        {
+            for (int i = 0; i < roots.Count; i++)
+                if (roots[i] != null && t.IsChildOf(roots[i])) return true;
+            return false;
         }
 
         /// <summary>Чей компонент: P1, P2 или null — ничей.</summary>
@@ -152,10 +168,8 @@ namespace DredgeSplitScreen
 
             sbyte owner = -1;
             var t = c.transform;
-            for (int i = 0; i < RootsP2.Count && owner < 0; i++)
-                if (RootsP2[i] != null && t.IsChildOf(RootsP2[i])) owner = (sbyte)Seat.P2;
-            for (int i = 0; i < RootsP1.Count && owner < 0; i++)
-                if (RootsP1[i] != null && t.IsChildOf(RootsP1[i])) owner = (sbyte)Seat.P1;
+            if (Under(t, RootsP2) || Under(t, ExtraP2)) owner = (sbyte)Seat.P2;
+            else if (Under(t, RootsP1) || Under(t, ExtraP1)) owner = (sbyte)Seat.P1;
 
             Owners[id] = owner;
             return owner < 0 ? (Seat?)null : (Seat)owner;
