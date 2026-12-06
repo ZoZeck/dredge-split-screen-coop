@@ -1,0 +1,10 @@
+continue
+waitfor game 120
+wait 3
+coop
+wait 4
+sanity p2 0
+sanity p1 1
+wait 3
+env
+shot panic-cams

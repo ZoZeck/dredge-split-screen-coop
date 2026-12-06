@@ -19,11 +19,13 @@
 | `shot <имя>`, `uiexport <имя>`, `state`, `hull`, `near` | снимок, выгрузка интерфейса, состояние, повреждения корпуса, расстояния до событий мира |
 | `hitprobe <p1|p2>` | настоящий удар монстра (датчик игрока и урон) по лодке игрока |
 | `threats` | выгрузить данные событий мира и монстров |
+| `edge <p1\|p2> <soft\|hard\|home>`, `together <p1\|p2>`, `tomodifier <p> Fog`, `toghostrock <p>` | поставить лодку за край мира / рядом с напарником / в зону тумана / у камней-призраков |
+| `sanity <p> <0..1>`, `spawnmarrow <p>`, `eventsof`, `env`, `ghostrocks`, `lights` | паника игрока, ночная рыба рядом, текущие события, окружение по камерам, камни, свет |
 | `waitfor <условие> [сек]` | ждать условия |
 | `expect <условие> [сек]` | проверка: пишет `TEST EXPECT <условие>: PASS/FAIL` |
 
 ## Условия `expect`
 
-`gamepad` (значки только геймпадные у обоих), `clockcenter`, `running` (игра не на паузе), `p1focus`/`p2focus` (рамка выбора на кнопке своего интерфейса), `p1map`/`p2map`/`p1nomap`/`p2nomap` (карта открыта в своей половине), `p1tooltip`/`p2tooltip` (подсказка видна в своей половине), `p1window-<ТИП>`/`p2window-<ТИП>` (окно игры открыто у игрока, тип из `UIWindowType`), `p1fishwindow` (окно лова в своей половине левее трюма), `p1tray` (лоток улова виден левее трюма), `hitonlytarget` (после `hitprobe` повреждение выросло только у ударенной лодки), `p1mapscrim`/`p2mapscrim` (затемнение карты на всю половину), а также `p1docked`, `p2docked`, `p1undocked`, `p1harvest`, …
+`gamepad` (значки только геймпадные у обоих), `clockcenter`, `running` (игра не на паузе), `p1focus`/`p2focus` (рамка выбора на кнопке своего интерфейса), `p1map`/`p2map`/`p1nomap`/`p2nomap` (карта открыта в своей половине), `p1tooltip`/`p2tooltip` (подсказка видна в своей половине), `p1window-<ТИП>`/`p2window-<ТИП>` (окно игры открыто у игрока, тип из `UIWindowType`), `p1fishwindow` (окно лова в своей половине левее трюма), `p1tray` (лоток улова виден левее трюма), `hitonlytarget` (после `hitprobe` повреждение выросло только у ударенной лодки), `p1mapscrim`/`p2mapscrim` (затемнение карты на всю половину), `p1event-<имя|none>`/`p2event-…`, `p1warning`/`p2warning` (край мира), `near`, `marrowtarget-p1|p2`, `oceanunderboats`, `fogclearunderboats`, `fogdiffers`, `p1panicvisual`/`p2panicvisual`, `ghostrocks`, `ghostrocksappearfar`, а также `p1docked`, `p2docked`, `p1undocked`, `p1harvest`, …
 
 Новое условие — метод в `src/DredgeSplitScreen/CoopTestExpect.cs` и строка в `CoopTest.StartWaitFor`.

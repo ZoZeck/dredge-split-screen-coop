@@ -500,6 +500,14 @@ namespace DredgeSplitScreen
                     }
                     break;
                 case "env":
+                    foreach (var cam in Camera.allCameras)
+                    {
+                        var ad = cam.GetComponent<UnityEngine.Rendering.Universal.UniversalAdditionalCameraData>();
+                        object P(string n) { try { return ad == null ? null : AccessTools.Property(ad.GetType(), n)?.GetValue(ad); } catch (Exception e) { return "err:" + e.GetType().Name; } }
+                        var st = P("volumeStack") as UnityEngine.Rendering.VolumeStack;
+                        var ca = st == null ? null : st.GetComponent<UnityEngine.Rendering.Universal.ChromaticAberration>();
+                        WinchCore.Log.Info($"[SplitScreen] TEST CAM {cam.name} depth={cam.depth} rect={cam.rect} mode={P("volumeFrameworkUpdateMode")} requiresUpdate={P("requiresVolumeFrameworkUpdate")} stack={(st != null)} stackCA={(ca == null ? -1f : ca.intensity.value):F2} post={(ad == null ? false : ad.renderPostProcessing)}");
+                    }
                     WinchCore.Log.Info($"[SplitScreen] TEST ENV renders={CoopEnvironment.Renders[0]}/{CoopEnvironment.Renders[1]} ocean P1@({CoopEnvironment.LastOcean[0].x:F0},{CoopEnvironment.LastOcean[0].z:F0}) P2@({CoopEnvironment.LastOcean[1].x:F0},{CoopEnvironment.LastOcean[1].z:F0}) aberration P1={CoopEnvironment.LastAberration[0]:F2} P2={CoopEnvironment.LastAberration[1]:F2} fog P1={CoopEnvironment.LastFogColor[0]} P2={CoopEnvironment.LastFogColor[1]}");
                     break;
                 case "tomodifier":
@@ -521,6 +529,47 @@ namespace DredgeSplitScreen
                         var target = pick.transform.position; target.y = boat.transform.position.y;
                         MoveBoat(boat, target);
                         WinchCore.Log.Info($"[SplitScreen] TEST TOMODIFIER {seat} -> {PathOf(pick.transform)} ({target.x:F0},{target.z:F0})");
+                    }
+                    break;
+                case "toghostrock":
+                    {
+                        // toghostrock p2: лодку — на середину дистанции появления от ближайшего камня-призрака.
+                        var seat = a[1] == "p2" ? Seat.P2 : Seat.P1;
+                        var boat = seat == Seat.P2 ? CoopBoat.Secondary : CoopBoat.Primary;
+                        var mgr = Object.FindObjectOfType<GhostRockManager>();
+                        var cfg = AccessTools.Field(typeof(GhostRockManager), "ghostRockConfig").GetValue(mgr) as GhostRockConfig;
+                        var rocks = Object.FindObjectsOfType<GhostRock>(true).OrderBy(r => Vector3.Distance(r.transform.position, boat.transform.position)).ToList();
+                        if (rocks.Count == 0) { WinchCore.Log.Warn("[SplitScreen] TEST toghostrock: no rocks"); break; }
+                        var rock = rocks[0];
+                        float r = (cfg.minDistanceThreshold + cfg.maxDistanceThreshold) / 2f;
+                        var target = rock.transform.position + Vector3.right * r; target.y = boat.transform.position.y;
+                        MoveBoat(boat, target);
+                        WinchCore.Log.Info($"[SplitScreen] TEST TOGHOSTROCK {seat} rocks={rocks.Count} min={cfg.minDistanceThreshold} max={cfg.maxDistanceThreshold} night={cfg.spawnStartTime}-{cfg.spawnEndTime} -> ({target.x:F0},{target.z:F0})");
+                    }
+                    break;
+                case "ghostrocks":
+                    {
+                        var st = CoopGhostRocks.Stats();
+                        WinchCore.Log.Info($"[SplitScreen] TEST GHOSTROCKS appeared={CoopGhostRocks.Appeared} closestAppear={CoopGhostRocks.ClosestAppear:F0} shown={st.shown} nearestP1={st.nearestToP1:F0} nearestP2={st.nearestToP2:F0} time={GameManager.Instance.Time.Time:F2} sanity P1={CoopBoat.Primary.Sanity.CurrentSanity:F2} P2={CoopBoat.Secondary.Sanity.CurrentSanity:F2}");
+                    }
+                    break;
+                case "lights":
+                    {
+                        var sb = new StringBuilder();
+                        foreach (var l in Object.FindObjectsOfType<Light>(true))
+                        {
+                            var owner = CoopContext.OwnerOf(l);
+                            if (owner == null && l.type == LightType.Directional) { sb.AppendLine($"  DIR {PathOf(l.transform)} en={l.enabled}/{l.gameObject.activeInHierarchy} i={l.intensity:F2} mask={l.cullingMask}"); continue; }
+                            if (owner == null) continue;
+                            sb.AppendLine($"  {owner} {PathOf(l.transform)} {l.type} en={l.enabled}/{l.gameObject.activeInHierarchy} i={l.intensity:F2} range={l.range:F0} mask={l.cullingMask} layer={LayerMask.LayerToName(l.gameObject.layer)}");
+                        }
+                        foreach (var r in new[] { CoopBoat.Primary, CoopBoat.Secondary })
+                        {
+                            var rend = r.GetComponentsInChildren<Renderer>(true).Where(x => x.enabled && x.gameObject.activeInHierarchy).Take(4);
+                            foreach (var x in rend) sb.AppendLine($"  REND {PathOf(x.transform)} layer={LayerMask.LayerToName(x.gameObject.layer)} mat={x.sharedMaterial?.name} shader={x.sharedMaterial?.shader?.name}");
+                        }
+                        foreach (var cam in Camera.allCameras) sb.AppendLine($"  CAM {cam.name} mask={cam.cullingMask}");
+                        WinchCore.Log.Info("[SplitScreen] TEST LIGHTS" + System.Environment.NewLine + sb);
                     }
                     break;
                 case "eventsof":
@@ -727,6 +776,10 @@ namespace DredgeSplitScreen
                 case "clockcenter": c = Expect.ClockCentered; break;
                 case "hitonlytarget": c = HitOnlyTarget; break;
                 case "near": c = CoopWorldEvents.BoatsNear; break;
+                case "ghostrocks": c = () => CoopGhostRocks.Stats().shown > 0; break;
+                case "noghostrocks": c = () => CoopGhostRocks.Stats().shown == 0; break;
+                case "ghostrocksappearfar": c = () => CoopGhostRocks.Appeared > 0 && CoopGhostRocks.ClosestAppear >= CoopGhostRocks.MinDistance(Object.FindObjectOfType<GhostRockManager>()); break;
+                case "fogclearunderboats": c = () => FogClearUnder(Seat.P1) && FogClearUnder(Seat.P2); break;
                 case "fogdiffers": c = () => CoopEnvironment.LastFogColor[0] != CoopEnvironment.LastFogColor[1]; break;
                 case "oceanunderboats": c = () => OceanUnder(Seat.P1) && OceanUnder(Seat.P2); break;
                 case "p2panicvisual": c = () => CoopEnvironment.LastAberration[1] > CoopEnvironment.LastAberration[0] + 0.05f; break;
@@ -922,6 +975,14 @@ namespace DredgeSplitScreen
 
         /// <summary>Сколько повреждений (предметы типа DAMAGE) в трюме игрока.</summary>
         private static Vector3? _edgeHome;
+
+        /// <summary>Туман в половине игрока расчищен вокруг его лодки.</summary>
+        private static bool FogClearUnder(Seat seat)
+        {
+            var boat = seat == Seat.P2 ? CoopBoat.Secondary : CoopBoat.Primary;
+            var c = CoopEnvironment.LastFogCenter[seat == Seat.P2 ? 1 : 0];
+            return new Vector2(c.x - boat.transform.position.x, c.z - boat.transform.position.z).magnitude < 20f;
+        }
 
         /// <summary>Океан, нарисованный в половине игрока, стоит под его лодкой.</summary>
         private static bool OceanUnder(Seat seat)

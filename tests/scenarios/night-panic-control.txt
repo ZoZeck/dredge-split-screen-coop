@@ -1,0 +1,25 @@
+continue
+waitfor game 120
+wait 3
+coop
+wait 4
+hold p1 B
+wait 2
+release p1 B
+waitfor p1undocked 12
+wait 1
+terminal p1 time.set 1.02
+toghostrock p2
+together p1
+sanity p1 0
+sanity p2 0
+wait 4
+sanity p1 0
+sanity p2 0
+wait 1
+shot night-both-panic
+sanity p1 1
+sanity p2 1
+wait 4
+shot night-both-calm
+lights
