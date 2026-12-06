@@ -124,6 +124,9 @@ class Board:
     def geom(self, n):
         cx, cy, rw, rh = n["cx"], n["cy"], n["rw"], n["rh"]
         k = 1.0
+        if self.mode == "half" and n["path"].startswith("PopupCanvas/") and n["path"].endswith("/Container/Scrim"):
+            # затемнение окна каюты — как в оригинале, на весь экран (на всю половину)
+            return 480 + self.ox, 540, 960, 1080, 1.0
         if self.mode == "half":
             mode, a, b, kk = rule_for(n["path"])
             if mode == "world":

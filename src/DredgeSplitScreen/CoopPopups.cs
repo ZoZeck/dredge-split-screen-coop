@@ -39,6 +39,7 @@ namespace DredgeSplitScreen
         private static Transform _p1Canvas;
         private static readonly List<Half> Halves = new List<Half>();
         private static readonly List<KeyValuePair<PopupWindow, bool>> Paused = new List<KeyValuePair<PopupWindow, bool>>();
+        private static readonly List<KeyValuePair<RectTransform, Vector3>> Scrims = new List<KeyValuePair<RectTransform, Vector3>>();
         private static readonly Dictionary<MapWindow, RectTransform> OtherMarkers = new Dictionary<MapWindow, RectTransform>();
 
         private sealed class Half { public Transform Canvas; public RectTransform Container; public List<Transform> Children; }
@@ -145,7 +146,17 @@ namespace DredgeSplitScreen
                     float r = fit.Key / s;
                     crt.localScale = new Vector3(r, r, 1f);
                     float hpx = canvasRect.height;
-                    crt.anchoredPosition += new Vector2(0f, (hpx / 2f - fit.Value) / s);
+                    float dy = (hpx / 2f - fit.Value) / s;
+                    crt.anchoredPosition += new Vector2(0f, dy);
+                    // Затемнение вокруг окна (Container/Scrim, чёрный 88%) — как в оригинале
+                    // на весь экран, то есть на всю половину: обратный масштаб и сдвиг.
+                    var scrim = crt.Find("Container/Scrim") as RectTransform;
+                    if (scrim != null)
+                    {
+                        Scrims.Add(new KeyValuePair<RectTransform, Vector3>(scrim, new Vector3(scrim.anchoredPosition.x, scrim.anchoredPosition.y, scrim.localScale.x)));
+                        scrim.localScale = new Vector3(1f / r, 1f / r, 1f);
+                        scrim.anchoredPosition += new Vector2(0f, -dy / r);
+                    }
                 }
             }
             return new Half { Canvas = canvas, Container = rt, Children = children };
@@ -153,6 +164,9 @@ namespace DredgeSplitScreen
 
         public static void Teardown()
         {
+            foreach (var kv in Scrims)
+                if (kv.Key != null) { kv.Key.localScale = new Vector3(kv.Value.z, kv.Value.z, 1f); kv.Key.anchoredPosition = new Vector2(kv.Value.x, kv.Value.y); }
+            Scrims.Clear();
             foreach (var kv in Paused) if (kv.Key != null) PauseGame(kv.Key) = kv.Value;
             Paused.Clear();
             foreach (var h in Halves)
