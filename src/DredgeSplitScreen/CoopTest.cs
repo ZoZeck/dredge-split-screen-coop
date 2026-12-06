@@ -366,6 +366,48 @@ namespace DredgeSplitScreen
                         WinchCore.Log.Info($"[SplitScreen] TEST NEAR {(a.Length > 1 ? a[1] : "")}{sb} | P1 dmg={HullDamage(Seat.P1)} P2 dmg={HullDamage(Seat.P2)} P1@({b1?.transform.position.x:F0},{b1?.transform.position.z:F0}) P2@({b2?.transform.position.x:F0},{b2?.transform.position.z:F0})");
                     }
                     break;
+                case "threats":
+                    {
+                        // Выгрузка данных об угрозах: события мира и ночные монстры (для разбора баланса в коопе).
+                        var sb = new StringBuilder();
+                        string Simple(object o)
+                        {
+                            var parts = new List<string>();
+                            for (var ty = o.GetType(); ty != null && ty != typeof(Object) && ty != typeof(object); ty = ty.BaseType)
+                                foreach (var f in ty.GetFields(System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.DeclaredOnly))
+                                {
+                                    var v = f.GetValue(o);
+                                    if (v == null) continue;
+                                    var ft = f.FieldType;
+                                    if (ft.IsPrimitive || ft.IsEnum || ft == typeof(string)) parts.Add(f.Name + "=" + v);
+                                    else if (v is System.Collections.IDictionary d) parts.Add(f.Name + "={" + string.Join(",", d.Keys.Cast<object>().Select(k => k + ":" + d[k])) + "}");
+                                    else if (v is Object uo && uo != null) parts.Add(f.Name + "=" + uo.name);
+                                    else if (v is System.Collections.ICollection c) parts.Add(f.Name + "#" + c.Count);
+                                }
+                            return string.Join(" ", parts);
+                        }
+                        var gm = GameManager.Instance;
+                        sb.AppendLine("WorldEventChance=" + gm.GameConfigData.WorldEventChance);
+                        var wem = Object.FindObjectOfType<WorldEventManager>();
+                        if (wem != null) sb.AppendLine("WEM " + Simple(wem));
+                        foreach (var e in gm.DataLoader.allWorldEvents) sb.AppendLine("EVENT " + e.name + " " + Simple(e));
+                        foreach (var mm in Object.FindObjectsOfType<MonsterManager>())
+                        {
+                            sb.AppendLine("MM " + Simple(mm));
+                            var cfgs = AccessTools.Field(typeof(MonsterManager), "monsterConfigs").GetValue(mm) as MonsterConfig[];
+                            if (cfgs != null) foreach (var c in cfgs) sb.AppendLine("  CFG max=" + c.maxSpawned + " path#" + (c.path?.Length ?? 0) + " DATA " + (c.monsterData == null ? "null" : c.monsterData.name + " " + Simple(c.monsterData)));
+                        }
+                        foreach (var t in new[] { "GCMonsterManager", "DSMonsterManager", "TwistedStrandMonsterManager", "IceMonsterSpawner", "DSLittleMonsterSpawner", "CrocodileSpawner" })
+                        {
+                            var ty = AccessTools.TypeByName(t);
+                            if (ty == null) continue;
+                            foreach (var o in Object.FindObjectsOfType(ty, true)) sb.AppendLine("MGR " + t + " " + PathOf(((Component)o).transform) + " " + Simple(o));
+                        }
+                        foreach (var we in Resources.FindObjectsOfTypeAll<WorldEvent>())
+                            if (we.gameObject.scene.IsValid()) sb.AppendLine("SCENE-EVENT " + we.GetType().Name + " " + PathOf(we.transform) + " active=" + we.gameObject.activeInHierarchy);
+                        WinchCore.Log.Info("[SplitScreen] TEST THREATS" + System.Environment.NewLine + sb);
+                    }
+                    break;
                 case "hull":
                     WinchCore.Log.Info($"[SplitScreen] TEST HULL {(a.Length > 1 ? a[1] : "")} P1 damage={HullDamage(Seat.P1)} P2 damage={HullDamage(Seat.P2)}");
                     break;
