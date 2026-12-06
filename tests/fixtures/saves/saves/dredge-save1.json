@@ -1,0 +1,106 @@
+{
+	"mods": [
+		"local.DredgeSplitScreen"
+	],
+	"dockId": "dock.greater-marrow",
+	"dockSlotIndex": 2,
+	"boatRoofColor": "",
+	"boatHullColor": "",
+	"boatFlagStyle": "",
+	"grids": {
+		"SOLDIER_BAIT_1_OUTPUT": {
+			"spatialUnderlayItems": [],
+			"spatialItems": []
+		},
+		"SOLDIER_BAIT_2_OUTPUT": {
+			"spatialUnderlayItems": [],
+			"spatialItems": []
+		},
+		"SOLDIER_BAIT_3_OUTPUT": {
+			"spatialUnderlayItems": [],
+			"spatialItems": []
+		},
+		"DS_PYRE": {
+			"spatialUnderlayItems": [],
+			"spatialItems": []
+		},
+		"DS_LIGHTHOUSE_RUIN_DOOR": {
+			"spatialUnderlayItems": [],
+			"spatialItems": []
+		},
+		"GM_FISHMONGER_CRAB_POT": {
+			"spatialUnderlayItems": [],
+			"spatialItems": []
+		},
+		"UPGRADE_T1_HULL": {
+			"spatialUnderlayItems": [],
+			"spatialItems": []
+		},
+		"DLC1_ICE_CUTTER_REWARD": {
+			"spatialUnderlayItems": [],
+			"spatialItems": []
+		},
+		"HOODED_FIGURE_1A": {
+			"spatialUnderlayItems": [],
+			"spatialItems": []
+		},
+		"HOODED_FIGURE_1B": {
+			"spatialUnderlayItems": [],
+			"spatialItems": []
+		},
+		"HOODED_FIGURE_1C": {
+			"spatialUnderlayItems": [],
+			"spatialItems": []
+		},
+		"HOODED_FIGURE_2A": {
+			"spatialUnderlayItems": [],
+			"spatialItems": []
+		},
+		"HOODED_FIGURE_2B": {
+			"spatialUnderlayItems": [],
+			"spatialItems": []
+		},
+		"HOODED_FIGURE_2C": {
+			"spatialUnderlayItems": [],
+			"spatialItems": []
+		},
+		"HOODED_FIGURE_3A": {
+			"spatialUnderlayItems": [],
+			"spatialItems": []
+		},
+		"HOODED_FIGURE_3B": {
+			"spatialUnderlayItems": [],
+			"spatialItems": []
+		},
+		"HOODED_FIGURE_3C": {
+			"spatialUnderlayItems": [],
+			"spatialItems": []
+		},
+		"HOODED_FIGURE_4A": {
+			"spatialUnderlayItems": [],
+			"spatialItems": []
+		},
+		"HOODED_FIGURE_4B": {
+			"spatialUnderlayItems": [],
+			"spatialItems": []
+		},
+		"HOODED_FIGURE_4C": {
+			"spatialUnderlayItems": [],
+			"spatialItems": []
+		},
+		"HOODED_FIGURE_5A": {
+			"spatialUnderlayItems": [],
+			"spatialItems": []
+		},
+		"HOODED_FIGURE_5B": {
+			"spatialUnderlayItems": [],
+			"spatialItems": []
+		},
+		"HOODED_FIGURE_5C": {
+			"spatialUnderlayItems": [],
+			"spatialItems": []
+		}
+	},
+	"serializedCrabPotPOIs": [],
+	"modData": {}
+}

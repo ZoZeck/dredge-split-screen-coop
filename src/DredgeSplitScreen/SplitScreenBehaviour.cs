@@ -75,12 +75,16 @@ namespace DredgeSplitScreen
             // F7 — счётчик FPS на экране (средний за полсекунды и худший кадр).
             if (UnityEngine.Input.GetKeyDown(KeyCode.F7)) _showFps = !_showFps;
             FpsSample();
-            if (UnityEngine.Input.GetKeyDown(KeyCode.F10))
+            // F10/F11 — только для отладки: одиночная игра всегда одиночная, кооп
+            // включается сам при загрузке кооп-сохранения (решение владельца 2026-12-07).
+            if (UnityEngine.Input.GetKeyDown(KeyCode.F10) && !CoopSaves.IsCoop && !CoopTest.Active)
+                WinchCore.Log.Info("[SplitScreen] F10 ignored: single-player save");
+            else if (UnityEngine.Input.GetKeyDown(KeyCode.F10))
             {
                 WinchCore.Log.Info($"[SplitScreen] F10 pressed; {CoopBoat.Describe()}");
                 CoopBoat.TrySetup();
             }
-            if (UnityEngine.Input.GetKeyDown(KeyCode.F11) && CoopBoat.IsActive)
+            if (UnityEngine.Input.GetKeyDown(KeyCode.F11) && CoopBoat.IsActive && CoopTest.Active)
             {
                 CoopBoat.Teardown();
             }

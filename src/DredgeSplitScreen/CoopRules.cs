@@ -198,6 +198,16 @@ namespace DredgeSplitScreen
             float dx = tx - mateX, dz = tz - mateZ;
             return dx * dx + dz * dz < minGap * minGap;
         }
+        // ------------------------------------------------------------ сохранения
+
+        /// <summary>Папка слотов: одиночные — saves/, кооп — saves-coop/ (рядом).</summary>
+        public static string SaveDir(string root, bool coop) => root.TrimEnd('/', (char)92) + (coop ? "/saves-coop/" : "/saves/");
+
+        /// <summary>Папка резервных копий так, как её строит игра: «saves» → «backup-saves».</summary>
+        public static string BackupDir(string saveDir) => saveDir.Replace("saves", "backup-saves");
+
+        /// <summary>Файл данных второй лодки рядом с кооп-слотом.</summary>
+        public static string P2FileName(int slot) => $"dredge-save{slot}-p2.bin";
     }
 
     /// <summary>

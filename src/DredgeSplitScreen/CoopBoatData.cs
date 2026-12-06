@@ -121,7 +121,7 @@ namespace DredgeSplitScreen
             {
                 Clear();
                 string path = SidecarPath(slot);
-                if (File.Exists(path) && TryLoad(path)) { }
+                if (path != null && File.Exists(path) && TryLoad(path)) { }
                 else CreateFromP1(sd);
                 _cachedFor = sd;
                 _cachedSlot = slot;
@@ -207,7 +207,7 @@ namespace DredgeSplitScreen
         public static void SaveSidecar()
         {
             if (!CoopFields.Active || !Ready) return;
-            if (CoopTest.Active) return;   // в тесте ничего не пишем
+            if (!CoopSaves.IsCoop) return;   // одиночная игра вторую лодку не хранит
             int slot = ActiveSlot();
             try
             {
@@ -465,11 +465,8 @@ namespace DredgeSplitScreen
             return (int)(AccessTools.Field(typeof(SaveManager), "activeSaveSlot")?.GetValue(sm) ?? -1);
         }
 
-        private static string SidecarPath(int slot)
-        {
-            string dir = Path.GetDirectoryName(typeof(CoopBoatData).Assembly.Location) ?? ".";
-            return Path.Combine(dir, $"p2-slot{slot}.bin");
-        }
+        /// <summary>Файл второй лодки: только у кооп-слотов (в saves-coop/), у одиночных — нет.</summary>
+        private static string SidecarPath(int slot) => CoopSaves.IsCoop && slot >= 0 ? CoopSaves.P2Path(slot) : null;
 
         /// <summary>Свести данные P2 из подмен в кэш (перед выключением co-op).</summary>
         public static void SyncFromSlots()

@@ -38,6 +38,7 @@ namespace DredgeSplitScreen
                 return;
             }
 
+            CoopSaves.Init();
             CoopTest.Init();
             CoopAutorun.Init();
 

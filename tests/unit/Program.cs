@@ -190,6 +190,16 @@ namespace DredgeSplitScreen
             False(CoopRules.TeleportNeedsShift(95f, -100f, 81f, -99f, 12f), "в 14 м от напарника — свободно");
         }
 
+        [Test] static void Saves_CoopFolderIsSeparate()
+        {
+            const string root = "C:/Users/u/AppData/LocalLow/Black Salt Games/DREDGE";
+            Eq(root + "/saves/", CoopRules.SaveDir(root, false), "одиночные — папка игры");
+            Eq(root + "/saves-coop/", CoopRules.SaveDir(root, true), "кооп — своя папка");
+            Eq(root + "/backup-saves/", CoopRules.BackupDir(CoopRules.SaveDir(root, false)), "копии одиночных — как в игре");
+            Eq(root + "/backup-saves-coop/", CoopRules.BackupDir(CoopRules.SaveDir(root, true)), "копии кооп — своя папка");
+            Eq("dredge-save2-p2.bin", CoopRules.P2FileName(2), "вторая лодка рядом со слотом");
+        }
+
         [Test] static void Fields_SameValueSkipsOnlyEqualValues()
         {
             True(CoopRules.SameValue(1.5f, 1.5f), "одинаковые float");
