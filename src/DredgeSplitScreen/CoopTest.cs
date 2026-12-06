@@ -677,6 +677,31 @@ namespace DredgeSplitScreen
                         WinchCore.Log.Info("[SplitScreen] TEST WEATHER " + sb);
                     }
                     break;
+                case "boatcolliders":
+                    {
+                        var sb = new StringBuilder();
+                        foreach (var seat in new[] { Seat.P1, Seat.P2 })
+                        {
+                            var b = seat == Seat.P2 ? CoopBoat.Secondary : CoopBoat.Primary;
+                            foreach (var c in b.GetComponentsInChildren<Collider>(true))
+                                sb.AppendLine($"  {seat} {PathOf(c.transform)} {c.GetType().Name} trigger={c.isTrigger} enabled={c.enabled}/{c.gameObject.activeInHierarchy} layer={LayerMask.LayerToName(c.gameObject.layer)}({c.gameObject.layer}) tag={c.tag} rb={(c.attachedRigidbody == null ? "none" : PathOf(c.attachedRigidbody.transform))}");
+                        }
+                        var layers = new HashSet<int>();
+                        foreach (var b in new[] { CoopBoat.Primary, CoopBoat.Secondary })
+                            foreach (var c in b.GetComponentsInChildren<Collider>(true)) if (!c.isTrigger) layers.Add(c.gameObject.layer);
+                        foreach (var l1 in layers) foreach (var l2 in layers)
+                            sb.AppendLine($"  matrix {LayerMask.LayerToName(l1)}-{LayerMask.LayerToName(l2)} ignore={Physics.GetIgnoreLayerCollision(l1, l2)}");
+                        int playerLayer = LayerMask.NameToLayer("Player");
+                        foreach (var c in Object.FindObjectsOfType<Collider>(true))
+                            if (c.gameObject.layer == playerLayer && CoopContext.OwnerOf(c) == null && !c.transform.IsChildOf(CoopBoat.Primary.transform) && !c.transform.IsChildOf(CoopBoat.Secondary.transform))
+                                sb.AppendLine($"  WORLD on Player layer: {PathOf(c.transform)} trigger={c.isTrigger} active={c.gameObject.activeInHierarchy}");
+                        WinchCore.Log.Info("[SplitScreen] TEST BOATCOLLIDERS" + System.Environment.NewLine + sb);
+                    }
+                    break;
+                case "markhull":
+                    _hitBefore = new[] { HullDamage(Seat.P1), HullDamage(Seat.P2) };
+                    WinchCore.Log.Info($"[SplitScreen] TEST MARKHULL P1={_hitBefore[0]} P2={_hitBefore[1]}");
+                    break;
                 case "eventsof":
                     WinchCore.Log.Info($"[SplitScreen] TEST EVENTSOF P1={NameOf(CoopWorldEvents.EventOf(Seat.P1))} P2={NameOf(CoopWorldEvents.EventOf(Seat.P2))} near={CoopWorldEvents.BoatsNear()}");
                     break;
@@ -886,6 +911,7 @@ namespace DredgeSplitScreen
                 case "p2focus": c = () => Expect.FocusIn(CoopFocus.P2, "GameCanvas_P2"); break;
                 case "clockcenter": c = Expect.ClockCentered; break;
                 case "hitonlytarget": c = HitOnlyTarget; break;
+                case "bothdamaged": c = () => _hitBefore != null && HullDamage(Seat.P1) > _hitBefore[0] && HullDamage(Seat.P2) > _hitBefore[1]; break;
                 case "near": c = CoopWorldEvents.BoatsNear; break;
                 case "p1loreglow": c = () => CoopLoreRocks.StrengthOf(Seat.P1) > 0.5f; break;
                 case "p2loreglow": c = () => CoopLoreRocks.StrengthOf(Seat.P2) > 0.5f; break;

@@ -1,0 +1,23 @@
+# Лодки сталкиваются; при ударе повреждения у обеих (замечание владельца 2026-12-06).
+continue
+waitfor game 120
+wait 3
+coop
+wait 4
+hold p1 B
+wait 2
+release p1 B
+waitfor p1undocked 12
+wait 1
+edge p1 soft
+wait 8
+nearmate p2 18
+wait 2
+markhull
+stick p2 left 0 1
+wait 5
+stick p2 left 0 0
+hull after
+near
+expect bothdamaged 3
+shot 17-collision
