@@ -1,0 +1,24 @@
+# Сон: напарник в море — сна нет, выбравший ждёт, напарнику приглашение; «Уйти» отменяет ожидание.
+continue
+waitfor game 120
+wait 3
+coop
+wait 4
+hold p2 B
+wait 2
+release p2 B
+waitfor p2undocked 12
+wait 2
+notes
+click CoopHalf_P1/DockUI/DestinationButtonContainer/BoatActionsDestinationUI(Clone)/SubDestinationContainer/BoatActionSubDestinationButton (1)
+wait 2
+expect notsleeping
+expect p1waitssleep
+expect p1notified
+expect p2notified
+expect p2notesclear
+shot 22-p1-waits-p2-sea
+wait 3
+press p1 B
+wait 2
+expect notsleeping

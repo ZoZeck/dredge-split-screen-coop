@@ -49,6 +49,10 @@ namespace DredgeSplitScreen
             Wrap(half, "DestinationUI", new Vector2(0f, (v.y / 2f - 360f) - 180f - 44f / s));
             Wrap(half, "UpgradeGridPanel", new Vector2(0f, (v.y / 2f - 360f) - 180f - 44f / s));
 
+            // уведомления сбоку: у P2 левый верхний угол половины — прямо под
+            // общими часами по центру экрана; сдвигаем правее часов (~120 px экрана)
+            if (seat == Seat.P2) Wrap(half, "NotificationHolder", new Vector2(300f / s, 0f));
+
             // окно диалога: реплика внизу слева, имя и портрет над ней
             float dx = 10f / s - (v.x / 2f - 375f);
             var dlg = half.Find("DialogueView");

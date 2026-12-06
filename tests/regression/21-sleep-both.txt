@@ -1,0 +1,15 @@
+# Сон: оба у причала, первый ждёт, второй выбирает отдых — ночь идёт (решение владельца 2026-12-06).
+continue
+waitfor game 120
+wait 3
+coop
+wait 4
+expect p2startdocked
+click CoopHalf_P1/DockUI/DestinationButtonContainer/BoatActionsDestinationUI(Clone)/SubDestinationContainer/BoatActionSubDestinationButton (1)
+wait 2
+expect notsleeping
+expect p1waitssleep
+shot 21-p1-waits
+click CoopHalf_P2/DockUI/DestinationButtonContainer/BoatActionsDestinationUI(Clone)/SubDestinationContainer/BoatActionSubDestinationButton (1)
+expect sleeping 4
+shot 21-both-sleep
