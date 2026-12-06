@@ -792,9 +792,10 @@ namespace DredgeSplitScreen
                         if (sm != null && slot >= 0) AccessTools.Method(typeof(SaveManager), "RemoveInMemorySaveDataForSlot")?.Invoke(sm, new object[] { slot });
                         _edgeHome = null; _mark = null; _hitBefore = null; _notesMark = null; _inspectVcam = null;
                         CoopGhostRocks.Appeared = 0; CoopGhostRocks.ClosestAppear = float.MaxValue;
-                        gm?.Loader?.LoadTitleFromGame();
                         // сцена выгружается и грузится заново — ошибки игры в эти секунды не про тест
+                        // (Winch чистит справочники предметов прямо в LoadTitleFromGame)
                         _resetQuietUntil = Time.unscaledTime + 25f;
+                        gm?.Loader?.LoadTitleFromGame();
                         WinchCore.Log.Info($"[SplitScreen] TEST RESET (save slot {slot} dropped from memory, loading title)");
                     }
                     break;
