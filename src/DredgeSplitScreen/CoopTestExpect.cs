@@ -125,23 +125,35 @@ namespace DredgeSplitScreen
             return false;
         }
 
-        /// <summary>Уведомления P2 не наезжают на общие часы.</summary>
+        /// <summary>Уведомления обоих игроков — у левого края своей половины и не наезжают
+        /// ни на общие часы, ни на свой компас.</summary>
         public static bool P2NotesClearOfClock()
         {
             var go = GameObject.Find("CoopSharedClock");
             var tp = go == null ? null : go.transform.Find("TopPanel_Shared") as RectTransform;
-            var canvas = CoopUi.P2Canvas;
-            var holder = canvas == null ? null : canvas.GetComponentsInChildren<RectTransform>(true).FirstOrDefault(x => x.name == "NotificationHolder");
-            if (tp == null || holder == null) return false;
+            if (tp == null) return false;
             var clock = ScreenRect(tp);
-            foreach (var n in holder.GetComponentsInChildren<NotificationUI>(false))
+            bool any = false;
+            foreach (var seat in new[] { Seat.P1, Seat.P2 })
             {
-                var r = ScreenRect((RectTransform)n.transform);
-                // вся панель часов с «крыльями»
-                var core = clock;
-                if (r.Overlaps(core)) { Winch.Core.WinchCore.Log.Info($"[SplitScreen] TEST note {r} overlaps clock {core}"); return false; }
+                var canvas = seat == Seat.P1 ? CoopUi.P1Canvas : CoopUi.P2Canvas;
+                if (canvas == null) return false;
+                var all = canvas.GetComponentsInChildren<RectTransform>(true);
+                var holder = all.FirstOrDefault(x => x.name == "NotificationHolder");
+                var compass = all.FirstOrDefault(x => x.name == "Compass" && x.parent != null && x.parent.name == "TopPanel");
+                if (holder == null) return false;
+                float x0 = seat == Seat.P1 ? 0f : Screen.width / 2f;
+                foreach (var n in holder.GetComponentsInChildren<NotificationUI>(false))
+                {
+                    any = true;
+                    var r = ScreenRect((RectTransform)n.transform);
+                    string why = r.Overlaps(clock) ? $"clock {clock}"
+                        : compass != null && compass.gameObject.activeInHierarchy && r.Overlaps(ScreenRect(compass)) ? $"compass {ScreenRect(compass)}"
+                        : r.xMin > x0 + 20f || r.xMin < x0 - 2f ? $"not at left edge {x0}" : null;
+                    if (why != null) { Winch.Core.WinchCore.Log.Info($"[SplitScreen] TEST note {seat} {r} {why}"); return false; }
+                }
             }
-            return true;
+            return any;
         }
 
         /// <summary>Общие часы по центру экрана.</summary>

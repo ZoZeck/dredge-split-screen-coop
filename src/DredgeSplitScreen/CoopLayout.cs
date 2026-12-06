@@ -19,7 +19,8 @@ namespace DredgeSplitScreen
     ///   реплика, имя, портрет        — внизу слева и под панелями (окно диалога раньше в иерархии);
     ///   окно лова, лоток улова, подсказка — группой в левой колонке рядом с трюмом, масштаб 0,66;
     ///   компас                       — свой, вверху по центру половины;
-    ///   время (день, часы, колесо)   — одно на весь экран, по центру над разделителем.
+    ///   время (день, часы, колесо)   — одно на весь экран, по центру над разделителем;
+    ///   уведомления сбоку            — у левого края половины, под часами (на 100 px ниже).
     ///
     /// Сдвиги считаются от размеров половины (виртуальный экран CoopUi.LayoutWidth
     /// и масштаб CoopUi.HalfScale), числа «в пикселях» — пиксели половины при 1080 строк.
@@ -34,6 +35,7 @@ namespace DredgeSplitScreen
         private static readonly List<CanvasGroup> Hidden = new List<CanvasGroup>();
         private static readonly List<KeyValuePair<Transform, int>> Order = new List<KeyValuePair<Transform, int>>();
         private static GameObject _clock;
+        private const float NotesDropPx = 100f;
 
         public static void Apply(RectTransform half, Seat seat)
         {
@@ -49,9 +51,11 @@ namespace DredgeSplitScreen
             Wrap(half, "DestinationUI", new Vector2(0f, (v.y / 2f - 360f) - 180f - 44f / s));
             Wrap(half, "UpgradeGridPanel", new Vector2(0f, (v.y / 2f - 360f) - 180f - 44f / s));
 
-            // уведомления сбоку: у P2 левый верхний угол половины — прямо под
-            // общими часами по центру экрана; сдвигаем правее часов (~120 px экрана)
-            if (seat == Seat.P2) Wrap(half, "NotificationHolder", new Vector2(300f / s, 0f));
+            // уведомления сбоку: у левого края своей половины, ниже общих часов (~90 px
+            // экрана с колесом) — у P2 левый верхний угол как раз под часами, а сдвиг
+            // вправо наезжал на его компас (замечание владельца на макете, 2026-12-06).
+            // У P1 так же, чтобы у обоих одинаково.
+            Wrap(half, "NotificationHolder", new Vector2(0f, -NotesDropPx / s));
 
             // окно диалога: реплика внизу слева, имя и портрет над ней
             float dx = 10f / s - (v.x / 2f - 375f);
