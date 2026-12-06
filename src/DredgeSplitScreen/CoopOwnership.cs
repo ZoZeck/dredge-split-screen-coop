@@ -177,6 +177,24 @@ namespace DredgeSplitScreen
                 else accepted.Add(t);
             }
 
+            var (added, failed) = PatchTypes(accepted);
+
+            WinchCore.Log.Info(
+                $"[SplitScreen] context: {types.Count} player types, {accepted.Count} accepted, " +
+                $"{added} lifecycle methods patched now, {failed} failed, {Patched.Count} total patched\n" +
+                $"    accepted: {string.Join(", ", accepted.Select(t => t.Name).OrderBy(s => s).ToArray())}\n" +
+                $"    skipped (too many foreign instances): " +
+                $"{(skipped.Count == 0 ? "none" : string.Join(", ", skipped.ToArray()))}");
+        }
+
+        /// <summary>
+        /// Обернуть методы жизненного цикла и корутины типов областью владельца.
+        /// Для типов, которые появляются позже лодок (события мира, монстры).
+        /// </summary>
+        public static (int added, int failed) PatchTypes(List<Type> accepted)
+        {
+            var gameAssembly = typeof(Player).Assembly;
+            var ourAssembly = typeof(CoopOwnership).Assembly;
             // Методы, объявленные на самом типе и на его игровых предках.
             var methods = new HashSet<MethodInfo>();
             foreach (var t in accepted)
@@ -242,12 +260,7 @@ namespace DredgeSplitScreen
                 }
             }
 
-            WinchCore.Log.Info(
-                $"[SplitScreen] context: {types.Count} player types, {accepted.Count} accepted, " +
-                $"{added} lifecycle methods patched now, {failed} failed, {Patched.Count} total patched\n" +
-                $"    accepted: {string.Join(", ", accepted.Select(t => t.Name).OrderBy(s => s).ToArray())}\n" +
-                $"    skipped (too many foreign instances): " +
-                $"{(skipped.Count == 0 ? "none" : string.Join(", ", skipped.ToArray()))}");
+            return (added, failed);
         }
 
         private static readonly Dictionary<Type, FieldInfo> CoroutineThis = new Dictionary<Type, FieldInfo>();

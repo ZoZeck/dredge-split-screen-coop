@@ -1,0 +1,21 @@
+# Обе лодки рядом за краем мира — Левиафан один на двоих.
+continue
+waitfor game 120
+wait 3
+coop
+wait 4
+hold p1 B
+wait 2
+release p1 B
+waitfor p1undocked 12
+wait 1
+together p2
+expect near
+edge p1 hard
+together p2
+expect p1event-Leviathan 8
+wait 6
+expect p2event-none
+eventsof
+near
+shot 06-leviathan-near

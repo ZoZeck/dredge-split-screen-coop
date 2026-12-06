@@ -199,6 +199,9 @@ namespace DredgeSplitScreen
 
                 // Окна каюты (карта, журнал…) — свои у каждого, в своей половине, без паузы.
                 CoopPopups.Setup();
+                CoopHits.Install();
+                CoopWorldEvents.Setup();
+                CoopBoundary.Setup();
 
                 // Только геймпадные значки у обоих.
                 CoopGamepadOnly.Kick();

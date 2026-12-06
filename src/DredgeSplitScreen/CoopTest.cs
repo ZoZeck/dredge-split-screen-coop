@@ -408,6 +408,75 @@ namespace DredgeSplitScreen
                         WinchCore.Log.Info("[SplitScreen] TEST THREATS" + System.Environment.NewLine + sb);
                     }
                     break;
+                case "hitprobe":
+                    {
+                        // Настоящий «удар монстра» по лодке игрока: триггер с PlayerDetector
+                        // и VariablePlayerDamager (как у ночной рыбы, скатов, змея) прямо на лодке.
+                        var seat = a.Length > 1 && a[1] == "p2" ? Seat.P2 : Seat.P1;
+                        var boat = seat == Seat.P2 ? CoopBoat.Secondary : CoopBoat.Primary;
+                        _hitBefore = new[] { HullDamage(Seat.P1), HullDamage(Seat.P2) };
+                        _hitSeat = seat;
+                        var go = new GameObject("CoopTestHitProbe");
+                        go.SetActive(false);
+                        go.transform.position = boat.transform.position;
+                        var box = go.AddComponent<BoxCollider>(); box.isTrigger = true; box.size = new Vector3(8f, 8f, 8f);
+                        var rb = go.AddComponent<Rigidbody>(); rb.isKinematic = true; rb.useGravity = false;
+                        var det = go.AddComponent<PlayerDetector>();
+                        var dmg = go.AddComponent<VariablePlayerDamager>();
+                        AccessTools.Field(typeof(VariablePlayerDamager), "playerDetectors").SetValue(dmg, new List<PlayerDetector> { det });
+                        AccessTools.Field(typeof(VariablePlayerDamager), "damagePoints").SetValue(dmg, 1);
+                        AccessTools.Field(typeof(VariablePlayerDamager), "oneHitOnly").SetValue(dmg, true);
+                        AccessTools.Field(typeof(VariablePlayerDamager), "automaticallyAddListeners").SetValue(dmg, true);
+                        // Слой: как у настоящих датчиков игры; иначе — любой, что сталкивается со слоем лодки.
+                        var hull = boat.GetComponentsInChildren<Collider>(true).FirstOrDefault(x => x.CompareTag("Player"));
+                        int boatLayer = hull != null ? hull.gameObject.layer : boat.gameObject.layer;
+                        var real = Object.FindObjectsOfType<PlayerDetector>(true).FirstOrDefault(x => x.gameObject != go);
+                        int layer = real != null ? real.gameObject.layer : 0;
+                        if (Physics.GetIgnoreLayerCollision(layer, boatLayer))
+                            for (int l = 0; l < 32; l++) if (!Physics.GetIgnoreLayerCollision(l, boatLayer)) { layer = l; break; }
+                        go.layer = layer;
+                        if (hull != null) go.transform.position = hull.bounds.center;
+                        WinchCore.Log.Info($"[SplitScreen] TEST HITPROBE hull={(hull == null ? "none" : PathOf(hull.transform))} trigger={hull?.isTrigger} boatLayer={LayerMask.LayerToName(boatLayer)} probeLayer={LayerMask.LayerToName(layer)} realDetector={(real == null ? "none" : PathOf(real.transform))}");
+                        go.SetActive(true);
+                        Object.Destroy(go, 3f);
+                        WinchCore.Log.Info($"[SplitScreen] TEST HITPROBE {seat} before P1={_hitBefore[0]} P2={_hitBefore[1]}");
+                    }
+                    break;
+                case "edge":
+                    {
+                        // edge <p1|p2> <soft|hard|home>: лодку — за мягкий / жёсткий край мира или обратно.
+                        var seat = a[1] == "p2" ? Seat.P2 : Seat.P1;
+                        var boat = seat == Seat.P2 ? CoopBoat.Secondary : CoopBoat.Primary;
+                        var be = Object.FindObjectOfType<BoundaryEnforcer>();
+                        if (be == null || boat == null) { WinchCore.Log.Warn("[SplitScreen] TEST edge: no enforcer/boat"); break; }
+                        if (a[2] == "home") { if (_edgeHome.HasValue) MoveBoat(boat, _edgeHome.Value); }
+                        else
+                        {
+                            if (!_edgeHome.HasValue) _edgeHome = boat.transform.position;
+                            float soft = (float)AccessTools.Field(typeof(BoundaryEnforcer), "mainSoftBoundaryRadius").GetValue(be);
+                            float hard = (float)AccessTools.Field(typeof(BoundaryEnforcer), "mainHardBoundaryRadius").GetValue(be);
+                            float r = a[2] == "hard" ? hard + 30f : (soft + hard) / 2f;
+                            var dir = boat.transform.position - be.transform.position; dir.y = 0;
+                            dir = dir.sqrMagnitude < 1f ? Vector3.right : dir.normalized;
+                            var target = be.transform.position + dir * r; target.y = boat.transform.position.y;
+                            MoveBoat(boat, target);
+                            WinchCore.Log.Info($"[SplitScreen] TEST EDGE {seat} {a[2]} soft={soft:F0} hard={hard:F0} -> r={r:F0}");
+                        }
+                    }
+                    break;
+                case "together":
+                    {
+                        // together p2: поставить лодку игрока в 15 м от напарника.
+                        var seat = a.Length > 1 && a[1] == "p1" ? Seat.P1 : Seat.P2;
+                        var me = seat == Seat.P2 ? CoopBoat.Secondary : CoopBoat.Primary;
+                        var mate = seat == Seat.P2 ? CoopBoat.Primary : CoopBoat.Secondary;
+                        var target = mate.transform.position + mate.transform.right * 15f; target.y = me.transform.position.y;
+                        MoveBoat(me, target);
+                    }
+                    break;
+                case "eventsof":
+                    WinchCore.Log.Info($"[SplitScreen] TEST EVENTSOF P1={NameOf(CoopWorldEvents.EventOf(Seat.P1))} P2={NameOf(CoopWorldEvents.EventOf(Seat.P2))} near={CoopWorldEvents.BoatsNear()}");
+                    break;
                 case "hull":
                     WinchCore.Log.Info($"[SplitScreen] TEST HULL {(a.Length > 1 ? a[1] : "")} P1 damage={HullDamage(Seat.P1)} P2 damage={HullDamage(Seat.P2)}");
                     break;
@@ -607,9 +676,28 @@ namespace DredgeSplitScreen
                 case "p1focus": c = () => Expect.FocusIn(CoopFocus.P1, "CoopHalf_P1"); break;
                 case "p2focus": c = () => Expect.FocusIn(CoopFocus.P2, "GameCanvas_P2"); break;
                 case "clockcenter": c = Expect.ClockCentered; break;
+                case "hitonlytarget": c = HitOnlyTarget; break;
+                case "near": c = CoopWorldEvents.BoatsNear; break;
+                case "p1warning": c = () => BoundaryWarning(Seat.P1); break;
+                case "p2warning": c = () => BoundaryWarning(Seat.P2); break;
+                case "p1nowarning": c = () => !BoundaryWarning(Seat.P1); break;
+                case "p2nowarning": c = () => !BoundaryWarning(Seat.P2); break;
                 case "p1tray": c = () => Expect.TrayBesideInventory(Seat.P1); break;
                 case "p1fishwindow": c = () => Expect.FishWindowBesideInventory(Seat.P1); break;
                 default:
+                    if (what.StartsWith("p1event-") || what.StartsWith("p2event-"))
+                    {
+                        // p2event-LeviathanAttack: у P2 идёт это событие (часть имени); p1event-none: у P1 нет события.
+                        var seat = what.StartsWith("p1") ? Seat.P1 : Seat.P2;
+                        string want = what.Substring(8);
+                        c = () =>
+                        {
+                            var ev = CoopWorldEvents.EventOf(seat);
+                            if (want == "none") return ev == null;
+                            return ev != null && NameOf(ev).IndexOf(want, StringComparison.OrdinalIgnoreCase) >= 0;
+                        };
+                        break;
+                    }
                     if (what.StartsWith("p1window-") || what.StartsWith("p2window-"))
                     {
                         var seat = what.StartsWith("p1") ? Seat.P1 : Seat.P2;
@@ -778,6 +866,36 @@ namespace DredgeSplitScreen
         }
 
         /// <summary>Сколько повреждений (предметы типа DAMAGE) в трюме игрока.</summary>
+        private static Vector3? _edgeHome;
+
+        private static void MoveBoat(Player boat, Vector3 target)
+        {
+            var rb = boat.GetComponentInChildren<Rigidbody>();
+            if (rb != null) { rb.position = target; rb.velocity = Vector3.zero; }
+            boat.transform.position = target;
+        }
+
+        private static string NameOf(WorldEvent ev) =>
+            ev == null ? "none" : (ev.worldEventData != null ? ev.worldEventData.name : ev.name);
+
+        /// <summary>Предупреждение «край мира» видно в половине игрока.</summary>
+        private static bool BoundaryWarning(Seat seat)
+        {
+            var go = CoopFields.ValueFor("BE.outOfBoundsWarning", seat) as GameObject;
+            return go != null && go.activeInHierarchy;
+        }
+
+        private static int[] _hitBefore;
+        private static Seat _hitSeat;
+
+        /// <summary>После hitprobe: повреждение выросло только у той лодки, по которой ударили.</summary>
+        private static bool HitOnlyTarget()
+        {
+            if (_hitBefore == null) return false;
+            int d1 = HullDamage(Seat.P1) - _hitBefore[0], d2 = HullDamage(Seat.P2) - _hitBefore[1];
+            return _hitSeat == Seat.P1 ? d1 > 0 && d2 == 0 : d2 > 0 && d1 == 0;
+        }
+
         public static int HullDamage(Seat seat)
         {
             try
