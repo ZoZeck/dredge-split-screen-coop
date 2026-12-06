@@ -29,9 +29,15 @@ namespace DredgeSplitScreen
         public static bool Allowed()
         {
             if (!CoopSaves.IsCoop) return true;
+            if (!CoopBoat.IsActive)
+            {
+                // Одна лодка (игра одному или второй ещё нет) — как в обычной игре.
+                var me = GameManager.Instance != null ? GameManager.Instance.Player : null;
+                return CoopRules.CoopSaveAllowed(false, me != null && me.IsDocked, false);
+            }
             bool p1 = CoopBoat.Primary != null && CoopBoat.Primary.IsDocked;
             bool p2 = CoopBoat.Secondary != null && CoopBoat.Secondary.IsDocked;
-            return CoopRules.CoopSaveAllowed(CoopBoat.IsActive, p1, p2);
+            return CoopRules.CoopSaveAllowed(true, p1, p2);
         }
 
         public static event Action Saved;
@@ -102,8 +108,9 @@ namespace DredgeSplitScreen
             if (!CoopSaves.IsCoop || WillSave(__instance)) return true;
             (AccessTools.Field(typeof(QuitToMenuButton), "OnPopupShown").GetValue(__instance) as UnityEngine.Events.UnityEvent)?.Invoke();
             ApplicationEvents.Instance.TriggerSettingsConfirmationToggled(true);
-            bool p1 = CoopBoat.Primary != null && CoopBoat.Primary.IsDocked;
-            bool p2 = CoopBoat.Secondary != null && CoopBoat.Secondary.IsDocked;
+            bool p1 = CoopBoat.IsActive ? CoopBoat.Primary != null && CoopBoat.Primary.IsDocked : GameManager.Instance.Player != null && GameManager.Instance.Player.IsDocked;
+            bool p2 = !CoopBoat.IsActive || (CoopBoat.Secondary != null && CoopBoat.Secondary.IsDocked);
+            if (CoopSession.Current == CoopSession.Players.SoloP2) { var t = p1; p1 = p2; p2 = t; }
             string atSea = CoopRules.BoatsAtSeaText(p1, p2, CoopMenu.IsRussian());
             var sd = GameManager.Instance.SaveData;
             string last = sd == null ? "—" : TimeHelper.FormattedTimeString(sd.lastSavedTime);

@@ -1234,6 +1234,8 @@ namespace DredgeSplitScreen
                 case "p2teleported": c = () => Moved(Seat.P2) > 50f && Moved(Seat.P1) < 5f; break;
                 // камера напарника остаётся у своей лодки (не уезжает за телепортом)
                 case "coopon": c = () => CoopBoat.IsActive; break;
+                case "coopoff": c = () => !CoopBoat.IsActive; break;
+                case "parked": c = () => CoopSolo.Parked != null; break;
                 case "bannerdock": c = () => CoopSaveBanner.Shown == "dock"; break;
                 case "bannersaved": c = () => CoopSaveBanner.Shown == "saved"; break;
                 case "bannernone": c = () => CoopSaveBanner.Shown == ""; break;

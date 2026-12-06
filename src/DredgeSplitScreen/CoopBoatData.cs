@@ -513,6 +513,115 @@ namespace DredgeSplitScreen
         /// <summary>Файл второй лодки: только у кооп-слотов (в saves-coop/), у одиночных — нет.</summary>
         private static string SidecarPath(int slot) => CoopSaves.IsCoop && slot >= 0 ? CoopSaves.P2Path(slot) : null;
 
+        // ============================================== игра одному (CoopSolo)
+
+        /// <summary>Данные одной лодки в SaveData: трюм, трал, улучшения, переменные, причал.</summary>
+        internal sealed class Boat
+        {
+            public SerializableGrid Inv, Trawl;
+            public List<string> Ups;
+            public Dictionary<string, object> Vars;
+            public string DockId;
+            public int DockSlot;
+            public int HullTier(int fallback) => Vars != null && Vars.TryGetValue(HullTierKey ?? "", out var t) && t is int i ? i : fallback;
+            public int Int(string field, int fallback) => Vars != null && Vars.TryGetValue(ReadVarName(field) ?? "", out var v) && v is int i ? i : fallback;
+            public bool Bool(string field) => Vars != null && Vars.TryGetValue(ReadVarName(field) ?? "", out var v) && v is bool b && b;
+        }
+
+        /// <summary>Лодка 1, отложенная, пока играют лодкой 2 (игра одному).</summary>
+        public static Boat Parked1 { get; private set; }
+        private static Boat _liveBoat2;
+
+        private static Boat ReadBoat(SaveData sd)
+        {
+            var grids = Grids(sd);
+            var b = new Boat
+            {
+                Inv = grids.TryGetValue(GridKey.INVENTORY, out var inv) ? inv : null,
+                Trawl = grids.TryGetValue(GridKey.TRAWL_NET, out var tr) ? tr : null,
+                Ups = Upgrades(sd),
+                Vars = new Dictionary<string, object>(),
+                DockId = sd.dockId,
+                DockSlot = sd.dockSlotIndex,
+            };
+            foreach (var key in BoatVarKeys())
+            {
+                var v = GetVar(key);
+                if (!(v is Absent)) b.Vars[key] = v;
+            }
+            return b;
+        }
+
+        private static void WriteBoat(SaveData sd, Boat b)
+        {
+            var grids = Grids(sd);
+            if (b.Inv != null) grids[GridKey.INVENTORY] = b.Inv;
+            if (b.Trawl != null) grids[GridKey.TRAWL_NET] = b.Trawl;
+            if (b.Ups != null) Upgrades(sd) = b.Ups;
+            foreach (var key in BoatVarKeys())
+                SetVar(key, b.Vars != null && b.Vars.TryGetValue(key, out var v) ? v : Absent.Value);
+            if (b.DockId != null) { sd.dockId = b.DockId; sd.dockSlotIndex = b.DockSlot; }
+        }
+
+        /// <summary>Игра одному лодкой 2: после загрузки поставить в SaveData лодку 2, лодку 1 отложить.</summary>
+        public static void SwapInBoat2(SaveData sd, int slot)
+        {
+            Parked1 = ReadBoat(sd);
+            Clear();
+            SavedDockId = null; SavedDockSlot = -1;
+            string path = CoopSaves.P2Path(slot);
+            if (!(File.Exists(path) && TryLoad(path))) CreateFromP1(sd);
+            var b2 = new Boat
+            {
+                Inv = _inventory, Trawl = _trawl, Ups = _upgrades ?? new List<string>(), Vars = _vars ?? new Dictionary<string, object>(),
+                DockId = SavedDockId ?? sd.dockId, DockSlot = SavedDockId != null ? SavedDockSlot : sd.dockSlotIndex,
+            };
+            WriteBoat(sd, b2);
+            _cachedFor = null;   // кэш вдвоём не годится: в SaveData теперь лодка 2
+            WinchCore.Log.Info($"[SplitScreen] solo: playing boat 2 (dock {b2.DockId} slot {b2.DockSlot}); boat 1 parked at {Parked1.DockId} slot {Parked1.DockSlot}");
+        }
+
+        /// <summary>Перед записью файла (игра лодкой 2): в SaveData — лодка 1, текущая лодка 2 запоминается.</summary>
+        public static void SwapOutForWrite(SaveData sd)
+        {
+            _liveBoat2 = ReadBoat(sd);
+            WriteBoat(sd, Parked1);
+        }
+
+        /// <summary>После записи: файл лодки 2 — из её текущих данных, в SaveData — снова лодка 2.</summary>
+        public static void SwapBackAfterWrite(SaveData sd, int slot)
+        {
+            var b2 = _liveBoat2;
+            if (b2 == null) return;
+            WriteBoat(sd, b2);
+            try
+            {
+                var payload = new object[] { FormatVersion, b2.Inv, b2.Trawl, b2.Ups, b2.Vars, b2.DockId, b2.DockSlot };
+                using (var fs = File.Create(CoopSaves.P2Path(slot)))
+                    new BinaryFormatter().Serialize(fs, payload);
+                WinchCore.Log.Info($"[SplitScreen] solo: boat 2 saved (dock {b2.DockId} slot {b2.DockSlot})");
+            }
+            catch (Exception e) { WinchCore.Log.Error($"[SplitScreen] solo: boat 2 save failed: {e}"); }
+        }
+
+        /// <summary>Лодка 2 из её файла, ничего не меняя (для пришвартованной лодки при игре лодкой 1).</summary>
+        public static Boat PeekBoat2(int slot)
+        {
+            try
+            {
+                string path = CoopSaves.P2Path(slot);
+                if (!File.Exists(path)) return null;
+                object[] payload;
+                using (var fs = File.OpenRead(path))
+                    payload = (object[])new BinaryFormatter().Deserialize(fs);
+                if (payload.Length < 7) return null;
+                return new Boat { Vars = payload[4] as Dictionary<string, object>, DockId = payload[5] as string, DockSlot = payload[6] is int sl ? sl : 0 };
+            }
+            catch (Exception e) { WinchCore.Log.Warn($"[SplitScreen] solo: cannot read boat 2: {e.Message}"); return null; }
+        }
+
+        public static void ResetSolo() { Parked1 = null; _liveBoat2 = null; }
+
         /// <summary>Свести данные P2 из подмен в кэш (перед выключением co-op).</summary>
         public static void SyncFromSlots()
         {

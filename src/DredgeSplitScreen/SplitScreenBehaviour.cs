@@ -122,6 +122,7 @@ namespace DredgeSplitScreen
             CoopAutoStart();
             CoopBoat.Tick();
             CoopSaveBanner.Tick();
+            CoopSolo.Tick();
             CoopAutorun.Tick();
             CoopPause.Tick();
             if (CoopBoat.IsActive) CoopBoatCollision.Tick();
