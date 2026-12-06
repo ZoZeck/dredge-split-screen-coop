@@ -642,6 +642,10 @@ namespace DredgeSplitScreen
                         WinchCore.Log.Info($"[SplitScreen] TEST NEARMATE {seat} -> ({target.x:F1},{target.z:F1}) mateDocked={mate.IsDocked}");
                     }
                     break;
+                case "reflfix":
+                    CoopReflections.Enabled = a.Length < 2 || a[1] != "off";
+                    WinchCore.Log.Info($"[SplitScreen] TEST REFLFIX {CoopReflections.Enabled}");
+                    break;
                 case "eventsof":
                     WinchCore.Log.Info($"[SplitScreen] TEST EVENTSOF P1={NameOf(CoopWorldEvents.EventOf(Seat.P1))} P2={NameOf(CoopWorldEvents.EventOf(Seat.P2))} near={CoopWorldEvents.BoatsNear()}");
                     break;
