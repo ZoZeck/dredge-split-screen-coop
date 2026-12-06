@@ -211,25 +211,38 @@ namespace DredgeSplitScreen
 
         private System.Collections.IEnumerator Capture()
         {
-            yield return new UnityEngine.WaitForEndOfFrame();
-            var tex = UnityEngine.ScreenCapture.CaptureScreenshotAsTexture();
+            // Как команда shot: снимок в файл, затем чтение файла. Захват текстуры
+            // прямо в кадре (CaptureScreenshotAsTexture) иногда ловил чужой кадр.
+            string path = System.IO.Path.Combine(UnityEngine.Application.temporaryCachePath, "coop-seam-probe.png");
+            if (System.IO.File.Exists(path)) System.IO.File.Delete(path);
+            UnityEngine.ScreenCapture.CaptureScreenshot(path);
+            float until = UnityEngine.Time.unscaledTime + 5f;
+            while (!System.IO.File.Exists(path) && UnityEngine.Time.unscaledTime < until) yield return null;
+            yield return new UnityEngine.WaitForSecondsRealtime(0.3f);   // файл дописан
+            var tex = new UnityEngine.Texture2D(2, 2);
+            try { UnityEngine.ImageConversion.LoadImage(tex, System.IO.File.ReadAllBytes(path)); }
+            catch (System.Exception e) { Detail = "seam probe: " + e.Message; Closed = false; yield break; }
             int w = tex.width, h = tex.height, mid = w / 2;
+            // Шов — столбец у середины, который светлее (или темнее) ОБОИХ соседей через
+            // пиксель, и так по всей высоте. Края картинки мира (ель в одной половине,
+            // небо в другой) отличаются только от одного соседа — их отсекает min/max,
+            // а случайные строки — медиана по высоте.
+            float L(int x, int y) { var c = tex.GetPixel(x, y); return (0.299f * c.r + 0.587f * c.g + 0.114f * c.b) * 255f; }
             float worst = 0f;
-            foreach (float fy in new[] { 0.15f, 0.3f, 0.5f, 0.7f })
+            for (int col = mid - 1; col <= mid; col++)
             {
-                int y = (int)(h * fy);
-                float L(int x) { var c = tex.GetPixel(x, y); return (0.299f * c.r + 0.587f * c.g + 0.114f * c.b) * 255f; }
-                // каждый столбец у стыка — со своей половиной (сцены в половинах разной яркости)
-                float left = 0f, right = 0f;
-                for (int x = mid - 24; x <= mid - 12; x++) left += L(x);
-                for (int x = mid + 12; x <= mid + 24; x++) right += L(x);
-                left /= 13f; right /= 13f;
-                for (int x = mid - 3; x < mid; x++) worst = UnityEngine.Mathf.Max(worst, UnityEngine.Mathf.Abs(L(x) - left));
-                for (int x = mid; x <= mid + 2; x++) worst = UnityEngine.Mathf.Max(worst, UnityEngine.Mathf.Abs(L(x) - right));
+                var devs = new System.Collections.Generic.List<float>();
+                for (int y = h / 10; y < h * 9 / 10; y += 12)
+                {
+                    float a1 = L(col - 2, y), b1 = L(col + 2, y), v = L(col, y);
+                    devs.Add(UnityEngine.Mathf.Max(v - UnityEngine.Mathf.Max(a1, b1), UnityEngine.Mathf.Min(a1, b1) - v, 0f));
+                }
+                devs.Sort();
+                worst = UnityEngine.Mathf.Max(worst, devs[devs.Count / 2]);
             }
             Destroy(tex);
             // было: незакрытая полоска +60…80; полпикселя полутона на стыке (до ~12) глазом не видно
-            Closed = worst < 15f;
+            Closed = worst < 10f;
             Detail = $"seam column differs from its half by {worst:F1}";
             Winch.Core.WinchCore.Log.Info($"[SplitScreen] TEST SEAM {Detail}");
         }
