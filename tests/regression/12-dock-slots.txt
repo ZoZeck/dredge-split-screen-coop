@@ -1,0 +1,15 @@
+# Место у причала, занятое одним, второму не достаётся (решение владельца 2026-12-06).
+continue
+waitfor game 120
+wait 3
+coop
+wait 4
+expect p1docked
+drive p2 5.5 0 3.5 60
+wait 2
+press p2 A 9
+wait 10
+waitfor p2docked 20
+expect dockedapart
+near
+shot 12-dock-slots
