@@ -48,6 +48,22 @@ namespace DredgeSplitScreen
             return false;
         }
 
+        /// <summary>Окно каюты/причала игрока открыто и целиком в его половине.</summary>
+        public static bool PopupInHalf<T>(Seat seat) where T : PopupWindow
+        {
+            foreach (var w in Object.FindObjectsOfType<T>(true))
+            {
+                if ((CoopContext.OwnerOf(w) ?? Seat.P1) != seat || !w.IsShowing) continue;
+                var win = w.transform.Find("Container/Window") as RectTransform ?? (RectTransform)w.transform;
+                var r = ScreenRect(win);
+                float x0 = seat == Seat.P1 ? 0f : Screen.width / 2f;
+                bool inside = r.xMin >= x0 - 2f && r.xMax <= x0 + Screen.width / 2f + 2f;
+                if (!inside) Winch.Core.WinchCore.Log.Info($"[SplitScreen] TEST popup {typeof(T).Name} {seat} rect {r}");
+                return inside;
+            }
+            return false;
+        }
+
         /// <summary>Затемнение вокруг открытой карты закрывает всю половину игрока (как в оригинале — весь экран).</summary>
         public static bool MapScrimCoversHalf(Seat seat)
         {

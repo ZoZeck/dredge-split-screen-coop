@@ -999,6 +999,8 @@ namespace DredgeSplitScreen
                 case "gamepad": c = () => Expect.Gamepad(Seat.P1) && Expect.Gamepad(Seat.P2); break;
                 case "p1map": c = () => Expect.MapShowing(Seat.P1); break;
                 case "p2map": c = () => Expect.MapShowing(Seat.P2); break;
+                case "p1research": c = () => Expect.PopupInHalf<ResearchWindow>(Seat.P1); break;
+                case "p2research": c = () => Expect.PopupInHalf<ResearchWindow>(Seat.P2); break;
                 case "p1nomap": c = () => !Expect.MapShowing(Seat.P1); break;
                 case "p1mapscrim": c = () => Expect.MapScrimCoversHalf(Seat.P1); break;
                 case "p2mapscrim": c = () => Expect.MapScrimCoversHalf(Seat.P2); break;

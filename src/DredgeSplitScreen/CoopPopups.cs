@@ -33,6 +33,8 @@ namespace DredgeSplitScreen
             { "QuestWindow", new KeyValuePair<float, float>(0.555f, 560f) },
             { "EncyclopediaWindow", new KeyValuePair<float, float>(0.53f, 560f) },
             { "MessagesWindow", new KeyValuePair<float, float>(0.738f, 560f) },
+            // исследования у причала (шестерёнка) — замечание 10, 2026-12-06
+            { "ResearchWindow", new KeyValuePair<float, float>(0.56f, 540f) },
         };
 
         private static GameObject _p2Canvas;
