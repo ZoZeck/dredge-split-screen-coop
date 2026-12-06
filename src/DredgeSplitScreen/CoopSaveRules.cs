@@ -66,6 +66,9 @@ namespace DredgeSplitScreen
         [HarmonyPrefix, HarmonyPatch(typeof(SceneLoader), nameof(SceneLoader.LoadTitleFromGame))]
         private static void LeavingToTitle()
         {
+            // Главное меню — всегда с одиночными слотами, и до того, как кнопки меню
+            // проснутся: «Загрузить / Новая» исчезает, если в папке нет сохранений.
+            CoopSaves.SetMode(CoopSaves.SaveMode.Single);
             if (!CoopBoat.IsActive) return;
             _leavingFrame = Time.frameCount;
             WinchCore.Log.Info("[SplitScreen] coop save: leaving to title — coop off");
@@ -73,6 +76,9 @@ namespace DredgeSplitScreen
         }
 
         private static int _leavingFrame = -1000;
+
+        /// <summary>Кооп выключен (выход в меню, сброс теста) — несколько кадров ошибки «ускорения» не выводятся.</summary>
+        public static void MarkTeardown() => _leavingFrame = Time.frameCount;
 
         /// <summary>
         /// После выключения коопа при выходе в меню «ускорение» лодки 1 в последних

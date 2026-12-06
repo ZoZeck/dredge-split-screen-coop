@@ -31,6 +31,9 @@
 | `terminal p2 <команда>` | команда консоли игры от имени игрока (`world.event GreatWhite`, `damage`) |
 | `shot <имя>`, `uiexport <имя>`, `state`, `hull`, `near` | снимок, выгрузка интерфейса, состояние, повреждения корпуса, расстояния до событий мира. Снимок пишется в конце кадра: команды после `shot` до ближайшего `wait`/`expect` попадут в кадр — ставьте `wait` |
 | `ability p1\|p2 <имя>` | применить умение от имени игрока (manifest — телепорт к острову, lights и т.п.) |
+| `savewrites on\|off` | разрешить игре писать сохранения — только в тестовую папку `-dssaves`; `reset` возвращает её к исходной |
+| `clicktext <надпись>`, `objinfo <часть пути>` | нажать кнопку по надписи; компоненты объектов и подписчики их событий |
+| `waitfor title`, `expect coopsaves / coopon / coopoff / bannerdock / bannersaved / bannernone / parked / soloboat2 / p2savedock` | кооп-сохранения: см. `docs/saves.md` |
 | `hitprobe <p1|p2>` | настоящий удар монстра (датчик игрока и урон) по лодке игрока |
 | `threats` | выгрузить данные событий мира и монстров |
 | `edge <p1\|p2> <soft\|hard\|home>`, `together <p1\|p2>`, `tomodifier <p> Fog`, `toghostrock <p>` | поставить лодку за край мира / рядом с напарником / в зону тумана / у камней-призраков |
@@ -45,3 +48,8 @@
 `gamepad` (значки только геймпадные у обоих), `clockcenter`, `running` (игра не на паузе), `p1focus`/`p2focus` (рамка выбора на кнопке своего интерфейса), `p1map`/`p2map`/`p1nomap`/`p2nomap` (карта открыта в своей половине), `p1tooltip`/`p2tooltip` (подсказка видна в своей половине), `p1window-<ТИП>`/`p2window-<ТИП>` (окно игры открыто у игрока, тип из `UIWindowType`), `p1fishwindow` (окно лова в своей половине левее трюма), `p1tray` (лоток улова виден левее трюма), `hitonlytarget` (после `hitprobe` повреждение выросло только у ударенной лодки), `p1mapscrim`/`p2mapscrim` (затемнение карты на всю половину), `p1event-<имя|none>`/`p2event-…`, `p1warning`/`p2warning` (край мира), `near`, `marrowtarget-p1|p2`, `oceanunderboats`, `fogclearunderboats`, `fogdiffers`, `p1panicvisual`/`p2panicvisual`, `ghostrocks`, `ghostrocksappearfar`, `p1fish-N`/`p2hull-N`, `p1notified`/`p2quiet`, `paused`, `pausedbyp1`/`pausedbyp2`, `dockedapart`, `p1research`/`p2research`, `seamclosed` (пиксели стыка), `oneleviathan`, `sleeping`/`p1waitssleep`, `p2startdocked`, `p2spawnclear`, `p2notesclear`, а также `p1docked`, `p2docked`, `p1undocked`, `p1harvest`, …
 
 Новое условие — метод в `src/DredgeSplitScreen/CoopTestExpect.cs` и строка в `CoopTest.StartWaitFor`.
+
+
+## Сохранения теста
+
+`run-test.sh` запускает игру с `-dssaves local/testdata/<копия>` и перед запуском заполняет эту папку заготовкой `tests/fixtures/saves` (тестовый слот 1 и настройки). Сохранения игрока в LocalLow автотесты не трогают — обе копии игры иначе делят одну папку.

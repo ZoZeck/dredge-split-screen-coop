@@ -1,0 +1,51 @@
+# Игра одному в кооп-сохранении: «Один: лодка 2» — данные лодки 2, лодка 1 пришвартована; «Один: лодка 1».
+waitfor title 120
+wait 2
+click ButtonContainer/Coop
+wait 3
+savewrites on
+clicktext Из одиночной
+wait 2
+clicktext день 3
+wait 2
+click SaveSlotWindow/Container/Panel/SlotList/SaveSlot/LoadOrNewButton
+wait 2
+clicktext Вдвоём
+waitfor game 180
+wait 5
+expect coopon 40
+wait 2
+press p1 START
+wait 2
+click QuitButton
+wait 2
+clicktext Подтвердить
+waitfor title 60
+wait 2
+click ButtonContainer/Coop
+wait 3
+click SaveSlotWindow/Container/Panel/SlotList/SaveSlot/LoadOrNewButton
+wait 2
+clicktext Один: лодка 2
+waitfor game 180
+wait 6
+expect coopoff
+expect parked 10
+expect soloboat2 5
+press p1 START
+wait 2
+click QuitButton
+wait 2
+clicktext Подтвердить
+waitfor title 60
+wait 2
+click ButtonContainer/Coop
+wait 3
+click SaveSlotWindow/Container/Panel/SlotList/SaveSlot/LoadOrNewButton
+wait 2
+clicktext Один: лодка 1
+waitfor game 180
+wait 6
+expect coopoff
+expect parked 10
+wait 1

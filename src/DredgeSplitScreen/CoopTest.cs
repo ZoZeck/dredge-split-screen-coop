@@ -1235,6 +1235,15 @@ namespace DredgeSplitScreen
                 // камера напарника остаётся у своей лодки (не уезжает за телепортом)
                 case "coopon": c = () => CoopBoat.IsActive; break;
                 case "coopoff": c = () => !CoopBoat.IsActive; break;
+                case "title": c = () =>
+                    {
+                        var b = CoopMenu.CoopButton;
+                        var sel = b != null ? b.GetComponent<UnityEngine.UI.Selectable>() : null;
+                        var cg = b != null ? b.GetComponentInParent<CanvasGroup>() : null;
+                        return sel != null && sel.isActiveAndEnabled && sel.IsInteractable() && (cg == null || cg.interactable);
+                    }; break;
+                case "p2savedock": c = () => CoopBoatData.SavedDockId != null && CoopStartDock.DockedSlot >= 0; break;
+                case "soloboat2": c = () => CoopSession.Current == CoopSession.Players.SoloP2 && CoopBoatData.Parked1 != null; break;
                 case "parked": c = () => CoopSolo.Parked != null; break;
                 case "bannerdock": c = () => CoopSaveBanner.Shown == "dock"; break;
                 case "bannersaved": c = () => CoopSaveBanner.Shown == "saved"; break;

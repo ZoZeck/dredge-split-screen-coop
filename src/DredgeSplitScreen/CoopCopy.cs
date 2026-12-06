@@ -65,8 +65,10 @@ namespace DredgeSplitScreen
             if (tmp != null) tmp.text = CoopMenu.Text(KeyButton);
             copy.SetActive(true);
             int slotNum = (int)AccessTools.Field(typeof(SaveSlotUI), "slotNum").GetValue(slot);
-            var w = copy.GetComponent<BasicButtonWrapper>();
-            if (w != null) w.OnClick += () => Pick(slot, slotNum);
+            // Прямо на кнопку Unity — как у «Кооп» (CoopMenu): обработчик игры ждёт анимацию появления.
+            var button = copy.GetComponentInChildren<UnityEngine.UI.Button>(true);
+            if (button != null) button.onClick.AddListener(() => Pick(slot, slotNum));
+            copy.GetComponent<BasicButtonWrapper>()?.SetCanBeClicked(true);
             return copy;
         }
 

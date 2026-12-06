@@ -1,0 +1,43 @@
+# Кооп-сохранения (решения владельца 2026-12-07): «Кооп (2 игрока)» → «Из одиночной» → «Вдвоём»;
+# сообщение под часами; выход без сохранения (лодка 2 в море); загрузка — лодка 2 у причала из сохранения при отчаливании.
+waitfor title 120
+wait 2
+click ButtonContainer/Coop
+wait 3
+expect coopsaves
+savewrites on
+clicktext Из одиночной
+wait 2
+clicktext день 3
+wait 2
+click SaveSlotWindow/Container/Panel/SlotList/SaveSlot/LoadOrNewButton
+wait 2
+clicktext Вдвоём
+waitfor game 180
+wait 5
+expect coopon 40
+wait 2
+hold p2 B
+wait 2
+release p2 B
+expect bannersaved 5
+waitfor p2undocked 12
+expect bannerdock 6
+press p1 START
+wait 2
+click QuitButton
+wait 2
+shot 28-quit-not-both
+clicktext Выйти без
+waitfor title 60
+wait 2
+click ButtonContainer/Coop
+wait 3
+click SaveSlotWindow/Container/Panel/SlotList/SaveSlot/LoadOrNewButton
+wait 2
+clicktext Вдвоём
+waitfor game 180
+wait 5
+expect coopon 40
+expect p2savedock 10
+wait 1

@@ -666,6 +666,7 @@ namespace DredgeSplitScreen
 
         public static void Teardown()
         {
+            CoopSaveRules.MarkTeardown();
             UnsubscribeGameEnd();
             foreach (var kv in P1VcamLayers)
                 if (kv.Key != null) kv.Key.layer = kv.Value;

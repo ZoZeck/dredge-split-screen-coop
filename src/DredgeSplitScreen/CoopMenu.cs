@@ -92,24 +92,33 @@ namespace DredgeSplitScreen
             try
             {
                 _slotWindow = AccessTools.Field(typeof(TitleController), "saveSlotWindow").GetValue(__instance) as PopupWindow;
+                // Образец — «Настройки»: эта кнопка есть всегда («Загрузить / Новая» игра
+                // убирает, если одиночных сохранений нет). Её собственный обработчик снимается.
+                var settings = __instance.transform.root.GetComponentsInChildren<SettingsButton>(true).FirstOrDefault()?.gameObject;
                 var load = __instance.transform.root.GetComponentsInChildren<LoadGameButton>(true).FirstOrDefault()?.gameObject;
-                if (load == null) { WinchCore.Log.Warn("[SplitScreen] menu: no Load / New button"); return; }
-                // Копия без LoadGameButton: его Awake убирает кнопку, если нет одиночных сохранений.
-                bool was = load.activeSelf;
-                load.SetActive(false);
-                var copy = Object.Instantiate(load, load.transform.parent);
-                load.SetActive(was);
+                if (settings == null) { WinchCore.Log.Warn("[SplitScreen] menu: no Settings button to copy"); return; }
+                bool was = settings.activeSelf;
+                settings.SetActive(false);
+                var copy = Object.Instantiate(settings, settings.transform.parent);
+                settings.SetActive(was);
                 copy.name = "Coop";
-                foreach (var c in copy.GetComponents<LoadGameButton>()) Object.DestroyImmediate(c);
+                foreach (var c in copy.GetComponents<SettingsButton>()) Object.DestroyImmediate(c);
                 foreach (var c in copy.GetComponents<SKUSpecificDisabler>()) Object.DestroyImmediate(c);
                 var tmp = copy.GetComponentInChildren<TMPro.TMP_Text>(true);
                 var loc = tmp != null ? tmp.GetComponent<UnityEngine.Localization.Components.LocalizeStringEvent>() : null;
                 if (loc != null) Object.DestroyImmediate(loc);
                 if (tmp != null) tmp.text = Text(KeyMenu);
-                copy.transform.SetSiblingIndex(load.transform.GetSiblingIndex() + 1);
+                // Под «Загрузить / Новая», а если её нет — перед «Настройками».
+                int at = load != null && load.transform.parent == settings.transform.parent ? load.transform.GetSiblingIndex() + 1 : settings.transform.GetSiblingIndex();
+                copy.transform.SetSiblingIndex(at);
                 copy.SetActive(true);
+                // Прямо на кнопку Unity: обработчик игры (BasicButtonWrapper) пускает нажатие
+                // только после своей анимации появления, а у копии после возврата в меню
+                // она могла не завершиться — кнопка не нажималась.
+                var button = copy.GetComponentInChildren<UnityEngine.UI.Button>(true);
+                if (button != null) button.onClick.AddListener(OnCoopClicked);
                 var wrapper = copy.GetComponent<BasicButtonWrapper>();
-                if (wrapper != null) wrapper.OnClick += OnCoopClicked;
+                if (wrapper != null) wrapper.SetCanBeClicked(true);
                 CoopButton = copy;
                 WinchCore.Log.Info("[SplitScreen] menu: coop button added");
             }
@@ -118,7 +127,11 @@ namespace DredgeSplitScreen
 
         public static void OnCoopClicked()
         {
-            if (_slotWindow == null || _slotWindow.IsShowing) return;
+            if (_slotWindow == null || _slotWindow.IsShowing)
+            {
+                WinchCore.Log.Info($"[SplitScreen] menu: coop click ignored (window {(_slotWindow == null ? "missing" : "already showing")})");
+                return;
+            }
             CoopSaves.SetMode(CoopSaves.SaveMode.Coop);
             _slotWindow.Show();
             WinchCore.Log.Info("[SplitScreen] menu: coop slots shown");
