@@ -58,7 +58,11 @@ namespace DredgeSplitScreen
                 var r = ScreenRect(win);
                 float x0 = seat == Seat.P1 ? 0f : Screen.width / 2f;
                 bool inside = r.xMin >= x0 - 2f && r.xMax <= x0 + Screen.width / 2f + 2f;
-                if (!inside) Winch.Core.WinchCore.Log.Info($"[SplitScreen] TEST popup {typeof(T).Name} {seat} rect {r}");
+                if (!inside)
+                {
+                    var path = w.name; for (var t = w.transform.parent; t != null; t = t.parent) path = t.name + "/" + path;
+                    Winch.Core.WinchCore.Log.Info($"[SplitScreen] TEST popup {typeof(T).Name} {seat} rect {r} at {path} scale {w.transform.lossyScale.x:F3}");
+                }
                 return inside;
             }
             return false;

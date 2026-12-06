@@ -325,6 +325,16 @@ namespace DredgeSplitScreen
                         if (hh != null) { AccessTools.Method(typeof(HarvestPOIHandler), "Activate")?.Invoke(hh, new object[] { poi }); WinchCore.Log.Info("[SplitScreen] TEST teleport: harvest handler activated"); }
                     }
                     break;
+                case "upgradewin":
+                    {
+                        // окно улучшений корабля без причала корабельщика (в раннем сейве его пункта нет)
+                        var uSeat = a.Length > 1 && a[1] == "p2" ? Seat.P2 : Seat.P1;
+                        var uw = Object.FindObjectsOfType<UpgradeWindow>(true).FirstOrDefault(w => (CoopContext.OwnerOf(w) ?? Seat.P1) == uSeat);
+                        if (uw == null) { WinchCore.Log.Warn($"[SplitScreen] TEST upgradewin {uSeat}: none"); break; }
+                        using (CoopContext.As(uSeat)) uw.Show();
+                        WinchCore.Log.Info($"[SplitScreen] TEST upgradewin {uSeat}: shown {uw.name}");
+                    }
+                    break;
                 case "autofish": _autoFish[a[1] == "p2" ? 1 : 0] = a.Length < 3 || a[2] != "off"; break;
                 case "shot": Shot(a.Length > 1 ? a[1] : "shot"); break;
                 case "state": WinchCore.Log.Info($"[SplitScreen] TEST STATE {(a.Length > 1 ? a[1] : "")}\n{State()}"); break;
@@ -1006,6 +1016,8 @@ namespace DredgeSplitScreen
                 case "p2map": c = () => Expect.MapShowing(Seat.P2); break;
                 case "p1research": c = () => Expect.PopupInHalf<ResearchWindow>(Seat.P1); break;
                 case "p2research": c = () => Expect.PopupInHalf<ResearchWindow>(Seat.P2); break;
+                case "p1upgrade": c = () => Expect.PopupInHalf<UpgradeWindow>(Seat.P1); break;
+                case "p2upgrade": c = () => Expect.PopupInHalf<UpgradeWindow>(Seat.P2); break;
                 case "p1nomap": c = () => !Expect.MapShowing(Seat.P1); break;
                 case "p1mapscrim": c = () => Expect.MapScrimCoversHalf(Seat.P1); break;
                 case "p2mapscrim": c = () => Expect.MapScrimCoversHalf(Seat.P2); break;

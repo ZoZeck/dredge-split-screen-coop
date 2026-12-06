@@ -322,6 +322,15 @@ namespace DredgeSplitScreen
 
         // ============================================================== layout
 
+        // Окна шире половины («виртуального экрана» LayoutWidth): доля, до которой
+        // уменьшить. UpgradeWindow (улучшения у корабельщика) — 1680 при ширине
+        // половины 1300: обрезалось с обеих сторон.
+        private static readonly Dictionary<string, float> Shrink = new Dictionary<string, float>
+        {
+            { "UpgradeWindow", 0.74f },
+        };
+        private static readonly Dictionary<Transform, Vector3> Shrunk = new Dictionary<Transform, Vector3>();
+
         private static Half MakeHalf(Transform canvas, Seat seat)
         {
             // RectMask2D — обрезка по своей половине. Панели прячутся, уезжая
@@ -352,7 +361,17 @@ namespace DredgeSplitScreen
                 var ch = canvas.GetChild(i);
                 if (ch != rt) children.Add(ch);
             }
-            foreach (var ch in children) ch.SetParent(rt, false);
+            foreach (var ch in children)
+            {
+                ch.SetParent(rt, false);
+                // окна шире половины — уменьшить само окно (Container/Window), затемнения
+                // фона остаются во всю половину; исходный масштаб — для выхода из коопа
+                if (Shrink.TryGetValue(ch.name, out var f) && ch.Find("Container/Window") is Transform win)
+                {
+                    Shrunk[win] = win.localScale;
+                    win.localScale = new Vector3(win.localScale.x * f, win.localScale.y * f, 1f);
+                }
+            }
             rt.SetAsFirstSibling();
             return new Half { Canvas = canvas, Container = rt, Children = children };
         }
@@ -370,6 +389,8 @@ namespace DredgeSplitScreen
                 if (h.Container != null) Object.Destroy(h.Container.gameObject);
             }
             Halves.Clear();
+            foreach (var kv in Shrunk) if (kv.Key != null) kv.Key.localScale = kv.Value;
+            Shrunk.Clear();
 
             if (P2Canvas != null) Object.Destroy(P2Canvas);
             if (P2Logic != null) Object.Destroy(P2Logic);
