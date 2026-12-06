@@ -7,6 +7,9 @@ cd "$(dirname "$0")/.."
 dotnet build src/DredgeSplitScreen -c Release -o "$DREDGE_DIR/Mods/local.DredgeSplitScreen"
 for g in "$(dirname "$DREDGE_DIR")"/DREDGE-*; do
   [ -d "$g/Mods/local.DredgeSplitScreen" ] || continue
-  cp "$DREDGE_DIR/Mods/local.DredgeSplitScreen/DredgeSplitScreen.dll" "$DREDGE_DIR/Mods/local.DredgeSplitScreen/DredgeSplitScreen.pdb" "$g/Mods/local.DredgeSplitScreen/"
-  echo "copied to $g"
+  if cp "$DREDGE_DIR/Mods/local.DredgeSplitScreen/DredgeSplitScreen.dll" "$DREDGE_DIR/Mods/local.DredgeSplitScreen/DredgeSplitScreen.pdb" "$g/Mods/local.DredgeSplitScreen/" 2>/dev/null; then
+    echo "copied to $g"
+  else
+    echo "NOT copied to $g (игра там запущена) — потом: tools/sync-mod.sh"
+  fi
 done

@@ -90,8 +90,12 @@ namespace DredgeSplitScreen
             if (t is RectTransform rt)
             {
                 rt.GetWorldCorners(Corners);
-                float x = Corners[0].x, y = Screen.height - Corners[2].y;
-                float w = Corners[2].x - Corners[0].x, h = Corners[2].y - Corners[0].y;
+                // углы с учётом поворота: у повёрнутых на 90° элементов (удочка в трюме)
+                // Corners[2] левее/ниже Corners[0] — размер выходил отрицательным
+                float x0 = Mathf.Min(Corners[0].x, Corners[2].x), x1 = Mathf.Max(Corners[0].x, Corners[2].x);
+                float y0 = Mathf.Min(Corners[0].y, Corners[2].y), y1 = Mathf.Max(Corners[0].y, Corners[2].y);
+                float x = x0, y = Screen.height - y1;
+                float w = x1 - x0, h = y1 - y0;
                 bool onScreen = w > 0.5f && h > 0.5f && x < Screen.width && y < Screen.height && x + w > 0 && y + h > 0;
 
                 var img = t.GetComponent<Image>();
@@ -144,6 +148,8 @@ namespace DredgeSplitScreen
                             ["preserveAspect"] = img.preserveAspect,
                             ["size"] = new[] { s.rect.width, s.rect.height },
                         };
+                        // спрайты атласа обрезаны по содержимому — смещение обрезки
+                        try { ((Dictionary<string, object>)n["image"])["offset"] = new[] { s.textureRectOffset.x, s.textureRectOffset.y }; } catch { }
                         images++;
                     }
                     if (tmp != null && tmp.enabled && !string.IsNullOrWhiteSpace(tmp.text))
