@@ -59,6 +59,9 @@ namespace DredgeSplitScreen
                 if (args[i] == "-dssaves") TestRoot = Path.GetFullPath(args[i + 1]).Replace('\\', '/').TrimEnd('/');
             if (TestRoot == null) return;
             WinchCore.Log.Info($"[SplitScreen] saves: test folder {TestRoot}");
+            // Исходное состояние тестовой папки — для отката между сценариями.
+            try { CopyDir(TestRoot, TestRoot + ".pristine", fresh: true); }
+            catch (Exception e) { WinchCore.Log.Warn($"[SplitScreen] saves: pristine copy failed: {e.Message}"); }
             ApplyPaths();
             // Если менеджер сохранений уже поднят (мод грузится после него) —
             // перечитать настройки и слоты из тестовой папки.
@@ -78,6 +81,26 @@ namespace DredgeSplitScreen
             var sm = GameManager.Instance != null ? GameManager.Instance.SaveManager : null;
             if (sm != null && sm.SaveStrategy != null) ReloadAll(sm, settingsToo: false);
             WinchCore.Log.Info($"[SplitScreen] saves: mode {mode}, folder {DataPath()}");
+        }
+
+        /// <summary>Тест: вернуть тестовую папку к состоянию на старте игры.</summary>
+        public static void RestoreTestFolder()
+        {
+            if (TestRoot == null || !Directory.Exists(TestRoot + ".pristine")) return;
+            try
+            {
+                CopyDir(TestRoot + ".pristine", TestRoot, fresh: true);
+                WinchCore.Log.Info("[SplitScreen] saves: test folder restored");
+            }
+            catch (Exception e) { WinchCore.Log.Warn($"[SplitScreen] saves: test folder restore failed: {e.Message}"); }
+        }
+
+        private static void CopyDir(string from, string to, bool fresh)
+        {
+            if (fresh && Directory.Exists(to)) Directory.Delete(to, true);
+            Directory.CreateDirectory(to);
+            foreach (var f in Directory.GetFiles(from)) File.Copy(f, Path.Combine(to, Path.GetFileName(f)), true);
+            foreach (var d in Directory.GetDirectories(from)) CopyDir(d, Path.Combine(to, Path.GetFileName(d)), false);
         }
 
         private static void ApplyPaths()

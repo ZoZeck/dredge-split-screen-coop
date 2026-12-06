@@ -200,6 +200,16 @@ namespace DredgeSplitScreen
             Eq("dredge-save2-p2.bin", CoopRules.P2FileName(2), "вторая лодка рядом со слотом");
         }
 
+        [Test] static void Saves_OnlyWhenBothDocked()
+        {
+            True(CoopRules.CoopSaveAllowed(true, true, true), "оба у причала — пишем");
+            False(CoopRules.CoopSaveAllowed(true, true, false), "лодка 2 в море — нет");
+            False(CoopRules.CoopSaveAllowed(true, false, true), "лодка 1 в море — нет");
+            True(CoopRules.CoopSaveAllowed(false, true, false), "одна лодка (игра одному) — своя у причала");
+            Eq("Лодка 2 в море", CoopRules.BoatsAtSeaText(true, false, true), "окно выхода");
+            Eq("Обе лодки в море", CoopRules.BoatsAtSeaText(false, false, true), "окно выхода — обе");
+        }
+
         [Test] static void Fields_SameValueSkipsOnlyEqualValues()
         {
             True(CoopRules.SameValue(1.5f, 1.5f), "одинаковые float");

@@ -79,6 +79,9 @@ namespace DredgeSplitScreen
     internal static class CoopTest
     {
         public static bool Active { get; private set; }
+
+        /// <summary>В тесте игра пишет сохранения (только в тестовую папку -dssaves).</summary>
+        public static bool WritesOn;
         public static VirtualGamepad Pad1 { get; private set; }
         public static VirtualGamepad Pad2 { get; private set; }
 
@@ -542,6 +545,34 @@ namespace DredgeSplitScreen
                 case "eofgrab":
                     new GameObject("CoopTestEofGrab").AddComponent<EofGrab>().File = Path.Combine(_shotsDir, $"{++_shotN:D2}-eofgrab.png");
                     break;
+                case "savewrites":
+                    // savewrites on|off: разрешить игре писать сохранения (только в тестовую папку -dssaves)
+                    WritesOn = a.Length > 1 && a[1] == "on" && CoopSaves.TestRoot != null;
+                    WinchCore.Log.Info($"[SplitScreen] TEST savewrites {(WritesOn ? "on" : "off")}");
+                    break;
+                case "objinfo":
+                    {
+                        // objinfo <часть пути>: компоненты объектов и постоянные подписчики их UnityEvent
+                        string q = string.Join(" ", a.Skip(1));
+                        var sb = new StringBuilder();
+                        foreach (var t in Object.FindObjectsOfType<Transform>(true))
+                        {
+                            var path = PathOf(t);
+                            if (path.IndexOf(q, StringComparison.OrdinalIgnoreCase) < 0) continue;
+                            sb.Append($" ||{path} act={t.gameObject.activeInHierarchy} sib={t.GetSiblingIndex()} comps=");
+                            foreach (var c in t.GetComponents<Component>())
+                            {
+                                if (c == null) continue;
+                                sb.Append(c.GetType().Name + ",");
+                                foreach (var f in c.GetType().GetFields(System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic))
+                                    if (typeof(UnityEngine.Events.UnityEventBase).IsAssignableFrom(f.FieldType) && f.GetValue(c) is UnityEngine.Events.UnityEventBase ev)
+                                        for (int k = 0; k < ev.GetPersistentEventCount(); k++)
+                                            sb.Append($"[{f.Name}->{(ev.GetPersistentTarget(k) as Object)?.name}.{ev.GetPersistentMethodName(k)}]");
+                            }
+                        }
+                        WinchCore.Log.Info($"[SplitScreen] TEST OBJINFO {q}" + sb);
+                    }
+                    break;
                 case "snap":
                 case "snapdiff":
                     {
@@ -948,6 +979,9 @@ namespace DredgeSplitScreen
                         // сцена выгружается и грузится заново — ошибки игры в эти секунды не про тест
                         // (Winch чистит справочники предметов прямо в LoadTitleFromGame)
                         _resetQuietUntil = Time.unscaledTime + 25f;
+                        // Сценарии, писавшие сохранения (savewrites on), — откатить папку теста к исходной.
+                        WritesOn = false;
+                        CoopSaves.RestoreTestFolder();
                         gm?.Loader?.LoadTitleFromGame();
                         WinchCore.Log.Info($"[SplitScreen] TEST RESET (save slot {slot} dropped from memory, loading title)");
                     }
@@ -964,6 +998,20 @@ namespace DredgeSplitScreen
                         foreach (var sel in Object.FindObjectsOfType<UnityEngine.UI.Selectable>())
                             if (sel.isActiveAndEnabled) sb.AppendLine("  " + PathOf(sel.transform) + " interactable=" + sel.interactable);
                         WinchCore.Log.Info("[SplitScreen] TEST BUTTONS" + System.Environment.NewLine + sb);
+                    }
+                    break;
+                case "clicktext":
+                    {
+                        // clicktext <часть надписи>: нажать кнопку, на которой есть такая надпись
+                        string q = string.Join(" ", a.Skip(1));
+                        var tx = Object.FindObjectsOfType<TMPro.TMP_Text>()
+                            .FirstOrDefault(t => t.isActiveAndEnabled && t.text != null && t.text.IndexOf(q, StringComparison.OrdinalIgnoreCase) >= 0 && t.GetComponentInParent<UnityEngine.UI.Selectable>() != null);
+                        var sel = tx == null ? null : tx.GetComponentInParent<UnityEngine.UI.Selectable>();
+                        if (sel == null) { WinchCore.Log.Warn($"[SplitScreen] TEST clicktext: no button \"{q}\""); break; }
+                        var es = EventSystem.current;
+                        es?.SetSelectedGameObject(sel.gameObject);
+                        ExecuteEvents.Execute(sel.gameObject, new BaseEventData(es), ExecuteEvents.submitHandler);
+                        WinchCore.Log.Info($"[SplitScreen] TEST clicktext \"{q}\" -> {PathOf(sel.transform)}");
                     }
                     break;
                 case "click":
@@ -1185,6 +1233,9 @@ namespace DredgeSplitScreen
                 case "p1teleported": c = () => Moved(Seat.P1) > 50f && Moved(Seat.P2) < 5f; break;
                 case "p2teleported": c = () => Moved(Seat.P2) > 50f && Moved(Seat.P1) < 5f; break;
                 // камера напарника остаётся у своей лодки (не уезжает за телепортом)
+                case "coopon": c = () => CoopBoat.IsActive; break;
+                case "coopsaves": c = () => CoopSaves.IsCoop; break;
+                case "singlesaves": c = () => !CoopSaves.IsCoop; break;
                 case "p1camhome": c = () => Vector3.Distance(CoopBoat.Cam1.transform.position, CoopBoat.Primary.transform.position) < 30f; break;
                 case "p2camhome": c = () => Vector3.Distance(CoopBoat.Cam2.transform.position, CoopBoat.Secondary.transform.position) < 30f; break;
                 case "boatsapart": c = () => { var d = CoopBoat.Primary.transform.position - CoopBoat.Secondary.transform.position; d.y = 0f; return d.magnitude >= CoopTeleport.MinGap - 1f; }; break;
@@ -1752,7 +1803,7 @@ namespace DredgeSplitScreen
     {
         private static bool Prefix()
         {
-            if (!CoopTest.Active) return true;
+            if (!CoopTest.Active || CoopTest.WritesOn) return true;
             WinchCore.Log.Info("[SplitScreen] TEST: Winch extended save write blocked");
             return false;
         }
@@ -1764,10 +1815,17 @@ namespace DredgeSplitScreen
         public NullWriteSaveStrategy(ISaveStrategy inner) { _inner = inner; }
 
         public void Init() => _inner.Init();
-        public void SaveData<T>(byte[] data, string path, bool backup) =>
+        public void SaveData<T>(byte[] data, string path, bool backup)
+        {
+            if (CoopTest.WritesOn) { _inner.SaveData<T>(data, path, backup); WinchCore.Log.Info($"[SplitScreen] TEST: save written ({System.IO.Path.GetFileName(path)})"); return; }
             WinchCore.Log.Info($"[SplitScreen] TEST: save write blocked ({System.IO.Path.GetFileName(path)}, {data?.Length ?? 0} bytes)");
+        }
         public bool HasFile(string path) => _inner.HasFile(path);
-        public void Delete(int slot) => WinchCore.Log.Info($"[SplitScreen] TEST: save delete blocked (slot {slot})");
+        public void Delete(int slot)
+        {
+            if (CoopTest.WritesOn) { _inner.Delete(slot); return; }
+            WinchCore.Log.Info($"[SplitScreen] TEST: save delete blocked (slot {slot})");
+        }
         public void OnDestroy() => _inner.OnDestroy();
         public string GetFilePath(int slot) => _inner.GetFilePath(slot);
         public string GetFilePathPre1_2(int slot) => _inner.GetFilePathPre1_2(slot);

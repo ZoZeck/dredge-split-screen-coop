@@ -59,6 +59,30 @@ namespace DredgeSplitScreen
             GUI.Label(new Rect(10, 10, 400, 30), $"FPS {_fpsShown:F0}  (худший кадр {_fpsWorstShown:F0} мс)");
         }
 
+        private float _padHintAt = -1f;
+
+        /// <summary>Кооп-сохранение «вдвоём» — кооп включается сам, без F10.</summary>
+        private void CoopAutoStart()
+        {
+            if (!CoopSaves.IsCoop || CoopSession.Current != CoopSession.Players.Both || CoopSession.AutoStarted || CoopBoat.IsActive) return;
+            var gm = GameManager.Instance;
+            if (gm == null || gm.Player == null || !gm.IsPlaying) return;
+            // Новая игра начинается со вступительного разговора — кооп после него.
+            var runner = gm.DialogueRunner;
+            if (runner != null && runner.IsDialogueRunning) return;
+            if (!CoopInput.IsReady)
+            {
+                if (Time.unscaledTime > _padHintAt && GameEvents.Instance != null)
+                {
+                    _padHintAt = Time.unscaledTime + 10f;
+                    GameEvents.Instance.TriggerNotification(NotificationType.ERROR, "Подключите второй геймпад — кооп начнётся сам.");
+                }
+                return;
+            }
+            CoopSession.AutoStarted = CoopBoat.TrySetup();
+            WinchCore.Log.Info($"[SplitScreen] coop save: auto start -> {CoopSession.AutoStarted}");
+        }
+
         private void Update()
         {
             // F8  — сравнить две лодки по всем множителям тяги и состоянию ригов.
@@ -95,6 +119,7 @@ namespace DredgeSplitScreen
                 SceneDump.Dump(_dumpReason);
             }
 
+            CoopAutoStart();
             CoopBoat.Tick();
             CoopAutorun.Tick();
             CoopPause.Tick();

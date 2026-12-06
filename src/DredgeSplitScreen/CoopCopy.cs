@@ -1,0 +1,163 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using HarmonyLib;
+using UnityEngine;
+using UnityEngine.Localization.Settings;
+using Winch.Core;
+using Object = UnityEngine.Object;
+
+namespace DredgeSplitScreen
+{
+    /// <summary>
+    /// «Из одиночной» (решение владельца 2026-12-07): у пустого кооп-слота —
+    /// кнопка, которая копирует одиночное сохранение в этот кооп-слот.
+    /// Одиночное сохранение не меняется (копируются файлы dredge-saveN.bin и
+    /// .json Winch; резервные копии — нет). Вторая лодка появится при первой
+    /// загрузке: копия лодки 1 без улова и сюжетных предметов
+    /// (CoopBoatData.CreateFromP1), у того же причала на соседнем месте.
+    /// </summary>
+    [HarmonyPatch]
+    internal static class CoopCopy
+    {
+        public const string KeyButton = "dss.copy.button";
+        public const string KeyPick = "dss.copy.pick";
+        private const string KeySlotPrefix = "dss.copy.slot";
+
+        private static readonly Dictionary<SaveSlotUI, GameObject> Buttons = new Dictionary<SaveSlotUI, GameObject>();
+
+        [HarmonyPostfix, HarmonyPatch(typeof(SaveSlotUI), "SetupUI")]
+        private static void SlotSetup(SaveSlotUI __instance)
+        {
+            try
+            {
+                bool has = (bool)AccessTools.Field(typeof(SaveSlotUI), "hasSaveFile").GetValue(__instance);
+                bool show = CoopSaves.IsCoop && !has && SingleSlots().Count > 0;
+                if (!Buttons.TryGetValue(__instance, out var b) || b == null)
+                {
+                    if (!show) return;
+                    b = MakeButton(__instance);
+                    Buttons[__instance] = b;
+                }
+                if (b != null) b.SetActive(show);
+            }
+            catch (Exception e) { WinchCore.Log.Warn($"[SplitScreen] copy: slot button failed: {e.Message}"); }
+        }
+
+        private static GameObject MakeButton(SaveSlotUI slot)
+        {
+            var load = (AccessTools.Field(typeof(SaveSlotUI), "selectSlotButton").GetValue(slot) as BasicButtonWrapper)?.gameObject;
+            var del = (AccessTools.Field(typeof(SaveSlotUI), "deleteSlotButton").GetValue(slot) as BasicButtonWrapper)?.gameObject;
+            if (load == null || del == null) return null;
+            bool was = load.activeSelf;
+            load.SetActive(false);
+            var copy = Object.Instantiate(load, load.transform.parent);
+            load.SetActive(was);
+            copy.name = "CopyFromSingle";
+            var rt = (RectTransform)copy.transform; var drt = (RectTransform)del.transform;
+            rt.anchorMin = drt.anchorMin; rt.anchorMax = drt.anchorMax; rt.pivot = drt.pivot;
+            rt.anchoredPosition = drt.anchoredPosition; rt.sizeDelta = drt.sizeDelta;
+            copy.transform.SetSiblingIndex(del.transform.GetSiblingIndex());
+            var tmp = copy.GetComponentInChildren<TMPro.TMP_Text>(true);
+            var loc = tmp != null ? tmp.GetComponent<UnityEngine.Localization.Components.LocalizeStringEvent>() : null;
+            if (loc != null) Object.DestroyImmediate(loc);
+            if (tmp != null) tmp.text = CoopMenu.Text(KeyButton);
+            copy.SetActive(true);
+            int slotNum = (int)AccessTools.Field(typeof(SaveSlotUI), "slotNum").GetValue(slot);
+            var w = copy.GetComponent<BasicButtonWrapper>();
+            if (w != null) w.OnClick += () => Pick(slot, slotNum);
+            return copy;
+        }
+
+        // ------------------------------------------------------------ выбор и копия
+
+        /// <summary>Одиночные слоты с сохранениями: номер и подпись «причал — день N».</summary>
+        public static List<(int slot, string label)> SingleSlots()
+        {
+            var list = new List<(int, string)>();
+            var sm = GameManager.Instance != null ? GameManager.Instance.SaveManager : null;
+            if (sm == null || sm.SaveStrategy == null) return list;
+            int n = (int)AccessTools.Field(typeof(SaveManager), "numSlots").GetValue(sm);
+            for (int i = 0; i < n; i++)
+            {
+                string path = SinglePath(i);
+                if (!File.Exists(path)) continue;
+                string label = $"#{i + 1}";
+                try
+                {
+                    var sd = sm.SaveStrategy.GetData<SaveData>(path);
+                    if (sd != null)
+                    {
+                        string dock = sd.dockId;
+                        try { dock = LocalizationSettings.StringDatabase.GetLocalizedString(LanguageManager.STRING_TABLE, sd.dockId); } catch { }
+                        int day = (int)Math.Ceiling(sd.Time == 0m ? (decimal)sd.GetFloatVariable("time", 0f) : sd.Time);
+                        label = $"{dock} — {(CoopMenu.IsRussian() ? "день" : "day")} {Math.Max(1, day)}";
+                    }
+                }
+                catch (Exception e) { WinchCore.Log.Warn($"[SplitScreen] copy: cannot read single slot {i}: {e.Message}"); }
+                list.Add((i, label));
+            }
+            return list;
+        }
+
+        private static string SinglePath(int slot) => CoopSaves.SingleDir + $"dredge-save{slot}.bin";
+        private static string CoopPath(int slot) => CoopSaves.CoopDir + $"dredge-save{slot}.bin";
+
+        private static void Pick(SaveSlotUI slotUi, int coopSlot)
+        {
+            var singles = SingleSlots();
+            var dm = GameManager.Instance != null ? GameManager.Instance.DialogManager : null;
+            if (dm == null || singles.Count == 0) return;
+            var buttons = new List<DialogButtonOptions>();
+            foreach (var (slot, label) in singles)
+            {
+                string key = KeySlotPrefix + slot;
+                foreach (var code in Locales()) Winch.Util.LocalizationUtil.AddLocalizedString(code, key, label);
+                buttons.Add(new DialogButtonOptions { buttonString = key, id = slot, hideOnButtonPress = true });
+            }
+            buttons.Add(new DialogButtonOptions { buttonString = "prompt.cancel", id = -1, hideOnButtonPress = true, isBackOption = true });
+            dm.ShowDialog(new DialogOptions { text = KeyPick, showScrim = true, buttonOptions = buttons.ToArray() }, r =>
+            {
+                if (r.id < 0) return;
+                if (Copy(r.id, coopSlot)) RefreshWindow();
+            });
+        }
+
+        private static IEnumerable<string> Locales()
+        {
+            var locales = LocalizationSettings.AvailableLocales?.Locales;
+            return locales != null && locales.Count > 0 ? locales.Select(l => l.Identifier.Code) : new[] { "en", "ru" };
+        }
+
+        /// <summary>Скопировать одиночный слот в кооп-слот. Одиночные файлы только читаются.</summary>
+        public static bool Copy(int singleSlot, int coopSlot)
+        {
+            try
+            {
+                string src = SinglePath(singleSlot), dst = CoopPath(coopSlot);
+                if (!File.Exists(src)) { WinchCore.Log.Warn($"[SplitScreen] copy: no single slot {singleSlot}"); return false; }
+                if (File.Exists(dst)) { WinchCore.Log.Warn($"[SplitScreen] copy: coop slot {coopSlot} is not empty"); return false; }
+                Directory.CreateDirectory(CoopSaves.CoopDir);
+                File.Copy(src, dst, false);
+                string srcJson = Path.ChangeExtension(src, ".json"), dstJson = Path.ChangeExtension(dst, ".json");
+                if (File.Exists(srcJson)) File.Copy(srcJson, dstJson, true);
+                string p2 = CoopSaves.P2Path(coopSlot);
+                if (File.Exists(p2)) File.Delete(p2);   // вторая лодка — заново из лодки 1
+                WinchCore.Log.Info($"[SplitScreen] copy: single slot {singleSlot} -> coop slot {coopSlot}");
+                return true;
+            }
+            catch (Exception e) { WinchCore.Log.Error($"[SplitScreen] copy failed: {e}"); return false; }
+        }
+
+        private static void RefreshWindow()
+        {
+            var sm = GameManager.Instance.SaveManager;
+            int n = (int)AccessTools.Field(typeof(SaveManager), "numSlots").GetValue(sm);
+            for (int i = 0; i < n; i++) sm.RemoveInMemorySaveDataForSlot(i);
+            sm.LoadAllIntoMemory();
+            foreach (var ui in Object.FindObjectsOfType<SaveSlotUI>())
+                AccessTools.Method(typeof(SaveSlotUI), "SetupUI").Invoke(ui, null);
+        }
+    }
+}
