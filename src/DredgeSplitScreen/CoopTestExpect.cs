@@ -137,3 +137,21 @@ namespace DredgeSplitScreen
         }
     }
 }
+
+namespace DredgeSplitScreen
+{
+    /// <summary>Тест: сколько уведомлений получила панель уведомлений каждой половины.</summary>
+    [HarmonyPatch(typeof(NotificationsUI), "OnNotificationTriggered")]
+    internal static class CoopTestNotes
+    {
+        public static readonly int[] Received = new int[2];
+
+        private static void Postfix(NotificationsUI __instance, string __1)
+        {
+            if (!CoopTest.Active) return;
+            var seat = CoopContext.OwnerOf(__instance) ?? Seat.P1;
+            Received[seat == Seat.P2 ? 1 : 0]++;
+            Winch.Core.WinchCore.Log.Info($"[SplitScreen] TEST NOTE -> {seat}: {__1}");
+        }
+    }
+}

@@ -1,0 +1,17 @@
+continue
+waitfor game 120
+wait 5
+perf solo-dock 6
+wait 7
+coop
+wait 5
+perf coop-dock 6
+wait 7
+hold p1 B
+wait 2
+release p1 B
+waitfor p1undocked 12
+stick p1 left 0 1
+wait 2
+perf coop-sea 6
+wait 7

@@ -174,6 +174,7 @@ namespace DredgeSplitScreen
             }
             NullWriteSaveStrategy.InstallIfNeeded();
             EnsurePads();
+            PerfSample();
 
             float now = Time.unscaledTime;
             foreach (var key in ReleaseAt.Where(kv => now >= kv.Value).Select(kv => kv.Key).ToList())
@@ -572,6 +573,73 @@ namespace DredgeSplitScreen
                         WinchCore.Log.Info("[SplitScreen] TEST LIGHTS" + System.Environment.NewLine + sb);
                     }
                     break;
+                case "perf":
+                    {
+                        // perf <метка> <секунды>: средний FPS, худший кадр, переключений полей и областей за кадр.
+                        _perfLabel = a.Length > 1 ? a[1] : "";
+                        _perfUntil = Time.unscaledTime + (a.Length > 2 ? float.Parse(a[2], CultureInfo.InvariantCulture) : 5f);
+                        _perfFrames = 0; _perfWorst = 0f; _perfStart = Time.unscaledTime;
+                        _perfTransitions = CoopFields.Transitions;
+                        _perfScopes = CoopContext.Stats.EnteredP1 + CoopContext.Stats.EnteredP2 + CoopContext.Stats.EnteredNone;
+                    }
+                    break;
+                case "givefish":
+                    {
+                        // givefish p2 3: положить рыбу в трюм игрока.
+                        var seat = a[1] == "p2" ? Seat.P2 : Seat.P1;
+                        int n = a.Length > 2 ? int.Parse(a[2]) : 1;
+                        var fish = AnyFishData();
+                        int added = 0;
+                        using (CoopContext.As(seat))
+                            for (int k = 0; k < n; k++)
+                                if (GameManager.Instance.SaveData.Inventory.FindSpaceAndAddObjectToGridData(fish, true, out _, null)) added++;
+                        WinchCore.Log.Info($"[SplitScreen] TEST GIVEFISH {seat} {fish?.name} x{added} -> fish P1={FishCount(Seat.P1)} P2={FishCount(Seat.P2)}");
+                    }
+                    break;
+                case "sellall":
+                    {
+                        // sellall p2: «продать всё» у открытого торговца от имени игрока.
+                        var seat = a[1] == "p2" ? Seat.P2 : Seat.P1;
+                        using (CoopContext.As(seat))
+                        {
+                            var gm = GameManager.Instance.GridManager;
+                            var list = AccessTools.Field(typeof(GridManager), "activeActionHandlers").GetValue(gm) as System.Collections.IEnumerable;
+                            var h = list?.Cast<object>().FirstOrDefault(x => x is SellModeActionHandler);
+                            if (h == null) { WinchCore.Log.Warn($"[SplitScreen] TEST sellall {seat}: no sell handler (market not open?)"); break; }
+                            AccessTools.Method(typeof(SellModeActionHandler), "OnSellAllPressed", Type.EmptyTypes).Invoke(h, null);
+                        }
+                        WinchCore.Log.Info($"[SplitScreen] TEST SELLALL {seat} -> fish P1={FishCount(Seat.P1)} P2={FishCount(Seat.P2)} funds={GameManager.Instance.SaveData.Funds}");
+                    }
+                    break;
+                case "repairall":
+                    {
+                        // repairall p1: «починить всё» от имени игрока (как RepairActionHandler.RepairAll).
+                        var seat = a[1] == "p2" ? Seat.P2 : Seat.P1;
+                        using (CoopContext.As(seat))
+                        {
+                            GameManager.Instance.ItemManager.RepairHullDamage(true);
+                            GameManager.Instance.ItemManager.RepairAllItemDurability();
+                        }
+                        WinchCore.Log.Info($"[SplitScreen] TEST REPAIRALL {seat} -> damage P1={HullDamage(Seat.P1)} P2={HullDamage(Seat.P2)}");
+                    }
+                    break;
+                case "notes":
+                    _notesMark = new[] { NotesShown(Seat.P1), NotesShown(Seat.P2) };
+                    WinchCore.Log.Info($"[SplitScreen] TEST NOTES P1={_notesMark[0]} P2={_notesMark[1]}");
+                    break;
+                case "nearmate":
+                    {
+                        // nearmate p2 12: поставить лодку игрока в N м перед носом напарника, носом к нему.
+                        var seat = a[1] == "p2" ? Seat.P2 : Seat.P1;
+                        var me = seat == Seat.P2 ? CoopBoat.Secondary : CoopBoat.Primary;
+                        var mate = seat == Seat.P2 ? CoopBoat.Primary : CoopBoat.Secondary;
+                        float dist = a.Length > 2 ? F(a[2]) : 12f;
+                        var target = mate.transform.position + mate.transform.forward * dist; target.y = me.transform.position.y;
+                        MoveBoat(me, target);
+                        me.transform.rotation = Quaternion.LookRotation(mate.transform.position - target);
+                        WinchCore.Log.Info($"[SplitScreen] TEST NEARMATE {seat} -> ({target.x:F1},{target.z:F1}) mateDocked={mate.IsDocked}");
+                    }
+                    break;
                 case "eventsof":
                     WinchCore.Log.Info($"[SplitScreen] TEST EVENTSOF P1={NameOf(CoopWorldEvents.EventOf(Seat.P1))} P2={NameOf(CoopWorldEvents.EventOf(Seat.P2))} near={CoopWorldEvents.BoatsNear()}");
                     break;
@@ -776,6 +844,14 @@ namespace DredgeSplitScreen
                 case "clockcenter": c = Expect.ClockCentered; break;
                 case "hitonlytarget": c = HitOnlyTarget; break;
                 case "near": c = CoopWorldEvents.BoatsNear; break;
+                case "dockedapart": c = () => Docked(Seat.P1) && Docked(Seat.P2) && Vector3.Distance(CoopBoat.Primary.transform.position, CoopBoat.Secondary.transform.position) > 4f; break;
+                case "paused": c = () => GameManager.Instance != null && GameManager.Instance.IsPaused; break;
+                case "pausedbyp1": c = () => CoopPause.PausedBy == Seat.P1 && GameManager.Instance.IsPaused; break;
+                case "pausedbyp2": c = () => CoopPause.PausedBy == Seat.P2 && GameManager.Instance.IsPaused; break;
+                case "p1notified": c = () => _notesMark != null && NotesShown(Seat.P1) > _notesMark[0]; break;
+                case "p2notified": c = () => _notesMark != null && NotesShown(Seat.P2) > _notesMark[1]; break;
+                case "p1quiet": c = () => _notesMark != null && NotesShown(Seat.P1) <= _notesMark[0]; break;
+                case "p2quiet": c = () => _notesMark != null && NotesShown(Seat.P2) <= _notesMark[1]; break;
                 case "ghostrocks": c = () => CoopGhostRocks.Stats().shown > 0; break;
                 case "noghostrocks": c = () => CoopGhostRocks.Stats().shown == 0; break;
                 case "ghostrocksappearfar": c = () => CoopGhostRocks.Appeared > 0 && CoopGhostRocks.ClosestAppear >= CoopGhostRocks.MinDistance(Object.FindObjectOfType<GhostRockManager>()); break;
@@ -793,6 +869,13 @@ namespace DredgeSplitScreen
                 case "p1tray": c = () => Expect.TrayBesideInventory(Seat.P1); break;
                 case "p1fishwindow": c = () => Expect.FishWindowBesideInventory(Seat.P1); break;
                 default:
+                    if ((what.StartsWith("p1fish-") || what.StartsWith("p2fish-") || what.StartsWith("p1hull-") || what.StartsWith("p2hull-")) && int.TryParse(what.Substring(what.IndexOf('-') + 1), out var wantN))
+                    {
+                        var seat = what.StartsWith("p1") ? Seat.P1 : Seat.P2;
+                        bool fishQ = what.Contains("fish");
+                        c = () => (fishQ ? FishCount(seat) : HullDamage(seat)) == wantN;
+                        break;
+                    }
                     if (what.StartsWith("p1event-") || what.StartsWith("p2event-"))
                     {
                         // p2event-LeviathanAttack: у P2 идёт это событие (часть имени); p1event-none: у P1 нет события.
@@ -975,6 +1058,47 @@ namespace DredgeSplitScreen
 
         /// <summary>Сколько повреждений (предметы типа DAMAGE) в трюме игрока.</summary>
         private static Vector3? _edgeHome;
+        private static int[] _notesMark;
+
+        /// <summary>Сколько уведомлений сбоку получила половина игрока (счётчик CoopTestNotes).</summary>
+        private static int NotesShown(Seat seat) => CoopTestNotes.Received[seat == Seat.P2 ? 1 : 0];
+
+        private static SpatialItemData AnyFishData()
+        {
+            // Небольшая обычная рыба из загруженных данных игры.
+            return Resources.FindObjectsOfTypeAll<FishItemData>()
+                .Where(f => f != null && f.dimensions != null && f.dimensions.Count <= 2 && !f.name.ToLowerInvariant().Contains("aberr"))
+                .OrderBy(f => f.dimensions.Count).ThenBy(f => f.name).FirstOrDefault();
+        }
+
+        public static int FishCount(Seat seat)
+        {
+            using (CoopContext.As(seat))
+            {
+                var inv = GameManager.Instance?.SaveData?.Inventory;
+                if (inv == null) return -1;
+                return inv.spatialItems.Count(it => it?.GetItemData<SpatialItemData>() is FishItemData);
+            }
+        }
+
+        private static string _perfLabel;
+        private static float _perfUntil = -1f, _perfStart, _perfWorst;
+        private static int _perfFrames;
+        private static long _perfTransitions, _perfScopes;
+
+        private static void PerfSample()
+        {
+            if (_perfUntil < 0f) return;
+            _perfFrames++;
+            _perfWorst = Mathf.Max(_perfWorst, Time.unscaledDeltaTime);
+            if (Time.unscaledTime < _perfUntil) return;
+            float secs = Time.unscaledTime - _perfStart;
+            long scopes = CoopContext.Stats.EnteredP1 + CoopContext.Stats.EnteredP2 + CoopContext.Stats.EnteredNone - _perfScopes;
+            WinchCore.Log.Info($"[SplitScreen] TEST PERF {_perfLabel}: fps={_perfFrames / secs:F1} worst={_perfWorst * 1000f:F0}ms " +
+                               $"transitions/frame={(CoopFields.Transitions - _perfTransitions) / (float)_perfFrames:F1} scopes/frame={scopes / (float)_perfFrames:F0} " +
+                               $"vsync={QualitySettings.vSyncCount} targetFps={Application.targetFrameRate} res={Screen.width}x{Screen.height}");
+            _perfUntil = -1f;
+        }
 
         /// <summary>Туман в половине игрока расчищен вокруг его лодки.</summary>
         private static bool FogClearUnder(Seat seat)
