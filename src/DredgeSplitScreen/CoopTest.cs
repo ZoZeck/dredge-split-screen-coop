@@ -646,6 +646,30 @@ namespace DredgeSplitScreen
                     CoopReflections.Enabled = a.Length < 2 || a[1] != "off";
                     WinchCore.Log.Info($"[SplitScreen] TEST REFLFIX {CoopReflections.Enabled}");
                     break;
+                case "weather":
+                    {
+                        var wc = Object.FindObjectOfType<WeatherController>();
+                        if (wc == null) { WinchCore.Log.Warn("[SplitScreen] TEST weather: none"); break; }
+                        var sb = new StringBuilder();
+                        var cur = AccessTools.Field(typeof(WeatherController), "currentWeatherData").GetValue(wc) as WeatherData;
+                        var fb = AccessTools.Field(typeof(WeatherController), "_fallbackWeather").GetValue(wc) as WeatherData;
+                        sb.Append($"current={cur?.name} permitted={(cur == null ? "" : AccessTools.Field(typeof(WeatherData), "permittedZones").GetValue(cur))} fallback={fb?.name} ");
+                        foreach (var seat in new[] { Seat.P1, Seat.P2 })
+                            using (CoopContext.As(seat)) sb.Append($"{seat}zone={GameManager.Instance.Player.PlayerZoneDetector.GetCurrentZone()} ");
+                        foreach (var fn in new[] { "rainParticles", "snowParticles", "lightningParticles" })
+                        {
+                            var ps = AccessTools.Field(typeof(WeatherController), fn).GetValue(wc) as ParticleSystem;
+                            sb.Append($"| {fn}={(ps == null ? "none" : PathOf(ps.transform))} owner={(ps == null ? null : CoopContext.OwnerOf(ps))} rate={(ps == null ? 0 : ps.emission.rateOverTimeMultiplier):F1} alive={(ps == null ? 0 : ps.particleCount)} ");
+                        }
+                        foreach (var ps in Object.FindObjectsOfType<ParticleSystem>(true))
+                            if (ps.name.ToLowerInvariant().Contains("rain") || ps.name.ToLowerInvariant().Contains("snow"))
+                                sb.Append($"| PS {PathOf(ps.transform)} owner={CoopContext.OwnerOf(ps)} ");
+                        var pc = CoopWeather.ParticleCounts();
+                        sb.Append($"| particles P1={pc.p1} P2={pc.p2} permitted P1={CoopWeather.Permitted[0]} P2={CoopWeather.Permitted[1]} ");
+                        foreach (var wd in Resources.FindObjectsOfTypeAll<WeatherData>()) sb.Append($"| {wd.name}:{wd.permittedZones} rain={wd.Parameters?.hasRain} snow={wd.Parameters?.hasSnow}");
+                        WinchCore.Log.Info("[SplitScreen] TEST WEATHER " + sb);
+                    }
+                    break;
                 case "eventsof":
                     WinchCore.Log.Info($"[SplitScreen] TEST EVENTSOF P1={NameOf(CoopWorldEvents.EventOf(Seat.P1))} P2={NameOf(CoopWorldEvents.EventOf(Seat.P2))} near={CoopWorldEvents.BoatsNear()}");
                     break;
@@ -850,6 +874,8 @@ namespace DredgeSplitScreen
                 case "clockcenter": c = Expect.ClockCentered; break;
                 case "hitonlytarget": c = HitOnlyTarget; break;
                 case "near": c = CoopWorldEvents.BoatsNear; break;
+                case "p2rain": c = () => CoopWeather.ParticleCounts().p2 > 20; break;
+                case "p1rain": c = () => CoopWeather.ParticleCounts().p1 > 20; break;
                 case "dockedapart": c = () => Docked(Seat.P1) && Docked(Seat.P2) && Vector3.Distance(CoopBoat.Primary.transform.position, CoopBoat.Secondary.transform.position) > 4f; break;
                 case "paused": c = () => GameManager.Instance != null && GameManager.Instance.IsPaused; break;
                 case "pausedbyp1": c = () => CoopPause.PausedBy == Seat.P1 && GameManager.Instance.IsPaused; break;

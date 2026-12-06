@@ -205,6 +205,7 @@ namespace DredgeSplitScreen
                 CoopNearest.Install();
                 CoopEnvironment.Setup();
                 CoopNotifications.Install();
+                CoopWeather.Setup();
 
                 // Только геймпадные значки у обоих.
                 CoopGamepadOnly.Kick();
@@ -657,6 +658,7 @@ namespace DredgeSplitScreen
             CoopPopups.Teardown();
             CoopEnvironment.Teardown();
             CoopPause.Reset();
+            CoopWeather.Teardown();
             CoopDialogue.Teardown();
             CoopVolumes.Teardown();
             CoopVcams.Teardown();
