@@ -70,6 +70,8 @@ namespace DredgeSplitScreen
             "OnRadialMenuShowingToggled",
             // разговор — у каждого свой (цель 6)
             "OnDialogueStarted", "OnDialogueCompleted",
+            // маленькие уведомления сбоку — только тому, с кем случилось (решение владельца 2026-12-06)
+            "OnNotificationTriggered",
         };
 
         private sealed class Entry
