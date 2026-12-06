@@ -173,6 +173,7 @@ namespace DredgeSplitScreen
 
         private static void SlotClicked(SaveSlotUI slot, Action original)
         {
+            var w = AccessTools.Field(typeof(SaveSlotUI), "selectSlotButton").GetValue(slot) as BasicButtonWrapper;
             if (!CoopSaves.IsCoop) { original(); return; }
             int slotNum = (int)AccessTools.Field(typeof(SaveSlotUI), "slotNum").GetValue(slot);
             bool has = GameManager.Instance.SaveManager.HasSaveFile(slotNum);
@@ -180,7 +181,7 @@ namespace DredgeSplitScreen
             if (!has) { CoopSession.Start(CoopSession.Players.Both); original(); return; }   // новая кооп-игра — вдвоём
             AskWhoPlays(choice =>
             {
-                if (choice == null) return;
+                if (choice == null) { CoopCopy.Focus(w != null ? w.gameObject : null); return; }
                 CoopSession.Start(choice.Value);
                 original();
             });

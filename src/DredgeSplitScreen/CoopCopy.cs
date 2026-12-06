@@ -121,9 +121,40 @@ namespace DredgeSplitScreen
             buttons.Add(new DialogButtonOptions { buttonString = "prompt.cancel", id = -1, hideOnButtonPress = true, isBackOption = true });
             dm.ShowDialog(new DialogOptions { text = KeyPick, showScrim = true, buttonOptions = buttons.ToArray() }, r =>
             {
-                if (r.id < 0) return;
+                // Окно игры, закрываясь, никуда не возвращает выбор — геймпад «терял» меню
+                // (замечание 14). Выбор — на «Загрузить» нового слота или обратно на кнопку.
+                if (r.id < 0) { Focus(copyButtonOf(slotUi)); return; }
                 if (Copy(r.id, coopSlot)) RefreshWindow();
+                Focus(SelectButton(slotUi));
             });
+        }
+
+        private static GameObject SelectButton(SaveSlotUI slot) =>
+            (AccessTools.Field(typeof(SaveSlotUI), "selectSlotButton").GetValue(slot) as BasicButtonWrapper)?.gameObject;
+
+        private static GameObject copyButtonOf(SaveSlotUI slot) =>
+            Buttons.TryGetValue(slot, out var b) && b != null && b.activeInHierarchy ? b : SelectButton(slot);
+
+        /// <summary>Выбор интерфейса (навигация геймпадом) — на кнопку; через кадр, когда окно уже закрылось.</summary>
+        public static void Focus(GameObject go)
+        {
+            if (go == null) return;
+            var runner = CoopMenu.CoopButton != null ? CoopMenu.CoopButton.GetComponent<MonoBehaviour>() : null;
+            if (runner == null) { UnityEngine.EventSystems.EventSystem.current?.SetSelectedGameObject(go); return; }
+            runner.StartCoroutine(FocusLater(go));
+        }
+
+        private static System.Collections.IEnumerator FocusLater(GameObject go)
+        {
+            yield return null;
+            yield return null;
+            var es = UnityEngine.EventSystems.EventSystem.current;
+            if (es != null && go != null && go.activeInHierarchy)
+            {
+                es.SetSelectedGameObject(null);
+                es.SetSelectedGameObject(go);
+                WinchCore.Log.Info($"[SplitScreen] menu: focus -> {go.name}");
+            }
         }
 
         private static IEnumerable<string> Locales()

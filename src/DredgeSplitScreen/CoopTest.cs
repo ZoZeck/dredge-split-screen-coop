@@ -1234,6 +1234,11 @@ namespace DredgeSplitScreen
                 case "p2teleported": c = () => Moved(Seat.P2) > 50f && Moved(Seat.P1) < 5f; break;
                 // камера напарника остаётся у своей лодки (не уезжает за телепортом)
                 case "coopon": c = () => CoopBoat.IsActive; break;
+                case "menufocus": c = () =>
+                    {
+                        var go = EventSystem.current != null ? EventSystem.current.currentSelectedGameObject : null;
+                        return go != null && go.activeInHierarchy && go.GetComponentInParent<SaveSlotWindow>() != null;
+                    }; break;
                 case "coopoff": c = () => !CoopBoat.IsActive; break;
                 case "title": c = () =>
                     {
