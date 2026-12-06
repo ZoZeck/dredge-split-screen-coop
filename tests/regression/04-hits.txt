@@ -1,0 +1,13 @@
+# Удар монстра — в трюм той лодки, по которой ударили (решение владельца 2026-12-06).
+continue
+waitfor game 120
+wait 3
+coop
+wait 4
+hitprobe p2
+expect hitonlytarget 3
+hull after-p2
+wait 4
+hitprobe p1
+expect hitonlytarget 3
+hull after-p1
