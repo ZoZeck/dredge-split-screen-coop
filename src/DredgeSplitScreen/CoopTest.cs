@@ -305,7 +305,11 @@ namespace DredgeSplitScreen
                 case "drive": StartDrive(a); break;
                 case "teleport":
                     {
-                        var boat = GameManager.Instance.Player;
+                        // teleport [p1|p2] [имя места]: без p1/p2 — лодка P1, как раньше
+                        var tpSeat = Seat.P1;
+                        if (a.Length > 1 && (a[1] == "p1" || a[1] == "p2")) { tpSeat = a[1] == "p2" ? Seat.P2 : Seat.P1; a = a.Where((_, i) => i != 1).ToArray(); }
+                        using var tpCtx = CoopContext.As(tpSeat);
+                        var boat = tpSeat == Seat.P2 && CoopBoat.Secondary != null ? CoopBoat.Secondary : GameManager.Instance.Player;
                         var pois = Object.FindObjectsOfType<HarvestPOI>().Where(h => h != null && h.isActiveAndEnabled)
                             .OrderBy(h => Vector3.Distance(h.transform.position, boat.transform.position)).ToList();
                         foreach (var h in pois.Take(8)) WinchCore.Log.Info($"[SplitScreen] TEST poi \"{h.name}\" d={Vector3.Distance(h.transform.position, boat.transform.position):F1}");
@@ -1067,6 +1071,7 @@ namespace DredgeSplitScreen
                 case "p2nowarning": c = () => !BoundaryWarning(Seat.P2); break;
                 case "p1tray": c = () => Expect.TrayBesideInventory(Seat.P1); break;
                 case "p1fishwindow": c = () => Expect.FishWindowBesideInventory(Seat.P1); break;
+                case "p2fishwindow": c = () => Expect.FishWindowBesideInventory(Seat.P2); break;
                 default:
                     if ((what.StartsWith("p1fish-") || what.StartsWith("p2fish-") || what.StartsWith("p1hull-") || what.StartsWith("p2hull-")) && int.TryParse(what.Substring(what.IndexOf('-') + 1), out var wantN))
                     {
