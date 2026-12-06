@@ -1,0 +1,57 @@
+continue
+waitfor game 120
+wait 3
+coop
+wait 4
+hold p1 B
+wait 2
+release p1 B
+waitfor p1undocked 12
+wait 2
+press p2 Y
+wait 2
+perf p2-cabin 4
+wait 5
+press p2 RB
+wait 1.5
+press p2 UP
+wait 0.7
+press p2 RIGHT
+wait 1
+press p2 A
+wait 2.5
+perf p2-map 4
+wait 5
+press p1 Y
+wait 2
+press p1 RB
+wait 1.5
+press p1 RIGHT
+wait 1
+press p1 A
+wait 2.5
+perf both-maps 4
+wait 5
+press p1 B
+wait 1
+press p1 B
+wait 1
+press p1 B
+wait 1
+press p2 B
+wait 1
+press p2 B
+wait 1
+press p2 B
+wait 2
+minigame FISHING_RADIAL
+teleport cloth
+wait 2
+press p1 A
+wait 2.5
+perf p1-fishing 4
+wait 5
+press p1 X
+wait 2
+perf p1-fishing-active 4
+wait 5

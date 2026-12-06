@@ -38,6 +38,27 @@ namespace DredgeSplitScreen
             CoopInput.Teardown();
         }
 
+        private bool _showFps;
+        private float _fpsAccum, _fpsWorst, _fpsShown, _fpsWorstShown;
+        private int _fpsFrames;
+
+        private void FpsSample()
+        {
+            float dt = Time.unscaledDeltaTime;
+            _fpsAccum += dt; _fpsFrames++; _fpsWorst = Mathf.Max(_fpsWorst, dt);
+            if (_fpsAccum < 0.5f) return;
+            _fpsShown = _fpsFrames / _fpsAccum;
+            _fpsWorstShown = _fpsWorst * 1000f;
+            if (_showFps) WinchCore.Log.Info($"[SplitScreen] fps {_fpsShown:F0} worst {_fpsWorstShown:F0}ms switch {CoopFields.Transitions} focused={Application.isFocused}");
+            _fpsAccum = 0f; _fpsFrames = 0; _fpsWorst = 0f;
+        }
+
+        private void OnGUI()
+        {
+            if (!_showFps) return;
+            GUI.Label(new Rect(10, 10, 400, 30), $"FPS {_fpsShown:F0}  (худший кадр {_fpsWorstShown:F0} мс)");
+        }
+
         private void Update()
         {
             // F8  — сравнить две лодки по всем множителям тяги и состоянию ригов.
@@ -51,6 +72,9 @@ namespace DredgeSplitScreen
                 WinchCore.Log.Info("[SplitScreen] context (F8): " + CoopContext.Stats.Snapshot());
             }
             if (UnityEngine.Input.GetKeyDown(KeyCode.F9)) RequestDump("F9", 0f);
+            // F7 — счётчик FPS на экране (средний за полсекунды и худший кадр).
+            if (UnityEngine.Input.GetKeyDown(KeyCode.F7)) _showFps = !_showFps;
+            FpsSample();
             if (UnityEngine.Input.GetKeyDown(KeyCode.F10))
             {
                 WinchCore.Log.Info($"[SplitScreen] F10 pressed; {CoopBoat.Describe()}");

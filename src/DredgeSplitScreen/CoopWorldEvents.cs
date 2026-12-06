@@ -49,21 +49,12 @@ namespace DredgeSplitScreen
                 v => { if (Wem != null && v is EventRef r) Current(Wem) = r.V; },
                 () => new EventRef());
             // P2 начинает отсчёт попыток с момента включения коопа.
-            AddValue("WEM.timeOfLastRoll", "timeOfLastRoll", () => GameManager.Instance.Time.TimeAndDay);
-            AddValue("WEM.foghornHoldTime", "foghornHoldTime", () => 0f);
-            AddValue("WEM.foghornBlastCount", "foghornBlastCount", () => 0);
-            AddValue("WEM.isFoghornActive", "isFoghornActive", () => false);
-            AddValue("WEM.isBanishActive", "isBanishActive", () => false);
+            CoopFields.AddValueField<WorldEventManager, float>("WEM.timeOfLastRoll", () => Wem, "timeOfLastRoll", () => GameManager.Instance.Time.TimeAndDay);
+            CoopFields.AddValueField<WorldEventManager, float>("WEM.foghornHoldTime", () => Wem, "foghornHoldTime", () => 0f);
+            CoopFields.AddValueField<WorldEventManager, int>("WEM.foghornBlastCount", () => Wem, "foghornBlastCount", () => 0);
+            CoopFields.AddValueField<WorldEventManager, bool>("WEM.isFoghornActive", () => Wem, "isFoghornActive", () => false);
+            CoopFields.AddValueField<WorldEventManager, bool>("WEM.isBanishActive", () => Wem, "isBanishActive", () => false);
             WinchCore.Log.Info("[SplitScreen] world events: per-seat state registered");
-        }
-
-        private static void AddValue(string name, string field, Func<object> p2)
-        {
-            var f = AccessTools.Field(typeof(WorldEventManager), field);
-            CoopFields.AddSlot(name,
-                () => Wem == null ? null : f.GetValue(Wem),
-                v => { if (Wem != null && v != null) f.SetValue(Wem, v); },
-                p2);
         }
 
         /// <summary>Текущее событие игрока, не трогая поля.</summary>

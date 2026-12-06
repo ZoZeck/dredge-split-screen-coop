@@ -205,6 +205,19 @@ namespace DredgeSplitScreen
             });
         }
 
+        private static bool Same(object a, object b)
+        {
+            if (ReferenceEquals(a, b)) return true;
+            if (a == null || b == null) return false;
+            // Значимые типы и строки — по значению; ссылки на объекты — только тот же объект.
+            var t = a.GetType();
+            return (t.IsValueType || a is string) && t == b.GetType() && a.Equals(b);
+        }
+
+        /// <summary>Поле значимого типа (float, bool, int) — через скомпилированный доступ.</summary>
+        public static void AddValueField<TOwner, TField>(string name, Func<TOwner> owner, string field, Func<TField> p2)
+            where TOwner : class where TField : struct => AddValue(name, owner, field, p2);
+
         private static void AddValue<TOwner, TField>(string name, Func<TOwner> owner, string field, Func<TField> p2)
             where TOwner : class where TField : struct
         {
@@ -229,7 +242,17 @@ namespace DredgeSplitScreen
             if (want != _applied) Switch(want);
         }
 
+        /// <summary>Сколько тиков Stopwatch ушло на переключения (для замера производительности).</summary>
+        public static long SwitchTicks;
+
         private static void Switch(Seat to)
+        {
+            long t0 = System.Diagnostics.Stopwatch.GetTimestamp();
+            try { SwitchCore(to); }
+            finally { SwitchTicks += System.Diagnostics.Stopwatch.GetTimestamp() - t0; }
+        }
+
+        private static void SwitchCore(Seat to)
         {
             foreach (var s in Slots)
             {
@@ -245,13 +268,14 @@ namespace DredgeSplitScreen
                             s.P2Ready = true;
                         }
                         s.P1 = s.Get();
-                        s.Set(s.P2);
+                        // Одинаковые значения не переписываем: запись дороже сравнения.
+                        if (!Same(s.P1, s.P2)) s.Set(s.P2);
                         s.Swapped = true;
                     }
                     else if (s.Swapped)
                     {
                         s.P2 = s.Get();
-                        s.Set(s.P1);
+                        if (!Same(s.P2, s.P1)) s.Set(s.P1);
                         s.Swapped = false;
                     }
                 }

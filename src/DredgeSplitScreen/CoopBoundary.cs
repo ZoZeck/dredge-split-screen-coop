@@ -31,25 +31,16 @@ namespace DredgeSplitScreen
             _be = UnityEngine.Object.FindObjectOfType<BoundaryEnforcer>();
             if (_be == null) { WinchCore.Log.Warn("[SplitScreen] boundary: no BoundaryEnforcer"); return; }
 
-            AddValue("BE.hasSpawnedLeviathan", "hasSpawnedLeviathan", () => false);
-            AddValue("BE.teleportInProgress", "teleportInProgress", () => false);
-            AddValue("BE.teleportCastTime", "teleportCastTime", () => 0f);
-            AddValue("BE.timeOfLastCheck", "timeOfLastCheck", () => 0f);
+            CoopFields.AddValueField<BoundaryEnforcer, bool>("BE.hasSpawnedLeviathan", () => _be, "hasSpawnedLeviathan", () => false);
+            CoopFields.AddValueField<BoundaryEnforcer, bool>("BE.teleportInProgress", () => _be, "teleportInProgress", () => false);
+            CoopFields.AddValueField<BoundaryEnforcer, float>("BE.teleportCastTime", () => _be, "teleportCastTime", () => 0f);
+            CoopFields.AddValueField<BoundaryEnforcer, float>("BE.timeOfLastCheck", () => _be, "timeOfLastCheck", () => 0f);
 
             var w1 = Warning(_be);
             var w2 = w1 == null ? null : CoopUi.MapObject(w1) as GameObject;
             if (w2 != null)
                 CoopFields.AddField<BoundaryEnforcer, GameObject>("BE.outOfBoundsWarning", () => _be, "outOfBoundsWarning", () => w2);
             WinchCore.Log.Info($"[SplitScreen] boundary: per-seat; warning P1={(w1 == null ? "none" : w1.name)} P2 copy={(w2 != null)}");
-        }
-
-        private static void AddValue(string name, string field, Func<object> p2)
-        {
-            var f = AccessTools.Field(typeof(BoundaryEnforcer), field);
-            CoopFields.AddSlot(name,
-                () => _be == null ? null : f.GetValue(_be),
-                v => { if (_be != null && v != null) f.SetValue(_be, v); },
-                p2);
         }
 
         [HarmonyPrefix, HarmonyPatch(typeof(BoundaryEnforcer), "Update")]

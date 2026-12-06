@@ -78,7 +78,16 @@ namespace DredgeSplitScreen
             return seat;
         }
 
+        public static long Ticks;
+
         private static void OnBeginCamera(ScriptableRenderContext ctx, Camera cam)
+        {
+            long t0 = System.Diagnostics.Stopwatch.GetTimestamp();
+            try { OnBeginCameraCore(cam); }
+            finally { Ticks += System.Diagnostics.Stopwatch.GetTimestamp() - t0; }
+        }
+
+        private static void OnBeginCameraCore(Camera cam)
         {
             if (!CoopBoat.IsActive || cam == null || Controllers.Count == 0) return;
             var seat = SeatOf(cam);

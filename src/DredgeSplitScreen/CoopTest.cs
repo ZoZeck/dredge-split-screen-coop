@@ -580,6 +580,8 @@ namespace DredgeSplitScreen
                         _perfUntil = Time.unscaledTime + (a.Length > 2 ? float.Parse(a[2], CultureInfo.InvariantCulture) : 5f);
                         _perfFrames = 0; _perfWorst = 0f; _perfStart = Time.unscaledTime;
                         _perfTransitions = CoopFields.Transitions;
+                        _perfSwitchTicks = CoopFields.SwitchTicks;
+                        _perfEnvTicks = CoopEnvironment.Ticks;
                         _perfScopes = CoopContext.Stats.EnteredP1 + CoopContext.Stats.EnteredP2 + CoopContext.Stats.EnteredNone;
                     }
                     break;
@@ -1084,7 +1086,7 @@ namespace DredgeSplitScreen
         private static string _perfLabel;
         private static float _perfUntil = -1f, _perfStart, _perfWorst;
         private static int _perfFrames;
-        private static long _perfTransitions, _perfScopes;
+        private static long _perfTransitions, _perfScopes, _perfSwitchTicks, _perfEnvTicks;
 
         private static void PerfSample()
         {
@@ -1095,8 +1097,10 @@ namespace DredgeSplitScreen
             float secs = Time.unscaledTime - _perfStart;
             long scopes = CoopContext.Stats.EnteredP1 + CoopContext.Stats.EnteredP2 + CoopContext.Stats.EnteredNone - _perfScopes;
             WinchCore.Log.Info($"[SplitScreen] TEST PERF {_perfLabel}: fps={_perfFrames / secs:F1} worst={_perfWorst * 1000f:F0}ms " +
-                               $"transitions/frame={(CoopFields.Transitions - _perfTransitions) / (float)_perfFrames:F1} scopes/frame={scopes / (float)_perfFrames:F0} " +
-                               $"vsync={QualitySettings.vSyncCount} targetFps={Application.targetFrameRate} res={Screen.width}x{Screen.height}");
+                               $"transitions/frame={(CoopFields.Transitions - _perfTransitions) / (float)_perfFrames:F1} " +
+                               $"switch={(CoopFields.SwitchTicks - _perfSwitchTicks) * 1000.0 / System.Diagnostics.Stopwatch.Frequency / _perfFrames:F3}ms/frame " +
+                               $"env={(CoopEnvironment.Ticks - _perfEnvTicks) * 1000.0 / System.Diagnostics.Stopwatch.Frequency / _perfFrames:F3}ms/frame scopes/frame={scopes / (float)_perfFrames:F0} " +
+                               $"vsync={QualitySettings.vSyncCount} targetFps={Application.targetFrameRate} res={Screen.width}x{Screen.height} focused={Application.isFocused}");
             _perfUntil = -1f;
         }
 
