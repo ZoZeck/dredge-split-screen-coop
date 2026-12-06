@@ -210,6 +210,13 @@ namespace DredgeSplitScreen
             Eq("Обе лодки в море", CoopRules.BoatsAtSeaText(false, false, true), "окно выхода — обе");
         }
 
+        [Test] static void Colour_Boat2DiffersFromBoat1()
+        {
+            var pal = new List<(float, float, float)> { (0.5f, 0.1f, 0.1f), (0.55f, 0.12f, 0.1f), (0.1f, 0.3f, 0.6f), (0.9f, 0.9f, 0.9f) };
+            Eq(3, CoopRules.DistinctColour(pal, 0), "тёмно-красный -> самый далёкий (белый)");
+            True(CoopRules.DistinctColour(pal, 3) != 3, "не тот же цвет");
+        }
+
         [Test] static void Fields_SameValueSkipsOnlyEqualValues()
         {
             True(CoopRules.SameValue(1.5f, 1.5f), "одинаковые float");

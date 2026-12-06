@@ -20,7 +20,7 @@ namespace DredgeSplitScreen
     ///   окно лова, лоток улова, подсказка — группой в левой колонке рядом с трюмом, масштаб 0,66;
     ///   компас                       — свой, вверху по центру половины;
     ///   время (день, часы, колесо)   — одно на весь экран, по центру над разделителем;
-    ///   уведомления сбоку            — у левого края половины, под часами (на 100 px ниже).
+    ///   уведомления сбоку            — у левого края половины, под часами и сообщением о сохранении (на 134 px ниже).
     ///
     /// Сдвиги считаются от размеров половины (виртуальный экран CoopUi.LayoutWidth
     /// и масштаб CoopUi.HalfScale), числа «в пикселях» — пиксели половины при 1080 строк.
@@ -35,7 +35,8 @@ namespace DredgeSplitScreen
         private static readonly List<CanvasGroup> Hidden = new List<CanvasGroup>();
         private static readonly List<KeyValuePair<Transform, int>> Order = new List<KeyValuePair<Transform, int>>();
         private static GameObject _clock;
-        private const float NotesDropPx = 100f;
+        public static GameObject SharedClockRoot => _clock;
+        private const float NotesDropPx = 134f;   // под часами и под сообщением о сохранении (CoopSaveBanner)
 
         public static void Apply(RectTransform half, Seat seat)
         {
@@ -188,6 +189,7 @@ namespace DredgeSplitScreen
 
         public static void Teardown()
         {
+            CoopSaveBanner.Teardown();
             if (_clock != null) Object.Destroy(_clock);
             _clock = null;
             foreach (var cg in Hidden) if (cg != null) Object.Destroy(cg);

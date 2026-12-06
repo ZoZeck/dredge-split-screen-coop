@@ -224,6 +224,22 @@ namespace DredgeSplitScreen
             if (!p2Docked) return ru ? "Лодка 2 в море" : "Boat 2 is at sea";
             return ru ? "Обе лодки у причала" : "Both boats are docked";
         }
+
+        /// <summary>Цвет палитры, сильнее всего отличный от выбранного (лодка 2 — не как лодка 1).</summary>
+        public static int DistinctColour(List<(float r, float g, float b)> palette, int exclude)
+        {
+            if (palette == null || palette.Count == 0) return 0;
+            var x = palette[Math.Max(0, Math.Min(exclude, palette.Count - 1))];
+            int best = exclude == 0 && palette.Count > 1 ? 1 : 0; float bestD = -1f;
+            for (int i = 0; i < palette.Count; i++)
+            {
+                if (i == exclude) continue;
+                var c = palette[i];
+                float d = (c.r - x.r) * (c.r - x.r) + (c.g - x.g) * (c.g - x.g) + (c.b - x.b) * (c.b - x.b);
+                if (d > bestD) { bestD = d; best = i; }
+            }
+            return best;
+        }
     }
 
     /// <summary>

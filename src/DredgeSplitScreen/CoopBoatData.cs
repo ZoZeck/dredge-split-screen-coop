@@ -45,7 +45,11 @@ namespace DredgeSplitScreen
     /// </summary>
     internal static class CoopBoatData
     {
-        private const int FormatVersion = 1;
+        private const int FormatVersion = 2;   // 2: + причал и место лодки P2
+
+        /// <summary>Причал и место P2 из файла (null — файла не было: P2 встаёт рядом с P1).</summary>
+        public static string SavedDockId { get; private set; }
+        public static int SavedDockSlot { get; private set; } = -1;
 
         // Переменные SaveData, принадлежащие лодке. Имена полей-констант
         // SaveData; сами ключи читаются из них во время выполнения.
@@ -104,14 +108,17 @@ namespace DredgeSplitScreen
             // начинает с причала P1 — так же, как появляется рядом с ним.
             string dockId0 = sd.dockId;
             int dockSlot0 = sd.dockSlotIndex;
+            // Причал P2 из файла — значения берутся при переходе в место P2 (после загрузки файла ниже).
+            Func<object> p2Dock = () => SavedDockId ?? dockId0;
+            Func<object> p2Slot = () => SavedDockId != null ? SavedDockSlot : dockSlot0;
             CoopFields.AddSlot("Save.dockId",
                 () => Sd?.dockId,
                 v => { if (Sd != null) Sd.dockId = v as string; },
-                () => dockId0);
+                () => p2Dock());
             CoopFields.AddSlot("Save.dockSlotIndex",
                 () => Sd == null ? (object)0 : Sd.dockSlotIndex,
                 v => { if (Sd != null && v is int i) Sd.dockSlotIndex = i; },
-                () => dockSlot0);
+                () => p2Slot());
 
             if (ReferenceEquals(_cachedFor, sd) && _cachedSlot == slot && _inventory != null)
             {
@@ -120,6 +127,7 @@ namespace DredgeSplitScreen
             else
             {
                 Clear();
+                SavedDockId = null; SavedDockSlot = -1;
                 string path = SidecarPath(slot);
                 if (path != null && File.Exists(path) && TryLoad(path)) { }
                 else CreateFromP1(sd);
@@ -167,7 +175,37 @@ namespace DredgeSplitScreen
                 if (!(v is Absent)) _vars[key] = v;
             }
 
+            AssignDistinctColour(sd);
             WinchCore.Log.Info("[SplitScreen] boat data: no saved P2 boat — created from P1 (equipment and hull, empty hold)");
+        }
+
+        /// <summary>
+        /// Лодка 2 по умолчанию другого цвета (решение владельца 2026-12-07):
+        /// корпус — цвет палитры игры, сильнее всего отличный от корпуса лодки 1;
+        /// крыша — как у лодки 1. Перекрасить можно у корабельщика, одинаковые
+        /// цвета не запрещены.
+        /// </summary>
+        private static void AssignDistinctColour(SaveData sd)
+        {
+            try
+            {
+                var cust = CoopBoat.Primary != null ? CoopBoat.Primary.GetComponentInChildren<PlayerColorCustomizer>(true) : null;
+                if (cust == null) { WinchCore.Log.Warn("[SplitScreen] boat data: no colour customizer — P2 keeps P1 colours"); return; }
+                var hulls = AccessTools.Field(typeof(PlayerColorCustomizer), "hullColors").GetValue(cust) as List<Color>;
+                var defHull = AccessTools.Field(typeof(PlayerColorCustomizer), "defaultHullColorIndices").GetValue(cust) as Dictionary<int, int>;
+                var defRoof = AccessTools.Field(typeof(PlayerColorCustomizer), "defaultRoofColorIndices").GetValue(cust) as Dictionary<int, int>;
+                if (hulls == null || hulls.Count < 2) return;
+                int tier = sd.HullTier;
+                bool changed = sd.HasChangedBoatColors;
+                int p1Hull = changed ? sd.HullColorIndex : defHull != null && defHull.TryGetValue(tier, out var h) ? h : 0;
+                int p1Roof = changed ? sd.RoofColorIndex : defRoof != null && defRoof.TryGetValue(tier, out var r) ? r : 0;
+                int p2Hull = CoopRules.DistinctColour(hulls.Select(c => (c.r, c.g, c.b)).ToList(), p1Hull);
+                _vars[ReadVarName("VAR_HULL_COLOR_INDEX")] = p2Hull;
+                _vars[ReadVarName("VAR_ROOF_COLOR_INDEX")] = p1Roof;
+                _vars[ReadVarName("VAR_HAS_CHANGED_BOAT_COLORS")] = true;
+                WinchCore.Log.Info($"[SplitScreen] boat data: P2 hull colour {p2Hull} (P1 {p1Hull}), roof {p1Roof}");
+            }
+            catch (Exception e) { WinchCore.Log.Warn($"[SplitScreen] boat data: P2 colour failed: {e.Message}"); }
         }
 
         private static SerializableGrid CloneGrid(Dictionary<GridKey, SerializableGrid> grids, GridKey key,
@@ -222,7 +260,9 @@ namespace DredgeSplitScreen
                     if (v != null && !(v is Absent)) vars[key] = v;
                 }
 
-                var payload = new object[] { FormatVersion, inv, trawl, ups, vars };
+                var dockId = CoopFields.ValueFor("Save.dockId", Seat.P2) as string;
+                int dockSlot = CoopFields.ValueFor("Save.dockSlotIndex", Seat.P2) is int ds ? ds : -1;
+                var payload = new object[] { FormatVersion, inv, trawl, ups, vars, dockId, dockSlot };
                 string path = SidecarPath(slot);
                 using (var fs = File.Create(path))
                     new BinaryFormatter().Serialize(fs, payload);
@@ -244,8 +284,13 @@ namespace DredgeSplitScreen
                 using (var fs = File.OpenRead(path))
                     payload = (object[])new BinaryFormatter().Deserialize(fs);
 
-                if (payload.Length < 5 || !(payload[0] is int ver) || ver != FormatVersion)
+                if (payload.Length < 5 || !(payload[0] is int ver) || ver < 1 || ver > FormatVersion)
                     throw new Exception("unknown format");
+                if (ver >= 2 && payload.Length >= 7)
+                {
+                    SavedDockId = payload[5] as string;
+                    SavedDockSlot = payload[6] is int sl ? sl : -1;
+                }
 
                 _inventory = payload[1] as SerializableGrid;
                 _trawl = payload[2] as SerializableGrid;

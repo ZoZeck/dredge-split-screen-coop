@@ -52,6 +52,31 @@ namespace DredgeSplitScreen
             if (__runOriginal && CoopSaves.IsCoop) Saved?.Invoke();
         }
 
+        /// <summary>
+        /// Выход в главное меню: кооп выключается до выгрузки сцены (сохранение
+        /// к этому моменту уже записано) — иначе компоненты второй лодки
+        /// обращаются к уже удалённым объектам.
+        /// </summary>
+        [HarmonyPrefix, HarmonyPatch(typeof(SceneLoader), nameof(SceneLoader.LoadTitleFromGame))]
+        private static void LeavingToTitle()
+        {
+            if (!CoopBoat.IsActive) return;
+            _leavingFrame = Time.frameCount;
+            WinchCore.Log.Info("[SplitScreen] coop save: leaving to title — coop off");
+            CoopBoat.Teardown();
+        }
+
+        private static int _leavingFrame = -1000;
+
+        /// <summary>
+        /// После выключения коопа при выходе в меню «ускорение» лодки 1 в последних
+        /// кадрах перед выгрузкой сцены обращается к частицам удалённой лодки 2.
+        /// Сцена всё равно выгружается — ошибка в эти кадры не нужна.
+        /// </summary>
+        [HarmonyFinalizer, HarmonyPatch(typeof(BoostAbility), "Update")]
+        private static Exception BoostUpdateFinalizer(Exception __exception) =>
+            __exception != null && Time.frameCount - _leavingFrame < 120 ? null : __exception;
+
         // ------------------------------------------------------------ выход в меню
 
         private static readonly AccessTools.FieldRef<QuitToMenuButton, bool> WillSave =
