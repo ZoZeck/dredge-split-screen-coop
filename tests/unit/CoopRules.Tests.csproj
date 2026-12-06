@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Быстрые тесты правил коопа кодом, без игры: dotnet run (секунды). -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net9.0</TargetFramework>
+    <Nullable>disable</Nullable>
+    <LangVersion>latest</LangVersion>
+    <RootNamespace>DredgeSplitScreen</RootNamespace>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="..\..\src\DredgeSplitScreen\CoopRules.cs" Link="CoopRules.cs" />
+  </ItemGroup>
+</Project>

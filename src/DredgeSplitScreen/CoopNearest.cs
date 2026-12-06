@@ -101,10 +101,8 @@ namespace DredgeSplitScreen
             float d1 = Vector3.Distance(pos, p1.transform.position);
             float d2 = Vector3.Distance(pos, p2.transform.position);
             int id = c.GetInstanceID();
-            Seat seat;
-            if (!Target.TryGetValue(id, out seat)) seat = d2 < d1 ? Seat.P2 : Seat.P1;
-            else if (seat == Seat.P1 && d2 < d1 - Hysteresis) seat = Seat.P2;
-            else if (seat == Seat.P2 && d1 < d2 - Hysteresis) seat = Seat.P1;
+            int? prev = Target.TryGetValue(id, out var was) ? (int)was : (int?)null;
+            var seat = (Seat)CoopRules.NearestSeat(prev, d1, d2, Hysteresis);
             Target[id] = seat;
             return seat;
         }

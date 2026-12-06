@@ -73,13 +73,11 @@ namespace DredgeSplitScreen
             if (!CoopBoat.IsActive || __1 != RestMessage) return true;
             var me = _restSeat ?? CoopContext.Current;
             var other = Other(me);
-            if (Wants[(int)other] && Docked(other) && Docked(me))
+            if (CoopRules.SleepRequest((int)me, Wants, Docked(me), Docked(other)))
             {
-                Wants[0] = Wants[1] = false;
                 WinchCore.Log.Info($"[SplitScreen] sleep: both ready ({me} second) — night passes");
                 return true;
             }
-            Wants[(int)me] = true;
             NextReminder[(int)me] = Time.unscaledTime + 10f;
             Remind(me);
             WinchCore.Log.Info($"[SplitScreen] sleep: {me} waits (partner docked={Docked(other)}, wants={Wants[(int)other]})");
@@ -114,11 +112,11 @@ namespace DredgeSplitScreen
         public static void Tick()
         {
             if (!CoopBoat.IsActive) return;
+            CoopRules.SleepTick(Wants, Docked(Seat.P1), Docked(Seat.P2));
             foreach (var s in new[] { Seat.P1, Seat.P2 })
             {
                 int i = (int)s;
                 if (!Wants[i]) continue;
-                if (!Docked(s)) { Wants[i] = false; continue; }
                 if (Time.unscaledTime >= NextReminder[i]) { NextReminder[i] = Time.unscaledTime + 10f; Remind(s); }
             }
         }

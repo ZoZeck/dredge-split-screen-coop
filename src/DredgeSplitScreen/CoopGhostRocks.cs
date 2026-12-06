@@ -42,16 +42,17 @@ namespace DredgeSplitScreen
             float d1 = Vector3.Distance(pos, p1.transform.position);
             float d2 = Vector3.Distance(pos, p2.transform.position);
 
-            bool wanted = night && (NeededBy(p1, d1, __0, cfg) || NeededBy(p2, d2, __0, cfg));
-
-            if (!showing && wanted && d1 >= cfg.minDistanceThreshold && d2 >= cfg.minDistanceThreshold)
+            var action = CoopRules.GhostRock(showing, night, Sanity(p1), Sanity(p2), __0.SanityThreshold,
+                                             d1, d2, cfg.minDistanceThreshold, cfg.maxDistanceThreshold,
+                                             showing && __0.RockRenderer.isVisible);
+            if (action == CoopRules.RockAction.Show)
             {
                 __0.RockMeshObject.SetActive(true);
                 SetShowing.Invoke(__0, new object[] { true });
                 ClosestAppear = Mathf.Min(ClosestAppear, Mathf.Min(d1, d2));
                 Appeared++;
             }
-            else if (showing && !wanted && !__0.RockRenderer.isVisible)
+            else if (action == CoopRules.RockAction.Hide)
             {
                 __0.RockMeshObject.SetActive(false);
                 SetShowing.Invoke(__0, new object[] { false });
@@ -59,8 +60,7 @@ namespace DredgeSplitScreen
             return false;
         }
 
-        private static bool NeededBy(Player p, float distance, GhostRock rock, GhostRockConfig cfg) =>
-            p.Sanity != null && p.Sanity.CurrentSanity <= rock.SanityThreshold && distance <= cfg.maxDistanceThreshold;
+        private static float Sanity(Player p) => p.Sanity != null ? p.Sanity.CurrentSanity : 1f;
 
         /// <summary>Для тестов: сколько камней появилось и как близко к ближайшей лодке.</summary>
         public static int Appeared;

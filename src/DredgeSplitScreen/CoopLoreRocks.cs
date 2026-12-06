@@ -53,8 +53,7 @@ namespace DredgeSplitScreen
             var p1 = CoopBoat.Primary; var p2 = CoopBoat.Secondary;
             if (p1 == null || p2 == null || p1.Sanity == null || p2.Sanity == null) return;
             float th = Threshold(__instance);
-            bool want1 = p1.Sanity.CurrentSanity < th, want2 = p2.Sanity.CurrentSanity < th;
-            if (CoopWorldEvents.BoatsNear()) want1 = want2 = want1 || want2;
+            var (want1, want2) = CoopRules.LoreGlow(p1.Sanity.CurrentSanity < th, p2.Sanity.CurrentSanity < th, CoopWorldEvents.BoatsNear());
             float dt = Time.deltaTime;
             Strength[0] = Mathf.Lerp(Strength[0], want1 ? 1f : 0f, dt);
             Strength[1] = Mathf.Lerp(Strength[1], want2 ? 1f : 0f, dt);

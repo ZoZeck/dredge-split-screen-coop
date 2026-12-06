@@ -37,21 +37,10 @@ namespace DredgeSplitScreen
                 return;
             }
 
-            // Место P1 — ближайшее к его лодке; P2 — ближайшее к P1 из остальных.
-            int p1Slot = -1; float best = float.MaxValue;
-            for (int i = 0; i < poi.dockSlots.Length; i++)
-            {
-                if (poi.dockSlots[i] == null) continue;
-                float d = Flat(poi.dockSlots[i].position - p1.transform.position);
-                if (d < best) { best = d; p1Slot = i; }
-            }
-            int slot = -1; best = float.MaxValue;
-            for (int i = 0; i < poi.dockSlots.Length; i++)
-            {
-                if (i == p1Slot || poi.dockSlots[i] == null) continue;
-                float d = Flat(poi.dockSlots[i].position - poi.dockSlots[p1Slot].position);
-                if (d < best) { best = d; slot = i; }
-            }
+            // Место P1 — ближайшее к его лодке; P2 — ближайшее к P1 из остальных (CoopRules).
+            var slots = new System.Collections.Generic.List<(float x, float z)>();
+            foreach (var t0 in poi.dockSlots) slots.Add(t0 == null ? (float.MaxValue, float.MaxValue) : (t0.position.x, t0.position.z));
+            var (p1Slot, slot) = CoopRules.StartDockSlots(slots, p1.transform.position.x, p1.transform.position.z);
             if (slot < 0)
             {
                 WinchCore.Log.Info($"[SplitScreen] start dock: {poi.name} has no free slot (P1 at {p1Slot}) — P2 stays in open water");
@@ -72,6 +61,5 @@ namespace DredgeSplitScreen
             WinchCore.Log.Info($"[SplitScreen] start dock: P2 docked at {poi.name} slot {slot} (P1 at {p1Slot}) ({pos.x:F1},{pos.z:F1})");
         }
 
-        private static float Flat(Vector3 v) { v.y = 0f; return v.magnitude; }
     }
 }

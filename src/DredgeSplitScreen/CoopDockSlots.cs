@@ -44,15 +44,16 @@ namespace DredgeSplitScreen
             var myBoat = me == Seat.P1 ? CoopBoat.Primary : CoopBoat.Secondary;
             if (mate == null || myBoat == null) return;
 
-            if (!Occupied(poi, idx, mate)) { LastSlot[(int)me] = idx; return; }
-
-            int best = -1; float bestD = float.MaxValue;
+            var slots = new System.Collections.Generic.List<(float x, float z)>();
+            var occupied = new System.Collections.Generic.List<bool>();
             for (int i = 0; i < poi.dockSlots.Length; i++)
             {
-                if (poi.dockSlots[i] == null || Occupied(poi, i, mate)) continue;
-                float d = Vector3.Distance(myBoat.transform.position, poi.dockSlots[i].position);
-                if (d < bestD) { bestD = d; best = i; }
+                var t = poi.dockSlots[i];
+                slots.Add(t == null ? (float.MaxValue, float.MaxValue) : (t.position.x, t.position.z));
+                occupied.Add(Occupied(poi, i, mate));
             }
+            int best = CoopRules.DockSlot(idx, slots, occupied, myBoat.transform.position.x, myBoat.transform.position.z);
+            if (best == idx) { LastSlot[(int)me] = idx; return; }
 
             if (best < 0)
             {
@@ -89,10 +90,10 @@ namespace DredgeSplitScreen
         {
             var slot = poi.dockSlots[i];
             if (slot == null) return true;
-            var d = mate.transform.position - slot.position; d.y = 0f;
-            if (mate.IsDocked && d.magnitude < OccupiedRadius) return true;
             var h = mate.GetComponentInChildren<DockPOIHandler>(true);
-            return h != null && InProgress(h) && TargetPoi(h) == poi && SlotIndex(h) == i;
+            bool docking = h != null && InProgress(h);
+            return CoopRules.SlotOccupied(slot.position.x, slot.position.z, mate.IsDocked, mate.transform.position.x, mate.transform.position.z,
+                                          docking, docking && TargetPoi(h) == poi && SlotIndex(h) == i, OccupiedRadius);
         }
     }
 }

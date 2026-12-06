@@ -67,7 +67,7 @@ namespace DredgeSplitScreen
         {
             var seat = SeatOf(__instance);
             // Перегрузки зовут друг друга — в очередь только внешний вызов.
-            if (CoopBoat.IsActive && _depth++ == 0) Pending.Enqueue((seat, UnityEngine.Time.unscaledTime));
+            if (CoopBoat.IsActive && _depth++ == 0) Pending.Enqueue(seat, UnityEngine.Time.unscaledTime);
             CoopContext.Enter(seat);
         }
 
@@ -83,18 +83,12 @@ namespace DredgeSplitScreen
         // Очередь игроков в порядке запросов: строки локализации завершаются в
         // том же порядке, в котором их запросили. Записи старше 10 с — сбой
         // загрузки строки, их выбрасываем, чтобы очередь не съехала.
-        private static readonly System.Collections.Generic.Queue<(Seat? seat, float at)> Pending =
-            new System.Collections.Generic.Queue<(Seat?, float)>();
+        private static readonly ExpiringQueue<Seat?> Pending = new ExpiringQueue<Seat?>(10f);
 
         private static void ClosurePrefix()
         {
             Seat? seat = null;
-            if (CoopBoat.IsActive)
-            {
-                float now = UnityEngine.Time.unscaledTime;
-                while (Pending.Count > 0 && now - Pending.Peek().at > 10f) Pending.Dequeue();
-                if (Pending.Count > 0) seat = Pending.Dequeue().seat;
-            }
+            if (CoopBoat.IsActive && Pending.TryDequeue(UnityEngine.Time.unscaledTime, out var s)) seat = s;
             CoopContext.Enter(seat);
         }
 

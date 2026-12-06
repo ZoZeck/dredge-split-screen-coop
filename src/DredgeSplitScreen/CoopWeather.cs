@@ -99,7 +99,7 @@ namespace DredgeSplitScreen
         {
             if (!CoopBoat.IsActive) return;
             var w = Current(__instance);
-            __result = PermittedFor(Seat.P1, w) || PermittedFor(Seat.P2, w);
+            __result = CoopRules.WorldWeatherMayStay(PermittedFor(Seat.P1, w), PermittedFor(Seat.P2, w));
         }
 
         /// <summary>После погоды игры: копии частиц за P2, запрет по зоне каждого.</summary>

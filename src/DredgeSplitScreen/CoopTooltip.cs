@@ -165,7 +165,7 @@ namespace DredgeSplitScreen
             var area = ShowArea(ui);
             if (area == null) return Screen.width;
             area.GetWorldCorners(Corners);
-            return Corners[0].x + Corners[2].x;   // 2 * центр
+            return CoopRules.TooltipSplitWidth(Corners[0].x, Corners[2].x);   // 2 * центр
         }
 
         private static readonly Vector3[] Corners = new Vector3[4];

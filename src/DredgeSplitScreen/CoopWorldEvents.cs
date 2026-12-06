@@ -75,15 +75,8 @@ namespace DredgeSplitScreen
         }
 
         /// <summary>Семья события: одинаковые угрозы разных видов считаются одной.</summary>
-        public static string Family(WorldEventData d)
-        {
-            if (d == null) return null;
-            string n = d.name;
-            foreach (var p in new[] { "GhostBoat", "Waterspout", "MonsterRay", "Leviathan" })
-                if (n.StartsWith(p, StringComparison.Ordinal)) return p;
-            if (n.Contains("Whale")) return "Whale";
-            return n;
-        }
+        /// <summary>Семья события: одинаковые угрозы разных видов считаются одной (CoopRules).</summary>
+        public static string Family(WorldEventData d) => d == null ? null : CoopRules.ThreatFamily(d.name);
 
         // ------------------------------------------------- два прохода Update
 
@@ -115,15 +108,11 @@ namespace DredgeSplitScreen
         [HarmonyPrefix, HarmonyPatch(typeof(WorldEventManager), "RollForEvent")]
         private static bool RollPrefix()
         {
-            if (!CoopBoat.IsActive || !BoatsNear()) return true;
+            if (!CoopBoat.IsActive) return true;
             var me = CoopContext.Current;
-            if (EventOf(Other(me)) != null) return false;
-            if (me == Seat.P2)
-            {
-                var p1 = PlayerOf(Seat.P1);
-                if (p1 != null && !p1.IsDocked && !p1.IsFishing) return false;
-            }
-            return true;
+            var p1 = PlayerOf(Seat.P1);
+            return CoopRules.MayRollEvent((int)me, BoatsNear(), EventOf(Other(me)) != null,
+                                          p1 != null && !p1.IsDocked && !p1.IsFishing);
         }
 
         // ------------------------------------------------- без повторов у двоих
@@ -134,9 +123,9 @@ namespace DredgeSplitScreen
             if (!__result || !CoopBoat.IsActive || __0 == null) return;
             var me = CoopContext.Current;
             // «Глаза» — один объект, привязанный к лодке P1 (FollowPlayer/EyeParticles).
-            if (me == Seat.P2 && __0.eventType == WorldEventType.EYE_PARTICLES) { __result = false; return; }
             var other = EventOf(Other(me));
-            if (other != null && Family(other.worldEventData) == Family(__0)) __result = false;
+            __result = CoopRules.RandomEventAllowed((int)me, Family(__0), other == null ? null : Family(other.worldEventData),
+                                                    __0.eventType == WorldEventType.EYE_PARTICLES);
         }
 
         // ------------------------------------------------- прямой запуск (край мира, сюжет)
@@ -150,9 +139,9 @@ namespace DredgeSplitScreen
         [HarmonyPrefix, HarmonyPatch(typeof(WorldEventManager), "DoEvent")]
         private static bool DoEventPrefix(WorldEventData __0)
         {
-            if (!CoopBoat.IsActive || __0 == null || !BoatsNear()) return true;
+            if (!CoopBoat.IsActive || __0 == null) return true;
             var other = EventOf(Other(CoopContext.Current));
-            if (other != null && Family(other.worldEventData) == Family(__0))
+            if (!CoopRules.DirectEventAllowed(BoatsNear(), Family(__0), other == null ? null : Family(other.worldEventData)))
             {
                 WinchCore.Log.Info($"[SplitScreen] world event {__0.name} for {CoopContext.Current} skipped: partner nearby already has {other.worldEventData?.name}");
                 return false;

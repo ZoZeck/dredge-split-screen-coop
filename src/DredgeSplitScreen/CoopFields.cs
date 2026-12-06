@@ -205,14 +205,7 @@ namespace DredgeSplitScreen
             });
         }
 
-        private static bool Same(object a, object b)
-        {
-            if (ReferenceEquals(a, b)) return true;
-            if (a == null || b == null) return false;
-            // Значимые типы и строки — по значению; ссылки на объекты — только тот же объект.
-            var t = a.GetType();
-            return (t.IsValueType || a is string) && t == b.GetType() && a.Equals(b);
-        }
+        private static bool Same(object a, object b) => CoopRules.SameValue(a, b);
 
         /// <summary>Поле значимого типа (float, bool, int) — через скомпилированный доступ.</summary>
         public static void AddValueField<TOwner, TField>(string name, Func<TOwner> owner, string field, Func<TField> p2)
