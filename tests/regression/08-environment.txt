@@ -13,6 +13,7 @@ edge p2 soft
 wait 2
 env
 expect oceanunderboats 3
+expect fogclearunderboats 3
 sanity p2 0.05
 sanity p1 1
 wait 2

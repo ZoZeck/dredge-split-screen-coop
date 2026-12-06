@@ -96,10 +96,27 @@ namespace DredgeSplitScreen
                     if (comp.GetType().Name == "OceanMover") LastOcean[i] = comp.transform.position;
                 }
             }
+            AimFogCenter(seat.Value);
             LastFogColor[i] = RenderSettings.fogColor;
             var ca = FindAberration();
             LastAberration[i] = ca == null ? -1f : ca.intensity.value;
             Renders[i]++;
+        }
+
+        // Ночной туман расчищается вокруг одной глобальной точки _FogCenter.
+        // Её каждый кадр ставит TimeController.Update по GameManager.Player
+        // (RealPlayerProxy) — то есть по P1: у P2 его лодка ночью тонула в тумане.
+        // Перед каждой половиной ставим точку по её лодке.
+        private static readonly int FogCenter = Shader.PropertyToID("_FogCenter");
+        public static readonly Vector3[] LastFogCenter = new Vector3[2];
+
+        private static void AimFogCenter(Seat seat)
+        {
+            var boat = seat == Seat.P2 ? CoopBoat.Secondary : CoopBoat.Primary;
+            if (boat == null) return;
+            var p = boat.transform.position;
+            Shader.SetGlobalVector(FogCenter, new Vector4(p.x, p.y, p.z, 0f));
+            LastFogCenter[seat == Seat.P2 ? 1 : 0] = p;
         }
 
         private static void AimOcean(MonoBehaviour ocean, Seat seat, Camera cam)
