@@ -1,0 +1,26 @@
+continue
+waitfor game 120
+wait 3
+coop
+wait 3
+drive p2 poi 60
+press p2 A
+wait 2
+actions
+prompts
+shot p2-harvest
+press p2 B
+wait 1.5
+hold p1 B
+wait 2
+release p1 B
+waitfor p1undocked 12
+wait 2
+drive p1 poi 60
+press p1 A
+wait 2
+actions
+prompts
+shot p1-harvest
+press p1 B
+wait 1.5

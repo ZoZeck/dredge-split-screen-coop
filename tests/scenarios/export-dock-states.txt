@@ -1,0 +1,50 @@
+continue
+waitfor game 120
+wait 4
+press p1 RIGHT
+wait 1
+click Storage
+wait 3
+uiexport storage
+shot storage
+press p1 B
+wait 3
+press p1 RIGHT
+wait 1
+click BoatActionSubDestinationButton (1)
+wait 3
+uiexport rest
+shot rest
+listbuttons
+press p1 B
+wait 3
+press p1 START
+wait 2
+uiexport pause
+shot pause
+listbuttons
+press p1 B
+wait 2
+press p1 RIGHT
+wait 1
+click Shipwright
+wait 3
+uiexport sw1
+press p1 A
+wait 1.5
+press p1 A
+wait 1.5
+uiexport sw2
+listbuttons
+press p1 A
+wait 1.5
+press p1 A
+wait 1.5
+uiexport sw3
+listbuttons
+press p1 A
+wait 1.5
+press p1 A
+wait 1.5
+uiexport sw4
+listbuttons

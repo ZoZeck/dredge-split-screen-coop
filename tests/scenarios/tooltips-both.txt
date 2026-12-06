@@ -1,0 +1,19 @@
+continue
+waitfor game 120
+wait 3
+coop
+wait 4
+press p1 RIGHT
+wait 1
+click CoopHalf_P1/DockUI/DestinationButtonContainer/DestinationButton: Storage
+wait 3
+press p2 Y
+wait 2.5
+press p2 UP
+wait 0.8
+press p2 RIGHT
+wait 1.2
+shot m1-both
+press p2 RIGHT
+wait 1.2
+shot m2-both

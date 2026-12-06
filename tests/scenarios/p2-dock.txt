@@ -1,0 +1,28 @@
+continue
+waitfor game 120
+wait 10
+coop
+dockslots
+wait 10
+hold p1 B
+wait 2
+release p1 B
+waitfor p1undocked 12
+wait 1
+stick p1 left 0 1
+wait 10
+stick p1 left 0 0
+drive p2 5.5 0 3.5 60
+wait 1
+shot p2-near-dock
+state p2-near-dock
+
+press p2 A 9
+wait 10
+state p2-dock-A
+shot p2-dock-A
+wait 10
+state p2-docked
+shot p2-docked
+actions
+dockslots

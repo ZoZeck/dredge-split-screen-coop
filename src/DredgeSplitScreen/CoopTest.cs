@@ -1,0 +1,859 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.IO;
+using System.Linq;
+using System.Text;
+using HarmonyLib;
+using InControl;
+using UnityEngine;
+using UnityEngine.EventSystems;
+using Winch.Core;
+using Object = UnityEngine.Object;
+
+namespace DredgeSplitScreen
+{
+    /// <summary>
+    /// Программный геймпад InControl: состояние кнопок и стиков задаёт тестер,
+    /// устройство подключается через InputManager.AttachDevice и для игры
+    /// неотличимо от настоящего.
+    /// </summary>
+    internal class VirtualGamepad : InputDevice
+    {
+        public Vector2 StickL, StickR;
+        private readonly HashSet<InputControlType> _held = new HashSet<InputControlType>();
+
+        public static readonly InputControlType[] Buttons =
+        {
+            InputControlType.Action1, InputControlType.Action2, InputControlType.Action3, InputControlType.Action4,
+            InputControlType.LeftBumper, InputControlType.RightBumper, InputControlType.LeftTrigger, InputControlType.RightTrigger,
+            InputControlType.LeftStickButton, InputControlType.RightStickButton,
+            InputControlType.DPadUp, InputControlType.DPadDown, InputControlType.DPadLeft, InputControlType.DPadRight,
+            InputControlType.Start, InputControlType.Back, InputControlType.Menu, InputControlType.View,
+            InputControlType.Select, InputControlType.Options,
+        };
+
+        public VirtualGamepad(string name) : base(name)
+        {
+            DeviceClass = InputDeviceClass.Controller;
+            DeviceStyle = InputDeviceStyle.XboxOne;
+            foreach (var t in new[] { InputControlType.LeftStickLeft, InputControlType.LeftStickRight, InputControlType.LeftStickUp,
+                                      InputControlType.LeftStickDown, InputControlType.RightStickLeft, InputControlType.RightStickRight,
+                                      InputControlType.RightStickUp, InputControlType.RightStickDown })
+                AddControl(t, t.ToString());
+            foreach (var b in Buttons) AddControl(b, b.ToString());
+        }
+
+        public void Set(InputControlType b, bool down) { if (down) _held.Add(b); else _held.Remove(b); }
+        public bool Held(InputControlType b) => _held.Contains(b);
+
+        public override void Update(ulong updateTick, float deltaTime)
+        {
+            UpdateLeftStickWithValue(StickL, updateTick, deltaTime);
+            UpdateRightStickWithValue(StickR, updateTick, deltaTime);
+            foreach (var b in Buttons) UpdateWithState(b, _held.Contains(b), updateTick, deltaTime);
+            Commit(updateTick, deltaTime);
+        }
+    }
+
+    /// <summary>
+    /// Сценарный тестер co-op: два виртуальных геймпада, команды из файла
+    /// autotest.txt в папке мода (мод удаляет его при старте), снимки экрана,
+    /// снимки состояния, перехват ошибок Unity. Сохранение игры в тесте
+    /// заблокировано (SaveBlockPatch) — сейв пользователя не меняется.
+    ///
+    /// Команды (по одной в строке, # — комментарий):
+    ///   wait S                     ждать S секунд
+    ///   coop                       включить co-op (F10)
+    ///   stick P left|right X Y     положение стика (держится до следующей команды)
+    ///   press P BTN [S]            нажать кнопку на S секунд (по умолчанию 0.15)
+    ///   hold P BTN / release P BTN
+    ///   drive P poi|xz [X Z] T     автопилот к ближайшей точке лова / к точке, не дольше T сек
+    ///   shot LABEL                 снимок экрана в Logs/shots
+    ///   state LABEL                снимок состояния обоих игроков в лог
+    ///   dump LABEL / dumpfull LABEL   UiDump
+    ///   bindings                   ванильные привязки действий
+    ///   log TEXT
+    /// P — p1 или p2. BTN — A B X Y LB RB LT RT LS RS UP DOWN LEFT RIGHT START BACK MENU VIEW.
+    /// </summary>
+    internal static class CoopTest
+    {
+        public static bool Active { get; private set; }
+        public static VirtualGamepad Pad1 { get; private set; }
+        public static VirtualGamepad Pad2 { get; private set; }
+
+        private static readonly List<string> Script = new List<string>();
+        private static int _line;
+        private static float _waitUntil = -1f;
+        private static int _shotN;
+        private static string _shotsDir;
+        private static readonly Dictionary<string, float> ReleaseAt = new Dictionary<string, float>();
+
+        // ожидание условия
+        private static Func<bool> _waitCond;
+        private static string _waitName;
+        private static float _waitCondUntil;
+
+        // автопилот
+        private static VirtualGamepad _drivePad;
+        private static Player _driveBoat;
+        private static Vector3 _driveTarget;
+        private static float _driveUntil = -1f;
+
+        public static int UnityErrors { get; private set; }
+        private static readonly HashSet<string> SeenErrors = new HashSet<string>();
+
+        // ================================================================ init
+
+        public static void Init()
+        {
+            try
+            {
+                string dir = Path.GetDirectoryName(typeof(CoopTest).Assembly.Location) ?? ".";
+                string path = Path.Combine(dir, "autotest.txt");
+                if (!File.Exists(path)) return;
+                foreach (var raw in File.ReadAllLines(path))
+                {
+                    var l = raw.Trim();
+                    if (l.Length == 0 || l.StartsWith("#")) continue;
+                    Script.Add(l);
+                }
+                File.Delete(path);
+                Active = true;
+
+                _shotsDir = Path.Combine(Application.dataPath, "..", "Logs", "shots");
+                if (Directory.Exists(_shotsDir)) foreach (var f in Directory.GetFiles(_shotsDir, "*.png")) File.Delete(f);
+                Directory.CreateDirectory(_shotsDir);
+
+                Application.logMessageReceived += OnUnityLog;
+                WinchCore.Log.Info($"[SplitScreen] TEST: on, {Script.Count} commands, saving is blocked");
+            }
+            catch (Exception e) { WinchCore.Log.Error($"[SplitScreen] TEST init failed: {e}"); }
+        }
+
+        private static void OnUnityLog(string msg, string stack, LogType type)
+        {
+            if (msg.Contains("[SplitScreen]")) return;
+            if (type == LogType.Log || type == LogType.Warning)
+            {
+                // Yarn пишет ход разговора обычными сообщениями — их тоже видно
+                if (msg.IndexOf("dialog", StringComparison.OrdinalIgnoreCase) >= 0 || msg.Contains("node") || msg.Contains("Yarn") || msg.Contains("command"))
+                    WinchCore.Log.Info($"[SplitScreen] TEST UNITY {type}: {(msg.Length > 300 ? msg.Substring(0, 300) : msg)}");
+                return;
+            }
+            UnityErrors++;
+            string key = msg.Length > 160 ? msg.Substring(0, 160) : msg;
+            if (!SeenErrors.Add(key)) return;
+            string st = stack == null ? "" : string.Join(" | ", stack.Split('\n').Take(6).Select(x => x.Trim()).ToArray());
+            WinchCore.Log.Info($"[SplitScreen] TEST UNITY {type}: {msg} @@ {st}");
+        }
+
+        /// <summary>Виртуальные геймпады — как только InputManager готов.</summary>
+        private static void EnsurePads()
+        {
+            if (Pad1 != null || !InputManager.IsSetup) return;
+            Pad1 = new VirtualGamepad("Virtual Pad P1");
+            Pad2 = new VirtualGamepad("Virtual Pad P2");
+            InputManager.AttachDevice(Pad1);
+            InputManager.AttachDevice(Pad2);
+            WinchCore.Log.Info($"[SplitScreen] TEST: virtual pads attached, devices now {InputManager.Devices.Count}");
+        }
+
+        // ================================================================ tick
+
+        public static void Tick()
+        {
+            if (!Active) return;
+            Application.runInBackground = true;
+            // Игра в релизе выключает логгер Unity — без этого ошибки движка
+            // (и Yarn) до обработчика не доходят и тест их не видит.
+            if (!Debug.unityLogger.logEnabled)
+            {
+                Debug.unityLogger.logEnabled = true;
+                WinchCore.Log.Info("[SplitScreen] TEST: Unity logger was disabled by the game, re-enabled");
+            }
+            NullWriteSaveStrategy.InstallIfNeeded();
+            EnsurePads();
+
+            float now = Time.unscaledTime;
+            foreach (var key in ReleaseAt.Where(kv => now >= kv.Value).Select(kv => kv.Key).ToList())
+            {
+                var parts = key.Split(':');
+                Pad(parts[0])?.Set((InputControlType)Enum.Parse(typeof(InputControlType), parts[1]), false);
+                ReleaseAt.Remove(key);
+            }
+
+            AutoFish(Seat.P1, now);
+            AutoFish(Seat.P2, now);
+
+            if (_driveUntil > 0f) { DriveStep(now); return; }
+            if (_waitCond != null)
+            {
+                bool ok = false;
+                try { ok = _waitCond(); } catch { }
+                if (!ok && now < _waitCondUntil) return;
+                WinchCore.Log.Info($"[SplitScreen] TEST waitfor {_waitName}: {(ok ? "ok" : "TIMEOUT")}");
+                _waitCond = null;
+            }
+            if (_waitUntil > now) return;
+            if (Pad1 == null) return;
+
+            while (_line < Script.Count && _waitUntil <= Time.unscaledTime && _driveUntil < 0f && _waitCond == null)
+            {
+                var cmd = Script[_line++];
+                try { Exec(cmd); }
+                catch (Exception e) { WinchCore.Log.Error($"[SplitScreen] TEST command \"{cmd}\" failed: {e.Message}"); }
+            }
+            if (_line >= Script.Count && _waitUntil <= now && _driveUntil < 0f && Script.Count > 0)
+            {
+                WinchCore.Log.Info($"[SplitScreen] TEST: script finished, unity errors={UnityErrors}");
+                Script.Clear();
+            }
+        }
+
+        private static VirtualGamepad Pad(string p) => p == "p1" ? Pad1 : p == "p2" ? Pad2 : null;
+
+        private static float F(string s) => float.Parse(s, CultureInfo.InvariantCulture);
+
+        private static InputControlType Btn(string b)
+        {
+            switch (b.ToUpperInvariant())
+            {
+                case "A": return InputControlType.Action1;
+                case "B": return InputControlType.Action2;
+                case "X": return InputControlType.Action3;
+                case "Y": return InputControlType.Action4;
+                case "LB": return InputControlType.LeftBumper;
+                case "RB": return InputControlType.RightBumper;
+                case "LT": return InputControlType.LeftTrigger;
+                case "RT": return InputControlType.RightTrigger;
+                case "LS": return InputControlType.LeftStickButton;
+                case "RS": return InputControlType.RightStickButton;
+                case "UP": return InputControlType.DPadUp;
+                case "DOWN": return InputControlType.DPadDown;
+                case "LEFT": return InputControlType.DPadLeft;
+                case "RIGHT": return InputControlType.DPadRight;
+                case "START": return InputControlType.Start;
+                case "BACK": return InputControlType.Back;
+                case "MENU": return InputControlType.Menu;
+                case "VIEW": return InputControlType.View;
+                default: return (InputControlType)Enum.Parse(typeof(InputControlType), b, true);
+            }
+        }
+
+        private static void Exec(string cmd)
+        {
+            var a = cmd.Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries);
+            string op = a[0].ToLowerInvariant();
+            WinchCore.Log.Info($"[SplitScreen] TEST > {cmd}");
+            switch (op)
+            {
+                case "wait": _waitUntil = Time.unscaledTime + F(a[1]); break;
+                case "coop": CoopBoat.TrySetup(); break;
+                case "continue":
+                    _waitName = "continue button";
+                    _waitCondUntil = Time.unscaledTime + 90f;
+                    // Кнопка должна простоять 4 с: клик в момент её появления закрывает
+                    // титульный экран, но загрузка не начинается (проверено).
+                    float seen = -1f;
+                    _waitCond = () =>
+                    {
+                        var btn = Object.FindObjectOfType<ContinueOrNewButton>();
+                        if (btn == null || !btn.isActiveAndEnabled) { seen = -1f; return false; }
+                        if (seen < 0f) seen = Time.unscaledTime;
+                        if (Time.unscaledTime - seen < 4f) return false;
+                        AccessTools.Method(typeof(ContinueOrNewButton), "OnClick")?.Invoke(btn, null);
+                        return true;
+                    };
+                    break;
+                case "waitfor": StartWaitFor(a); break;
+                case "stick":
+                {
+                    var pad = Pad(a[1]);
+                    var v = new Vector2(F(a[3]), F(a[4]));
+                    if (a[2] == "left") pad.StickL = v; else pad.StickR = v;
+                    break;
+                }
+                case "press":
+                {
+                    var b = Btn(a[2]);
+                    Pad(a[1]).Set(b, true);
+                    ReleaseAt[a[1] + ":" + b] = Time.unscaledTime + (a.Length > 3 ? F(a[3]) : 0.15f);
+                    break;
+                }
+                case "hold": Pad(a[1]).Set(Btn(a[2]), true); break;
+                case "release": Pad(a[1]).Set(Btn(a[2]), false); break;
+                case "drive": StartDrive(a); break;
+                case "teleport":
+                    {
+                        var boat = GameManager.Instance.Player;
+                        var pois = Object.FindObjectsOfType<HarvestPOI>().Where(h => h != null && h.isActiveAndEnabled)
+                            .OrderBy(h => Vector3.Distance(h.transform.position, boat.transform.position)).ToList();
+                        foreach (var h in pois.Take(8)) WinchCore.Log.Info($"[SplitScreen] TEST poi \"{h.name}\" d={Vector3.Distance(h.transform.position, boat.transform.position):F1}");
+                        var poi = pois.FirstOrDefault(h => a.Length < 2 || h.name.IndexOf(a[1], StringComparison.OrdinalIgnoreCase) >= 0);
+                        if (poi == null) break;
+                        var dir = (boat.transform.position - poi.transform.position); dir.y = 0; dir = dir.normalized;
+                        var target = poi.transform.position + dir * 0.5f; target.y = boat.transform.position.y;
+                        var rb = boat.GetComponentInChildren<Rigidbody>();
+                        if (rb != null) { rb.position = target; rb.velocity = Vector3.zero; }
+                        boat.transform.position = target;
+                        WinchCore.Log.Info($"[SplitScreen] TEST teleport -> \"{poi.name}\"");
+                        var hh = boat.GetComponentInChildren<HarvestPOIHandler>(true) ?? Object.FindObjectOfType<HarvestPOIHandler>();
+                        if (hh != null) { AccessTools.Method(typeof(HarvestPOIHandler), "Activate")?.Invoke(hh, new object[] { poi }); WinchCore.Log.Info("[SplitScreen] TEST teleport: harvest handler activated"); }
+                    }
+                    break;
+                case "autofish": _autoFish[a[1] == "p2" ? 1 : 0] = a.Length < 3 || a[2] != "off"; break;
+                case "shot": Shot(a.Length > 1 ? a[1] : "shot"); break;
+                case "state": WinchCore.Log.Info($"[SplitScreen] TEST STATE {(a.Length > 1 ? a[1] : "")}\n{State()}"); break;
+                case "dump": UiDump.Write("test: " + (a.Length > 1 ? a[1] : ""), false); break;
+                case "dumpfull": UiDump.Write("test: " + (a.Length > 1 ? a[1] : ""), true); break;
+                case "bindings": LogBindings(); break;
+                case "actions": LogActions(); break;
+                case "prompts": LogPrompts(); break;
+                case "dlgprobe": DialogueProbe(); break;
+                case "hudprobe": HudProbe(); break;
+                case "scaleprobe": ScaleProbe(); break;
+                case "uiexport": UiExport.Run(a.Length > 1 ? a[1] : "ui"); break;
+                case "call":
+                    {
+                        var type = AccessTools.TypeByName(a[1]);
+                        var objs = type == null ? new Object[0] : Object.FindObjectsOfType(type);
+                        var target = objs.OfType<Component>().FirstOrDefault(c => c.gameObject.activeInHierarchy && (a.Length < 4 || PathOf(c.transform).Contains(a[3])));
+                        var m = type == null ? null : AccessTools.Method(type, a[2]);
+                        if (target == null || m == null) { WinchCore.Log.Warn($"[SplitScreen] TEST call: {a[1]}.{a[2]} not found"); break; }
+                        m.Invoke(target, null);
+                        WinchCore.Log.Info($"[SplitScreen] TEST call {a[1]}.{a[2]} on {PathOf(target.transform)}");
+                    }
+                    break;
+                case "listbuttons":
+                    {
+                        var sb = new StringBuilder();
+                        foreach (var sel in Object.FindObjectsOfType<UnityEngine.UI.Selectable>())
+                            if (sel.isActiveAndEnabled) sb.AppendLine("  " + PathOf(sel.transform) + " interactable=" + sel.interactable);
+                        WinchCore.Log.Info("[SplitScreen] TEST BUTTONS" + System.Environment.NewLine + sb);
+                    }
+                    break;
+                case "click":
+                    {
+                        string q = string.Join(" ", a.Skip(1));
+                        var sel = Object.FindObjectsOfType<UnityEngine.UI.Selectable>()
+                            .Where(x => x.isActiveAndEnabled && PathOf(x.transform).IndexOf(q, StringComparison.OrdinalIgnoreCase) >= 0)
+                            .FirstOrDefault();
+                        if (sel == null) { WinchCore.Log.Warn($"[SplitScreen] TEST click: no button \"{q}\""); break; }
+                        var es = EventSystem.current;
+                        es?.SetSelectedGameObject(sel.gameObject);
+                        ExecuteEvents.Execute(sel.gameObject, new BaseEventData(es), ExecuteEvents.submitHandler);
+                        WinchCore.Log.Info($"[SplitScreen] TEST click {PathOf(sel.transform)}");
+                    }
+                    break;
+                case "minigame":
+                    UiExport.ForcedMinigame = a[1] == "off" ? (HarvestMinigameType?)null : (HarvestMinigameType)Enum.Parse(typeof(HarvestMinigameType), a[1]);
+                    WinchCore.Log.Info($"[SplitScreen] TEST minigame -> {UiExport.ForcedMinigame}");
+                    break;
+                case "worldcam": WorldCam(a.Length > 1 && a[1] == "on"); break;
+                case "ui":
+                    {
+                        bool on = a.Length > 1 && a[1] == "on";
+                        if (!on) { _uiHidden.Clear(); foreach (var cv in Object.FindObjectsOfType<Canvas>()) if (cv.isRootCanvas && cv.enabled && cv.renderMode != RenderMode.WorldSpace) { cv.enabled = false; _uiHidden.Add(cv); } }
+                        else { foreach (var cv in _uiHidden) if (cv != null) cv.enabled = true; _uiHidden.Clear(); }
+                        WinchCore.Log.Info($"[SplitScreen] TEST ui {(on ? "on" : "off")}");
+                    }
+                    break;
+                case "layoutdump": LayoutDump(a.Length > 1 ? a[1] : ""); break;
+                case "dockslots":
+                {
+                    var sb = new StringBuilder();
+                    var slotsF = AccessTools.Field(typeof(DockPOI), "dockSlots");
+                    foreach (var poi in Object.FindObjectsOfType<DockPOI>())
+                    {
+                        if (!(slotsF.GetValue(poi) is Transform[] slots)) continue;
+                        if (Vector3.Distance(poi.transform.position, GameManager.Instance.Player.transform.position) > 80f) continue;
+                        for (int i = 0; i < slots.Length; i++)
+                            sb.AppendLine($"  {poi.name} slot {i}: ({slots[i].position.x:F1},{slots[i].position.z:F1})");
+                    }
+                    var sd = GameManager.Instance.SaveData;
+                    WinchCore.Log.Info($"[SplitScreen] TEST DOCKSLOTS saveData dockId={sd.dockId} slot={sd.dockSlotIndex}{System.Environment.NewLine}{sb}");
+                    break;
+                }
+                case "log": break;
+                case "drag":
+                {
+                    var pl = GameManager.Instance?.Player;
+                    var rb = pl == null ? null : pl.GetComponent<Rigidbody>();
+                    var ui = GameManager.Instance?.UI;
+                    WinchCore.Log.Info($"[SplitScreen] TEST DRAG {(a.Length > 1 ? a[1] : "")}: drag={(rb == null ? -1 : rb.drag)} vel={(rb == null ? -1 : rb.velocity.magnitude):F2} docked={pl?.IsDocked} windows={(ui == null ? "?" : string.Join(",", ui.ShowingWindowTypes))}");
+                    break;
+                }
+                default: WinchCore.Log.Warn($"[SplitScreen] TEST: unknown command {op}"); break;
+            }
+        }
+
+        // =========================================================== snapshot
+
+        private static readonly List<Canvas> _uiHidden = new List<Canvas>();
+        private static readonly Dictionary<Camera, (int mask, CameraClearFlags flags, Color bg)> _camSaved = new Dictionary<Camera, (int, CameraClearFlags, Color)>();
+
+        /// <summary>Мир не рисуется (чёрный фон), интерфейс остаётся — для вырезки элементов.</summary>
+        private static void WorldCam(bool on)
+        {
+            if (on)
+            {
+                foreach (var kv in _camSaved)
+                    if (kv.Key != null) { kv.Key.cullingMask = kv.Value.mask; kv.Key.clearFlags = kv.Value.flags; kv.Key.backgroundColor = kv.Value.bg; }
+                _camSaved.Clear();
+            }
+            else
+                foreach (var cam in Camera.allCameras)
+                {
+                    if (!_camSaved.ContainsKey(cam)) _camSaved[cam] = (cam.cullingMask, cam.clearFlags, cam.backgroundColor);
+                    cam.cullingMask = 0; cam.clearFlags = CameraClearFlags.SolidColor; cam.backgroundColor = Color.black;
+                }
+            WinchCore.Log.Info($"[SplitScreen] TEST worldcam {(on ? "on" : "off")}");
+        }
+
+        private static void Shot(string label)
+        {
+            string file = Path.Combine(_shotsDir, $"{++_shotN:D2}-{label}.png");
+            ScreenCapture.CaptureScreenshot(file);
+            WinchCore.Log.Info($"[SplitScreen] TEST shot {Path.GetFileName(file)}");
+        }
+
+        public static string State()
+        {
+            var sb = new StringBuilder();
+            var gm = GameManager.Instance;
+            void Boat(string name, Seat seat, Player p, UIController ui, EventSystem es)
+            {
+                if (p == null) { sb.AppendLine($"  {name}: no boat"); return; }
+                var c = p.Controller;
+                var rb = c == null ? null : c.GetComponent<Rigidbody>();
+                var windows = ui == null ? null : AccessTools.Field(typeof(UIController), "showingWindowTypes")?.GetValue(ui) as System.Collections.IList;
+                var sel = es == null ? null : es.currentSelectedGameObject;
+                bool docked = false;
+                try { using (CoopContext.As(seat)) docked = p.IsDocked; } catch { }
+                var hack = p.GetComponentInChildren<PlayerFreezePositionHack>(true);
+                object locked = hack == null ? "?" : AccessTools.Field(typeof(PlayerFreezePositionHack), "isLocked")?.GetValue(hack);
+                sb.AppendLine($"  {name}: body drag={(rb == null ? 0 : rb.drag):F2} constraints={(rb == null ? "?" : rb.constraints.ToString())} " +
+                              $"kinematic={(rb == null ? "?" : rb.isKinematic.ToString())} freezeHack.isLocked={locked} " +
+                              $"moveAllowed={(c == null ? "?" : c.IsMovementAllowed.ToString())} inputMag={(c == null ? 0 : c.InputMagnitude):F2}");
+                string stats = "?";
+                try
+                {
+                    using (CoopContext.As(seat))
+                    {
+                        var st = gm.PlayerStats;
+                        var bm = AccessTools.Field(typeof(PlayerController), "_baseMovementModifier")?.GetValue(c);
+                        stats = $"stats={(st == null ? "null" : (ReferenceEquals(st, CoopBoatData.P2Stats) ? "P2" : "P1"))} " +
+                                $"moveMod={st?.MovementSpeedModifier} monster={st?.AttachedMonsterMovementSpeedFactor} " +
+                                $"baseSpeed={gm.GameConfigData.BasePlayerSpeed} baseMove={bm} ability={c?.AbilitySpeedModifier} mass={(rb == null ? 0 : rb.mass):F1}";
+                    }
+                }
+                catch (Exception e) { stats = "stats err " + e.Message; }
+                sb.AppendLine($"  {name}: {stats}");
+                var amt = AccessTools.Field(typeof(PlayerController), "autoMoveTarget")?.GetValue(c) as Transform;
+                var har = AccessTools.Field(typeof(PlayerController), "hasAutoRotateTarget")?.GetValue(c);
+                var drg = AccessTools.Field(typeof(PlayerController), "defaultDrag")?.GetValue(c);
+                sb.AppendLine($"  {name}: autoMove={(amt == null ? "null" : amt.name)} autoRotate={har} defaultDrag={drg} " +
+                              $"velVec={(rb == null ? Vector3.zero : rb.velocity)} fwd={p.transform.forward} angVel={(rb == null ? 0 : rb.angularVelocity.magnitude):F2} " +
+                              $"maxAngVel={(rb == null ? 0 : rb.maxAngularVelocity):F1} interp={(rb == null ? "?" : rb.interpolation.ToString())} " +
+                              $"timeScale={Time.timeScale:F2} fixedDt={Time.fixedDeltaTime:F4}");
+                sb.AppendLine($"  {name}: pos=({p.transform.position.x:F1},{p.transform.position.z:F1}) vel={(rb == null ? 0 : rb.velocity.magnitude):F1} " +
+                              $"docked={docked} layer={CoopFields.ValueFor("ActionLayer", seat) ?? "?"} " +
+                              $"windows=[{(windows == null ? "?" : string.Join(",", windows.Cast<object>().Select(o => o.ToString()).ToArray()))}] " +
+                              $"harvesting={(ui == null ? "?" : AccessTools.Property(typeof(UIController), "IsHarvesting")?.GetValue(ui))} " +
+                              $"selected={(sel == null ? "none" : sel.name)} " +
+                              $"hold={CoopBoatData.Describe(seat)}");
+            }
+            Boat("P1", Seat.P1, CoopBoat.Primary, CoopSingletons.RawUiP1, CoopEventSystems.P1);
+            Boat("P2", Seat.P2, CoopBoat.Secondary, CoopUi.P2Ui, CoopEventSystems.P2);
+            sb.AppendLine($"  timeDriver={CoopTime.LastDriver} " +
+                          $"time={(gm?.Time == null ? "?" : gm.Time.Time.ToString("F3"))} paused={gm?.IsPaused} timeScale={Time.timeScale:F2} " +
+                          $"fps={1f / Mathf.Max(Time.unscaledDeltaTime, 0.0001f):F0} unityErrors={UnityErrors}");
+            sb.Append($"  {CoopContext.Stats.Snapshot()} | {CoopEvents.Snapshot()}");
+            return sb.ToString();
+        }
+
+        private static void LogBindings()
+        {
+            var v = CoopInput.Vanilla;
+            if (v == null) return;
+            var sb = new StringBuilder("[SplitScreen] TEST bindings:\n");
+            foreach (var f in typeof(DredgeControlBindings).GetFields())
+            {
+                if (!(f.GetValue(v) is PlayerAction pa)) continue;
+                var b = string.Join(", ", pa.Bindings.Select(x => x.Name).ToArray());
+                sb.AppendLine($"  {f.Name}: {b}");
+            }
+            WinchCore.Log.Info(sb.ToString());
+        }
+
+        private static void StartWaitFor(string[] a)
+        {
+            string what = a[1].ToLowerInvariant();
+            float timeout = a.Length > 2 ? F(a[2]) : 30f;
+            var gm = GameManager.Instance;
+            Func<bool> c;
+            switch (what)
+            {
+                case "game": c = () => GameManager.Instance != null && GameManager.Instance.Player != null && GameManager.Instance.IsPlaying && CoopInput.IsReady; break;
+                case "p1harvest": c = () => Harvesting(Seat.P1); break;
+                case "p2harvest": c = () => Harvesting(Seat.P2); break;
+                case "p1noharvest": c = () => !Harvesting(Seat.P1); break;
+                case "p2noharvest": c = () => !Harvesting(Seat.P2); break;
+                case "p1undocked": c = () => !Docked(Seat.P1); break;
+                case "p1docked": c = () => Docked(Seat.P1); break;
+                case "p2docked": c = () => Docked(Seat.P2); break;
+                default: WinchCore.Log.Warn($"[SplitScreen] TEST: unknown waitfor {what}"); return;
+            }
+            _waitName = what;
+            _waitCondUntil = Time.unscaledTime + timeout;
+            _waitCond = c;
+        }
+
+        private static bool Harvesting(Seat s)
+        {
+            var ui = s == Seat.P1 ? CoopSingletons.RawUiP1 : CoopUi.P2Ui;
+            return ui != null && AccessTools.Property(typeof(UIController), "IsHarvesting")?.GetValue(ui) is bool b && b;
+        }
+
+        private static bool Docked(Seat s)
+        {
+            var p = s == Seat.P1 ? CoopBoat.Primary : CoopBoat.Secondary;
+            if (p == null) return false;
+            using (CoopContext.As(s)) return p.IsDocked;
+        }
+
+        /// <summary>Активный набор действий каждого игрока: чьи действия и чьи обработчики.</summary>
+        private static void LogActions()
+        {
+            var listField = AccessTools.Field(typeof(DredgePlayerActionSet), "playerActions");
+            var inner = AccessTools.Field(typeof(DredgePlayerActionBase), "playerAction");
+            var prompt = AccessTools.Field(typeof(DredgePlayerActionBase), "promptString");
+            var tip = AccessTools.Field(typeof(DredgePlayerActionBase), "showInTooltip");
+            var onComplete = AccessTools.Field(typeof(DredgePlayerActionBase), "OnPressComplete");
+            var onBegin = AccessTools.Field(typeof(DredgePlayerActionBase), "OnPressBegin");
+            var p2ctl = new HashSet<object>();
+            if (CoopInput.Player2Bindings != null)
+                foreach (var f in typeof(DredgeControlBindings).GetFields())
+                    if (f.GetValue(CoopInput.Player2Bindings) is object o) p2ctl.Add(o);
+            var sb = new StringBuilder();
+            foreach (var seat in new[] { Seat.P1, Seat.P2 })
+            {
+                var sets = CoopFields.ValueFor("ActionSets", seat) as DredgePlayerActionSet[];
+                var layerObj = CoopFields.ValueFor("ActionLayer", seat);
+                if (sets == null || layerObj == null) { sb.AppendLine($"  {seat}: no sets"); continue; }
+                int layer = (int)layerObj;
+                sb.AppendLine($"  {seat}: layer={(ActionLayer)layer}");
+                if (!(listField.GetValue(sets[layer]) is System.Collections.IList list)) continue;
+                foreach (DredgePlayerActionBase act in list)
+                {
+                    string owners = "";
+                    foreach (var fld in new[] { onComplete, onBegin })
+                        if (fld.GetValue(act) is Delegate d)
+                            foreach (var h in d.GetInvocationList())
+                            {
+                                var comp = h.Target as Component;
+                                var o = comp == null ? "-" : (CoopContext.OwnerOf(comp)?.ToString() ?? "none");
+                                owners += $" {h.Target?.GetType().Name}.{h.Method.Name}[{o}]";
+                            }
+                    var ctl = inner.GetValue(act);
+                    sb.AppendLine($"    #{act.GetHashCode():X} \"{prompt.GetValue(act)}\" pad={(p2ctl.Contains(ctl) ? "P2" : "P1")} tip={tip.GetValue(act)} handlers:{owners}");
+                }
+            }
+            WinchCore.Log.Info("[SplitScreen] TEST ACTIONS" + System.Environment.NewLine + sb);
+        }
+
+        private static string PathOf(Transform t)
+        {
+            string p = t == null ? "null" : t.name;
+            for (var x = t == null ? null : t.parent; x != null; x = x.parent) p = x.name + "/" + p;
+            return p;
+        }
+
+        private static void HudProbe()
+        {
+            var sb = new StringBuilder();
+            foreach (var canvas in new[] { CoopUi.P1Canvas, CoopUi.P2Canvas })
+            {
+                if (canvas == null) continue;
+                foreach (var c in canvas.GetComponentsInChildren<Component>(true).Where(x => x is TimeOfDayUI || x is CompassUI))
+                {
+                    sb.AppendLine($"  {c.GetType().Name} {PathOf(c.transform)} activeInHierarchy={c.gameObject.activeInHierarchy}");
+                    for (var t = c.transform; t != null && t != canvas.transform.parent; t = t.parent)
+                    {
+                        var cg = t.GetComponent<CanvasGroup>();
+                        var rt = t as RectTransform;
+                        sb.AppendLine($"      {t.name}: active={t.gameObject.activeSelf} cg={(cg == null ? "-" : cg.alpha.ToString("F2"))} pos={(rt == null ? "-" : rt.anchoredPosition.ToString())} comps=[{string.Join(",", t.GetComponents<Component>().Select(x => x.GetType().Name).Where(n => n != "RectTransform" && n != "CanvasRenderer"))}]");
+                    }
+                }
+            }
+            WinchCore.Log.Info("[SplitScreen] TEST HUDPROBE" + System.Environment.NewLine + sb);
+        }
+
+        private static void ScaleProbe()
+        {
+            var sb = new StringBuilder();
+            var bf = System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic;
+            sb.AppendLine($"  HalfScale={CoopUi.HalfScale:F3} GameManager.ScaleFactor={GameManager.Instance.ScaleFactor:F3}");
+            foreach (var cv in Object.FindObjectsOfType<Canvas>(false).Where(x => x.isRootCanvas && x.renderMode != RenderMode.WorldSpace))
+                sb.AppendLine($"  Canvas {PathOf(cv.transform)} active={cv.isActiveAndEnabled} mode={cv.renderMode} cam={(cv.worldCamera == null ? "-" : cv.worldCamera.name)} plane={cv.planeDistance} order={cv.sortingOrder} layer={cv.sortingLayerName} scale={cv.transform.localScale.x:F3}");
+            foreach (var cam in Camera.allCameras)
+                sb.AppendLine($"  Camera {cam.name} depth={cam.depth} rect={cam.rect} near={cam.nearClipPlane} mask={cam.cullingMask:X}");
+            foreach (var gm in Object.FindObjectsOfType<GridManager>(true))
+            {
+                var cell = gm.GetComponentsInChildren<GridCell>(false).FirstOrDefault();
+                string real = "-";
+                if (cell != null) { var rt = (RectTransform)cell.transform; var c = new Vector3[4]; rt.GetWorldCorners(c); real = (c[2].x - c[0].x).ToString("F2") + " @" + PathOf(cell.transform); }
+                sb.AppendLine($"  GridManager {PathOf(gm.transform)} ScaledCellSize={gm.ScaledCellSize:F2} realCell={real}");
+            }
+            foreach (var f in Object.FindObjectsOfType<UIFocusObject>(true))
+            {
+                var cont = typeof(UIFocusObject).GetField("container", bf)?.GetValue(f) as RectTransform;
+                var target = typeof(UIFocusObject).GetField("targetObject", bf)?.GetValue(f) as GameObject;
+                sb.AppendLine($"  UIFocusObject {PathOf(f.transform)} active={f.isActiveAndEnabled} container={(cont == null ? "-" : PathOf(cont) + " lossy=" + cont.lossyScale.x.ToString("F3") + " size=" + cont.sizeDelta)} target={(target == null ? "-" : PathOf(target.transform) + " lossy=" + target.transform.lossyScale.x.ToString("F3"))}");
+            }
+            foreach (var d in Object.FindObjectsOfType<DockProgressUI>(true))
+            {
+                var rt = (RectTransform)d.transform; var c = new Vector3[4]; rt.GetWorldCorners(c);
+                var cont = typeof(DockProgressUI).GetField("container", bf)?.GetValue(d) as GameObject;
+                sb.AppendLine($"  DockProgressUI {PathOf(d.transform)} active={(cont != null && cont.activeInHierarchy)} anchored={rt.anchoredPosition} min={rt.anchorMin} max={rt.anchorMax} screen=({c[0].x:F0},{c[0].y:F0})-({c[2].x:F0},{c[2].y:F0})");
+            }
+            foreach (var v in Object.FindObjectsOfType<DredgeDialogueView>(true))
+            {
+                var pc = typeof(DredgeDialogueView).GetField("characterPortraitContainer", bf)?.GetValue(v) as GameObject;
+                var last = typeof(DredgeDialogueView).GetField("lastSpeakerPortrait", bf)?.GetValue(v) as GameObject;
+                sb.AppendLine($"  DialogueView {PathOf(v.transform)} portraitContainer={(pc == null ? "-" : PathOf(pc.transform) + " sib=" + SibPath(pc.transform))} last={(last == null ? "-" : PathOf(last.transform) + " active=" + last.activeInHierarchy)}");
+                if (pc != null)
+                    foreach (var cv in pc.GetComponentsInChildren<Canvas>(true).Concat(pc.GetComponentsInParent<Canvas>(true)))
+                        sb.AppendLine($"     canvas {PathOf(cv.transform)} override={cv.overrideSorting} order={cv.sortingOrder} root={cv.isRootCanvas}");
+            }
+            foreach (var n in new[] { "PlayerSlidePanel" })
+                foreach (var t in Object.FindObjectsOfType<RectTransform>(true).Where(x => x.name == n))
+                    sb.AppendLine($"  {n} {PathOf(t)} sib={SibPath(t)} canvases=[{string.Join(",", t.GetComponentsInChildren<Canvas>(true).Select(c => c.name + ":" + c.overrideSorting + ":" + c.sortingOrder))}]");
+            WinchCore.Log.Info("[SplitScreen] TEST SCALEPROBE" + System.Environment.NewLine + sb);
+        }
+
+        /// <summary>Раскладка окон GameCanvas P1: прямоугольники на экране (px) у активных панелей до глубины 4.</summary>
+        private static void LayoutDump(string tag)
+        {
+            var root = (CoopUi.P1Canvas != null ? CoopUi.P1Canvas : GameObject.Find("GameCanvases/GameCanvas"))?.transform;
+            if (root == null) { WinchCore.Log.Warn("[SplitScreen] TEST layoutdump: no GameCanvas"); return; }
+            var sb = new StringBuilder();
+            var corners = new Vector3[4];
+            void Walk(Transform t, int depth)
+            {
+                if (depth > 5 || !t.gameObject.activeInHierarchy) return;
+                if (t is RectTransform rt && depth > 0)
+                {
+                    rt.GetWorldCorners(corners);
+                    float w = corners[2].x - corners[0].x, h = corners[2].y - corners[0].y;
+                    if (w >= 40 && h >= 20)
+                    {
+                        var cg = t.GetComponent<CanvasGroup>();
+                        string comps = string.Join(",", t.GetComponents<Component>().Select(x => x.GetType().Name).Where(n => n != "RectTransform" && n != "CanvasRenderer"));
+                        sb.AppendLine($"{new string(' ', depth * 2)}{t.name} x={corners[0].x:F0} y={Screen.height - corners[2].y:F0} w={w:F0} h={h:F0} anchor={rt.anchorMin}-{rt.anchorMax} pivot={rt.pivot} pos={rt.anchoredPosition} cg={(cg == null ? "-" : cg.alpha.ToString("F1"))} [{comps}]");
+                    }
+                }
+                for (int i = 0; i < t.childCount; i++) Walk(t.GetChild(i), depth + 1);
+            }
+            Walk(root, 0);
+            var dir = Path.Combine(Application.dataPath, "..", "Logs", "layout");
+            Directory.CreateDirectory(dir);
+            File.WriteAllText(Path.Combine(dir, tag + ".txt"), $"screen {Screen.width}x{Screen.height}{System.Environment.NewLine}{sb}");
+            WinchCore.Log.Info($"[SplitScreen] TEST layoutdump {tag}: {sb.Length} chars");
+        }
+
+        private static string SibPath(Transform t)
+        {
+            var parts = new List<string>();
+            for (; t != null && t.GetComponent<Canvas>() == null; t = t.parent) parts.Add(t.GetSiblingIndex().ToString());
+            parts.Reverse();
+            return string.Join(".", parts);
+        }
+
+        private static void DialogueProbe()
+        {
+            var sb = new StringBuilder();
+            foreach (var r in Object.FindObjectsOfType<Yarn.Unity.DialogueRunner>(true))
+            {
+                sb.AppendLine($"  runner {r.GetType().Name} at {PathOf(r.transform)} active={r.isActiveAndEnabled} comps=[{string.Join(",", r.GetComponents<Component>().Select(c => c.GetType().Name))}]");
+                for (var t = r.GetType(); t != null && t != typeof(MonoBehaviour); t = t.BaseType)
+                    foreach (var f in t.GetFields(System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.DeclaredOnly))
+                    {
+                        object v; try { v = f.GetValue(r); } catch { continue; }
+                        string d;
+                        if (v is Component c) d = $"{c.GetType().Name}@{PathOf(c.transform)}";
+                        else if (v is System.Collections.IEnumerable e && !(v is string))
+                            d = "[" + string.Join(", ", e.Cast<object>().Take(8).Select(x => x is Component cc ? $"{cc.GetType().Name}@{PathOf(cc.transform)}" : x?.ToString())) + "]";
+                        else d = v == null ? "null" : v.ToString();
+                        if (d.Length > 200) d = d.Substring(0, 200);
+                        sb.AppendLine($"    {t.Name}.{f.Name} = {d}");
+                    }
+            }
+            foreach (var v in Object.FindObjectsOfType<Yarn.Unity.DialogueViewBase>(true))
+                sb.AppendLine($"  view {v.GetType().Name} at {PathOf(v.transform)} active={v.isActiveAndEnabled}");
+            WinchCore.Log.Info("[SplitScreen] TEST DLGPROBE" + System.Environment.NewLine + sb);
+        }
+
+        private static void LogPrompts()
+        {
+            var sb = new StringBuilder();
+            var contF = AccessTools.Field(typeof(ControlPromptUI), "controlPromptEntryContainer");
+            var listF = AccessTools.Field(typeof(ControlPromptUI), "controlPrompts");
+            var modeF = AccessTools.Field(typeof(ControlPromptUI), "controlPromptMode");
+            var ev = AccessTools.Field(typeof(DredgeInputManager), "OnPlayerActionSetChanged")?.GetValue(GameManager.Instance.Input) as Delegate;
+            var subs = ev == null ? new object[0] : ev.GetInvocationList().Select(d => d.Target).ToArray();
+            foreach (var ui in Object.FindObjectsOfType<ControlPromptUI>(true))
+            {
+                var cont = contF.GetValue(ui) as GameObject;
+                int n = (listF.GetValue(ui) as System.Collections.IList)?.Count ?? -1;
+                sb.AppendLine($"  {PathOf(ui.transform)} active={ui.isActiveAndEnabled} owner={CoopContext.OwnerOf(ui)?.ToString() ?? "none"} mode={modeF.GetValue(ui)} " +
+                              $"container={PathOf(cont == null ? null : cont.transform)} children={(cont == null ? -1 : cont.transform.childCount)} entries={n} subscribed={subs.Contains(ui)}");
+            }
+            WinchCore.Log.Info("[SplitScreen] TEST PROMPTS" + System.Environment.NewLine + sb);
+        }
+
+        // ========================================================== автоудильщик
+
+        private static readonly bool[] _autoFish = new bool[2];
+        private static readonly float[] _autoFishNext = new float[2];
+        private static readonly int[] _autoFishHits = new int[2];
+
+        /// <summary>
+        /// Жмёт «Подсечь» (X) геймпадом игрока, когда стрелка мини-игры его
+        /// интерфейса над целью. Проверка — собственный метод игры
+        /// FishMinigame.DoesHitTarget, сам ввод идёт обычным путём через
+        /// виртуальный геймпад.
+        /// </summary>
+        private static void AutoFish(Seat seat, float now)
+        {
+            int i = (int)seat;
+            if (!_autoFish[i] || now < _autoFishNext[i] || !CoopBoat.IsActive) return;
+            var canvas = seat == Seat.P1 ? CoopUi.P1Canvas : CoopUi.P2Canvas;
+            if (canvas == null) return;
+            foreach (var mg in canvas.GetComponentsInChildren<HarvestMinigame>(false))
+            {
+                if (!(AccessTools.Field(typeof(HarvestMinigame), "isGameRunning")?.GetValue(mg) is bool run) || !run) continue;
+                if (!(AccessTools.Field(typeof(HarvestMinigame), "inputEnabled")?.GetValue(mg) is bool inp) || !inp) continue;
+                var targets = AccessTools.Field(mg.GetType(), "targetConfigs")?.GetValue(mg) as System.Collections.IList;
+                var test = AccessTools.Method(mg.GetType(), "DoesHitTarget");
+                if (targets == null || test == null) continue;
+                foreach (var t in targets)
+                {
+                    if (!(test.Invoke(mg, new[] { t }) is bool hit) || !hit) continue;
+                    var pad = seat == Seat.P1 ? Pad1 : Pad2;
+                    pad.Set(InputControlType.Action3, true);
+                    ReleaseAt[(seat == Seat.P1 ? "p1" : "p2") + ":" + InputControlType.Action3] = now + 0.08f;
+                    _autoFishNext[i] = now + 0.3f;
+                    _autoFishHits[i]++;
+                    WinchCore.Log.Info($"[SplitScreen] TEST autofish {seat}: hit #{_autoFishHits[i]} ({mg.GetType().Name}, progress {AccessTools.Field(typeof(HarvestMinigame), "progress")?.GetValue(mg)})");
+                    return;
+                }
+            }
+        }
+
+        // ========================================================== autopilot
+
+        private static void StartDrive(string[] a)
+        {
+            _drivePad = Pad(a[1]);
+            _driveBoat = a[1] == "p1" ? (CoopBoat.Primary ?? GameManager.Instance.Player) : CoopBoat.Secondary;
+            float timeout;
+            if (a[2] == "poi")
+            {
+                var poi = Object.FindObjectsOfType<HarvestPOI>()
+                    .Where(h => h != null && h.isActiveAndEnabled)
+                    .OrderBy(h => Vector3.Distance(h.transform.position, _driveBoat.transform.position))
+                    .FirstOrDefault();
+                if (poi == null) { WinchCore.Log.Warn("[SplitScreen] TEST drive: no harvest POI"); return; }
+                _driveTarget = poi.transform.position;
+                timeout = F(a[3]);
+                WinchCore.Log.Info($"[SplitScreen] TEST drive {a[1]} -> POI \"{poi.name}\" at ({_driveTarget.x:F1},{_driveTarget.z:F1}), " +
+                                   $"distance {Vector3.Distance(_driveTarget, _driveBoat.transform.position):F1}");
+            }
+            else
+            {
+                _driveTarget = new Vector3(F(a[3]), 0f, F(a[4]));
+                timeout = F(a[5]);
+            }
+            _driveUntil = Time.unscaledTime + timeout;
+        }
+
+        private static void DriveStep(float now)
+        {
+            if (_driveBoat == null || _drivePad == null) { _driveUntil = -1f; return; }
+            var pos = _driveBoat.transform.position;
+            var to = _driveTarget - pos; to.y = 0f;
+            float dist = to.magnitude;
+            if (dist < 3f || now > _driveUntil)
+            {
+                _drivePad.StickL = Vector2.zero;
+                WinchCore.Log.Info($"[SplitScreen] TEST drive done: distance {dist:F1}{(now > _driveUntil ? " (timeout)" : "")}");
+                _driveUntil = -1f;
+                return;
+            }
+            var fwd = _driveBoat.transform.forward; fwd.y = 0f;
+            float angle = Vector3.SignedAngle(fwd, to, Vector3.up);
+            float steer = Mathf.Clamp(angle / 40f, -1f, 1f);
+            float thrust = Mathf.Abs(angle) < 50f ? Mathf.Clamp01(dist / 15f) * 0.9f + 0.1f : 0.25f;
+            _drivePad.StickL = new Vector2(steer, thrust);
+        }
+    }
+
+    /// <summary>
+    /// В режиме теста игра не пишет файлы сохранения — сейв пользователя
+    /// неприкосновенен.
+    ///
+    /// Стратегия сохранения в SaveManager подменяется обёрткой: чтение — как у
+    /// настоящей, запись и удаление — ничего не делают. Остальной путь
+    /// сохранения (события, колбэк завершения) отрабатывает как обычно.
+    ///
+    /// Почему не патч. Первая версия блокировала SaveGameFile целиком — и
+    /// отчаливание застревало на полпути: DREDGE сохраняется при отчаливании и
+    /// ждёт завершения. Вторая патчила WindowsSaveStrategy.SaveData — MonoMod
+    /// не смог скопировать его тело (обобщённый параметр), и из-за одного
+    /// патча упал весь PatchAll.
+    /// </summary>
+    /// <summary>
+    /// Winch пишет свой файл сохранения (dredge-saveN.json: моды, причал,
+    /// раскраска, модовые сетки) напрямую, мимо стратегии сохранения игры.
+    /// В тесте — не пишем и его.
+    /// </summary>
+    [HarmonyPatch(typeof(Winch.Data.ExtendedSaveData), "Write")]
+    internal static class NullWriteWinchSave
+    {
+        private static bool Prefix()
+        {
+            if (!CoopTest.Active) return true;
+            WinchCore.Log.Info("[SplitScreen] TEST: Winch extended save write blocked");
+            return false;
+        }
+    }
+
+    internal sealed class NullWriteSaveStrategy : ISaveStrategy
+    {
+        private readonly ISaveStrategy _inner;
+        public NullWriteSaveStrategy(ISaveStrategy inner) { _inner = inner; }
+
+        public void Init() => _inner.Init();
+        public void SaveData<T>(byte[] data, string path, bool backup) =>
+            WinchCore.Log.Info($"[SplitScreen] TEST: save write blocked ({System.IO.Path.GetFileName(path)}, {data?.Length ?? 0} bytes)");
+        public bool HasFile(string path) => _inner.HasFile(path);
+        public void Delete(int slot) => WinchCore.Log.Info($"[SplitScreen] TEST: save delete blocked (slot {slot})");
+        public void OnDestroy() => _inner.OnDestroy();
+        public string GetFilePath(int slot) => _inner.GetFilePath(slot);
+        public string GetFilePathPre1_2(int slot) => _inner.GetFilePathPre1_2(slot);
+        public string GetMetaFilePath() => _inner.GetMetaFilePath();
+        public T GetData<T>(string path) => _inner.GetData<T>(path);
+
+        public static void InstallIfNeeded()
+        {
+            var sm = GameManager.Instance?.SaveManager;
+            if (sm == null) return;
+            var f = AccessTools.Field(typeof(SaveManager), "saveStrategy");
+            if (!(f?.GetValue(sm) is ISaveStrategy cur) || cur is NullWriteSaveStrategy) return;
+            f.SetValue(sm, new NullWriteSaveStrategy(cur));
+            WinchCore.Log.Info($"[SplitScreen] TEST: save strategy wrapped ({cur.GetType().Name}) — nothing will be written");
+        }
+    }
+}

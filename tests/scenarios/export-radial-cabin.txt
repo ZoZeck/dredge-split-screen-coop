@@ -1,0 +1,20 @@
+continue
+waitfor game 120
+wait 4
+hold p1 B
+wait 2
+release p1 B
+wait 5
+hold p1 LB
+wait 1
+uiexport radial
+shot radial
+release p1 LB
+wait 1.5
+press p1 Y
+wait 2
+press p1 RB
+wait 2
+uiexport cabin
+shot cabin
+listbuttons
