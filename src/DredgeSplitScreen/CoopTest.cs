@@ -837,7 +837,7 @@ namespace DredgeSplitScreen
                 case "ui":
                     {
                         bool on = a.Length > 1 && a[1] == "on";
-                        if (!on) { _uiHidden.Clear(); foreach (var cv in Object.FindObjectsOfType<Canvas>()) if (cv.isRootCanvas && cv.enabled && cv.renderMode != RenderMode.WorldSpace) { cv.enabled = false; _uiHidden.Add(cv); } }
+                        if (!on) { _uiHidden.Clear(); foreach (var cv in Object.FindObjectsOfType<Canvas>()) if (cv.enabled && cv.renderMode != RenderMode.WorldSpace) { cv.enabled = false; _uiHidden.Add(cv); } }   // и вложенные холсты: половины коопа, подсказки, сон, пауза
                         else { foreach (var cv in _uiHidden) if (cv != null) cv.enabled = true; _uiHidden.Clear(); }
                         WinchCore.Log.Info($"[SplitScreen] TEST ui {(on ? "on" : "off")}");
                     }
