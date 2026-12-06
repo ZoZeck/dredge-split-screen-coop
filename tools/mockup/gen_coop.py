@@ -50,6 +50,7 @@ BOARDS = [
     ("c17-market-tooltips", "C17-MarketTooltips", "Подсказки предметов: P1 у торговца, P2 на складе", "dock"),
     ("c18-sellall-shipshop", "C18-SellallShipshop", "P1 продал всё — уведомление; P2 в лавке корабельщика, подсказка предмета", "dock"),
     ("c19-research", "C19-Research", "P1 — окно исследований (шестерёнка у причала), P2 на складе", "dock"),
+    ("c27-upgrade-both", "C27-UpgradeBoth", "Окно улучшений корабля у обоих", "dock"),
     ("c03-shipwright-dialogue", "C03-ShipwrightDialogue", "P1 корабельщик, P2 разговор с жителем", "dock"),
     ("c04-cargo-tooltips", "C04-CargoTooltips", "Трюм открыт, подсказка предмета у обоих", "sea"),
     ("c05-cabin-tabs", "C05-CabinTabs", "Трюм: вкладка «Каюта» у обоих", "sea"),
@@ -60,6 +61,7 @@ BOARDS = [
     ("c22-inspect-buoy", "C22-InspectBuoy", "Осмотр буя у P2, P1 у причала", "sea"),
     ("c06-harvest-window", "C06-HarvestWindow", "Окно лова у P1, P2 в море", "fish"),
     ("c08-caught-tray-tooltip", "C08-CaughtTray", "Рыба поймана: окно лова, лоток улова, подсказка рыбы, трюм", "fish"),
+    ("c26-fishing-p2", "C26-FishingP2", "Лов у P2: окно лова и мини-игра в его половине, P1 у причала", "fish"),
     ("c07-mg-fishing-radial", "C07-MgRadial", "Круг", "mg"),
     ("c07-mg-fishing-pendulum", "C07-MgPendulum", "Маятник", "mg"),
     ("c07-mg-fishing-ball-catcher", "C07-MgBallCatcher", "Ловец шаров", "mg"),
@@ -101,7 +103,7 @@ def shot(tag, bg=False):
     name = ("bg-" if bg else "") + tag
     files = sorted(glob.glob(os.path.join(SHOTS, "*%s.png" % name)))
     files = [f for f in files if os.path.basename(f)[:-4].endswith(name)
-             and (bg or "bg-" + tag not in os.path.basename(f))]
+             and (bg or ("bg-" + tag not in os.path.basename(f) and "bg0-" + tag not in os.path.basename(f)))]
     return max(files, key=os.path.getmtime) if files else None
 
 
@@ -146,6 +148,16 @@ def prepare(tag):
             else:
                 im.paste(rim.crop((x0, y0, x1, y1)), (x0, y0))
                 crops.append((pre, None, None, None))
+    # уведомления на макете переставлены (adjust): их место в вырезках — снова мир из кадра без интерфейса
+    bg0 = shot("bg0-" + tag)   # фон до уведомлений, если сценарий его снял
+    bg0 = bg0 if bg0 and os.path.basename(bg0)[:-4].endswith("bg0-" + tag) else None
+    clean = Image.open(bg0 or bg).convert("RGB")
+    for n in nodes:
+        if "/NotificationHolder/" in n["path"] and n["path"].endswith("/Backplate"):
+            x0, y0, x1, y1 = (int(v) for v in rect(n))
+            hx = half_of(n["path"]) or (0, 1920)
+            box = (max(hx[0], x0 - 2), max(0, y0 - 2), min(hx[1], x1 + 2), min(1080, y1 + 2))
+            im.paste(clean.crop(box), box[:2])
     jpg = os.path.join(ASSETS, "bg-%s.jpg" % tag)
     im.save(jpg, quality=84)
     files.append(jpg)
@@ -168,7 +180,7 @@ def sprites_needed(nodes):
 HIDDEN = []
 # Затемнение вокруг окон каюты/исследований: в кадре его нет поверх мира — мир под окном
 # затемняет сама игра (оно уже в фоне без интерфейса).
-_POPUP_SCRIM = re.compile(r"^PopupCanvas(_P2)?/CoopPopupHalf/[^/]+/Container/Scrim$")
+_POPUP_SCRIM = re.compile(r"^(PopupCanvas(_P2)?/CoopPopupHalf|GameCanvas(_P2)?/CoopHalf_P[12])/[^/]+Window/Container/Scrim$")
 
 
 def half_of(path):
@@ -216,6 +228,7 @@ def sprite_dims(name):
     return _DIMS[name]
 
 
+NOTE_LEFT, NOTE_TOP = -74, 107.4   # левый край подложки уведомления от края половины (уходит за край, как у P1), верх — под часами
 SELECTED = "#0D262EFF"   # подложка выбранной кнопки (игра красит её через Selectable, в выгрузке цвета нет)
 _DEST_ROOT = re.compile(r"/DestinationButton: [^/]+$")
 
@@ -230,8 +243,28 @@ def adjust(nodes):
     # Обучающая подсказка «Rotate camera…» висит в выгрузке, но на экране её нет (настоящие — по-русски).
     stale = {n["path"].rsplit("/TutorialText", 1)[0] for n in nodes
              if n["path"].endswith("/TutorialPopup/TutorialText") and "Rotate camera" in (n.get("text") or {}).get("value", "")}
+    # Уведомления — решение владельца (комментарий к C15, 2026-12-06): у левого края своей половины,
+    # ниже часов и компаса, чтобы ничего не перекрывать. Мод пока ставит их у P2 правее, над компасом.
+    shift = {}
+    for n in nodes:
+        if "/NotificationHolder/" in n["path"] and n["path"].endswith("/Backplate"):
+            hx = half_of(n["path"]) or (0, 960)
+            root = n["path"][:-len("/Backplate")]
+            shift[root] = (hx[0] + NOTE_LEFT + n["rw"] / 2 - n["cx"], NOTE_TOP + n["rh"] / 2 - n["cy"])
+    # Подсказка мини-игры видна, только пока мини-игра идёт (кнопка «Подсечь»); до начала и после улова её нет.
+    for h in ("GameCanvas/", "GameCanvas_P2/"):
+        mg = [n for n in nodes if n["path"].startswith(h) and "/CombinedMinigameView/" in n["path"]]
+        # подсказку круга («…в нужный момент…») сейв уже прошёл — игра её не показывает
+        done = {n["path"].rsplit("/TutorialText", 1)[0] for n in mg if n["path"].endswith("/TutorialPopup/TutorialText")
+                and any(k in (n.get("text") or {}).get("value", "") for k in ("нужный момент", "at the right time"))}
+        stale |= done
+        if mg and not any((n.get("text") or {}).get("value", "").strip().lower().startswith("подсечь") for n in mg):
+            stale |= {n["path"] for n in mg if n["path"].endswith("/Container/TutorialPopup")}
     out = []
     for n in nodes:
+        for root, (dx, dy) in shift.items():
+            if n["path"] == root or n["path"].startswith(root + "/"):
+                n = dict(n, cx=n["cx"] + dx, cy=n["cy"] + dy)
         if any(n["path"] == p or n["path"].startswith(p + "/") for p in stale):
             continue
         if n["path"].endswith("/HintImage/Image"):

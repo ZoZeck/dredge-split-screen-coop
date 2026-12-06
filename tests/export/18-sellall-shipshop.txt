@@ -22,13 +22,15 @@ press p1 RIGHT
 wait 1
 click CoopHalf_P1/DockUI/DestinationButtonContainer/DestinationButton: Fishmonger
 wait 4
-sellall p1
-wait 1.2
+wait 1.5
 ui off
 wait 0.5
 shot bg-c18-sellall-shipshop
 ui on
-wait 1
+wait 0.5
+# продажа — после снимка фона: текст уведомления виден и при выключенном интерфейсе
+sellall p1
+wait 1.2
 shot c18-sellall-shipshop
 wait 0.1
 uiexport c18-sellall-shipshop

@@ -191,6 +191,14 @@ class Board:
                 if white:
                     return ('<div style="%s; opacity: %.3f; border-style: solid; border-width: %.1fpx %.1fpx %.1fpx %.1fpx; '
                             'border-image: url(%s) %d %d %d %d fill stretch"></div>' % (base, op, wT, wR, wB, wL, u, T, R, B, L))
+                rw_, rh_ = n["rw"] * k, n["rh"] * k
+                if self.multiply and not n.get("keep_color") and wL + wR <= rw_ + 0.5 and wT + wB <= rh_ + 0.5:
+                    # умножение цвета на 9-slice спрайт: сам спрайт + слой цвета с mix-blend multiply по его маске
+                    return ('<div style="%s; opacity: %.3f; border-style: solid; border-width: %.1fpx %.1fpx %.1fpx %.1fpx; '
+                            'border-image: url(%s) %d %d %d %d fill stretch"></div>\n'
+                            '<div style="%s; opacity: %.3f; background: %s; mix-blend-mode: multiply; -webkit-mask-box-image: url(%s) %d %d %d %d stretch; '
+                            '-webkit-mask-box-image-width: %.1fpx %.1fpx %.1fpx %.1fpx"></div>'
+                            % (base, op, wT, wR, wB, wL, u, T, R, B, L, base, op, tint, u, T, R, B, L, wT, wR, wB, wL))
                 return ('<div style="%s; opacity: %.3f; background: %s; -webkit-mask-box-image: url(%s) %d %d %d %d stretch; '
                         '-webkit-mask-box-image-width: %.1fpx %.1fpx %.1fpx %.1fpx"></div>' % (base, op, tint, u, T, R, B, L, wT, wR, wB, wL))
         if typ == "Tiled" and sum(img["border"]) > 0:
