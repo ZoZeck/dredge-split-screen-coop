@@ -1,0 +1,24 @@
+continue
+waitfor game 120
+wait 3
+coop
+wait 5
+givefish p1 2
+givefish p2 2
+press p1 RIGHT
+wait 1
+click CoopHalf_P1/DockUI/DestinationButtonContainer/DestinationButton: Storage
+wait 3
+press p1 RIGHT
+wait 0.8
+click CoopHalf_P2/DockUI/DestinationButtonContainer/DestinationButton: Fishmonger
+wait 5
+wait 1.5
+ui off
+wait 0.5
+shot bg-c02-storage-market
+ui on
+wait 1
+shot c02-storage-market
+wait 0.1
+uiexport c02-storage-market

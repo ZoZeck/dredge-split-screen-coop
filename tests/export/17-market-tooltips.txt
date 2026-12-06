@@ -1,0 +1,35 @@
+# Причал: P1 у торговца рыбой, курсор на рыбе в трюме — подсказка с ценой; P2 на складе, курсор на предмете — подсказка.
+continue
+waitfor game 120
+wait 3
+coop
+wait 5
+givefish p1 3
+givefish p2 3
+press p1 RIGHT
+wait 1
+click CoopHalf_P1/DockUI/DestinationButtonContainer/DestinationButton: Fishmonger
+wait 4
+press p1 UP
+wait 0.8
+press p1 RIGHT
+wait 1.2
+waitfor p1tooltip 3
+press p2 RIGHT
+wait 0.8
+click CoopHalf_P2/DockUI/DestinationButtonContainer/DestinationButton: Storage
+wait 4
+press p2 UP
+wait 0.8
+press p2 RIGHT
+wait 1.2
+waitfor p2tooltip 3
+wait 1.5
+ui off
+wait 0.5
+shot bg-c17-market-tooltips
+ui on
+wait 1
+shot c17-market-tooltips
+wait 0.1
+uiexport c17-market-tooltips

@@ -1,0 +1,29 @@
+continue
+waitfor game 120
+wait 3
+coop
+wait 5
+hold p2 B
+wait 2
+release p2 B
+waitfor p2undocked 12
+wait 1
+hold p1 B
+wait 2
+release p1 B
+waitfor p1undocked 12
+wait 2
+terminal p1 time.set 3.02
+wait 2
+sanity p1 0.05
+sanity p2 1
+wait 2
+wait 1.5
+ui off
+wait 0.5
+shot bg-c16-night-panic
+ui on
+wait 1
+shot c16-night-panic
+wait 0.1
+uiexport c16-night-panic

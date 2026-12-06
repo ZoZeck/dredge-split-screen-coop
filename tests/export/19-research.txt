@@ -1,0 +1,23 @@
+# Причал: P1 открыл окно исследований (шестерёнка) — в своей половине; P2 на складе.
+continue
+waitfor game 120
+wait 3
+coop
+wait 5
+press p1 RIGHT
+wait 1
+click CoopHalf_P1/DockUI/DestinationButtonContainer/BoatActionsDestinationUI(Clone)/SubDestinationContainer/BoatActionSubDestinationButton (2)
+wait 3
+press p2 RIGHT
+wait 0.8
+click CoopHalf_P2/DockUI/DestinationButtonContainer/DestinationButton: Storage
+wait 4
+wait 1.5
+ui off
+wait 0.5
+shot bg-c19-research
+ui on
+wait 1
+shot c19-research
+wait 0.1
+uiexport c19-research

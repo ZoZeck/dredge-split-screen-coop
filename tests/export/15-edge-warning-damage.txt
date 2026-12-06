@@ -1,0 +1,31 @@
+# Край мира у обоих (предупреждение «поверните назад»), P2 получил урон корпуса — уведомление.
+continue
+waitfor game 120
+wait 3
+coop
+wait 5
+hold p2 B
+wait 2
+release p2 B
+waitfor p2undocked 12
+wait 1
+hold p1 B
+wait 2
+release p1 B
+waitfor p1undocked 12
+wait 2
+edge p1 soft
+edge p2 soft
+wait 2
+wait 1.5
+ui off
+wait 0.5
+shot bg-c15-edge-warning-damage
+ui on
+wait 0.5
+# урон — после снимка фона: уведомление видно и при выключенном интерфейсе
+terminal p2 damage
+wait 1
+shot c15-edge-warning-damage
+wait 0.1
+uiexport c15-edge-warning-damage

@@ -1,0 +1,27 @@
+continue
+waitfor game 120
+wait 3
+coop
+wait 5
+click CoopHalf_P1/DockUI/DestinationButtonContainer/BoatActionsDestinationUI(Clone)/SubDestinationContainer/BoatActionSubDestinationButton (1)
+wait 2
+wait 1.5
+ui off
+wait 0.5
+shot bg-c13-sleep-waiting
+ui on
+wait 1
+shot c13-sleep-waiting
+wait 0.1
+uiexport c13-sleep-waiting
+click CoopHalf_P2/DockUI/DestinationButtonContainer/BoatActionsDestinationUI(Clone)/SubDestinationContainer/BoatActionSubDestinationButton (1)
+wait 2
+wait 1.5
+ui off
+wait 0.5
+shot bg-c14-sleep-both
+ui on
+wait 1
+shot c14-sleep-both
+wait 0.1
+uiexport c14-sleep-both

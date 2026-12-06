@@ -1,0 +1,42 @@
+continue
+waitfor game 120
+wait 3
+coop
+wait 5
+hold p2 B
+wait 2
+release p2 B
+waitfor p2undocked 12
+wait 1
+hold p1 B
+wait 2
+release p1 B
+waitfor p1undocked 12
+wait 2
+givefish p1 2
+givefish p2 2
+press p1 Y
+wait 2.5
+press p1 UP
+wait 0.8
+press p1 RIGHT
+wait 1.2
+press p2 Y
+wait 2.5
+press p2 UP
+wait 0.8
+press p2 RIGHT
+wait 0.8
+press p2 RIGHT
+wait 0.8
+press p2 UP
+wait 1.2
+wait 1.5
+ui off
+wait 0.5
+shot bg-c04-cargo-tooltips
+ui on
+wait 1
+shot c04-cargo-tooltips
+wait 0.1
+uiexport c04-cargo-tooltips

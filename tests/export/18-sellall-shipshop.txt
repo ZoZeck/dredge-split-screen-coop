@@ -1,0 +1,34 @@
+# Причал: P1 у торговца нажал «Продать всё» — уведомление о продаже; P2 у корабельщика (лавка снастей + трюм), курсор на предмете — подсказка.
+continue
+waitfor game 120
+wait 3
+coop
+wait 5
+givefish p1 3
+click CoopHalf_P2/DockUI/DestinationButtonContainer/DestinationButton: Shipwright
+wait 3
+press p2 A
+wait 2
+press p2 UP
+wait 0.8
+press p2 RIGHT
+wait 0.8
+press p2 RIGHT
+wait 0.8
+press p2 UP
+wait 1.2
+waitfor p2tooltip 3
+press p1 RIGHT
+wait 1
+click CoopHalf_P1/DockUI/DestinationButtonContainer/DestinationButton: Fishmonger
+wait 4
+sellall p1
+wait 1.2
+ui off
+wait 0.5
+shot bg-c18-sellall-shipshop
+ui on
+wait 1
+shot c18-sellall-shipshop
+wait 0.1
+uiexport c18-sellall-shipshop

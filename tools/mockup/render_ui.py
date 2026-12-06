@@ -120,6 +120,8 @@ class Board:
         self.mode = mode
         self.ox = offset_x
         self.used = set()
+        self.multiply = False
+        self.dims = None           # имя спрайта -> (ширина, высота) файла
 
     def geom(self, n):
         cx, cy, rw, rh = n["cx"], n["cy"], n["rw"], n["rh"]
@@ -172,11 +174,11 @@ class Board:
         for key, col in TINT_OVERRIDE.items():
             if img["sprite"].startswith(key):
                 r, g, b = col
-        for part, key, col in TINT_PATH:
+        for part, key, col in ([] if n.get("keep_color") else TINT_PATH):
             if part in n["path"] and img["sprite"].startswith(key):
                 r, g, b = col
                 break
-        white = r > 245 and g > 245 and b > 245
+        white = r > 245 and g > 245 and b > 245 and not n.get("silhouette")
         tint = "rgb(%d,%d,%d)" % (r, g, b)
         typ = img["type"]
         scale = (img.get("refPpu", 100) / max(img.get("ppu", 100), 0.001)) / max(img.get("ppuMul", 1), 0.001) * n.get("scale", 1) * k / max(n.get("scale", 1), 0.0001)
@@ -204,6 +206,22 @@ class Board:
             return ('<div style="%s; opacity: %.3f; background: %s; -webkit-mask-image: url(%s); -webkit-mask-size: %.1fpx %.1fpx; '
                     '-webkit-mask-repeat: repeat"></div>' % (base, op, tint, u, tw, th))
         fit = "contain" if img.get("preserveAspect") else "100% 100%"
+        pos = "center"
+        dim = self.dims(img["sprite"]) if self.dims else None
+        if dim and img.get("size") and (abs(dim[0] - img["size"][0]) > 1 or abs(dim[1] - img["size"][1]) > 1):
+            # спрайт в атласе обрезан по содержимому: картинка занимает часть прямоугольника
+            # (offset — смещение обрезки от левого нижнего угла; без него — по центру)
+            sw, sh = img["size"]
+            rw, rh = n["rw"] * k, n["rh"] * k
+            if img.get("preserveAspect"):
+                sx = sy = min(rw / max(sw, 1), rh / max(sh, 1))
+            else:
+                sx, sy = rw / max(sw, 1), rh / max(sh, 1)
+            x0, y0 = (rw - sw * sx) / 2, (rh - sh * sy) / 2
+            fit = "%.1fpx %.1fpx" % (dim[0] * sx, dim[1] * sy)
+            off = img.get("offset")
+            if off:
+                pos = "%.1fpx %.1fpx" % (x0 + off[0] * sx, y0 + (sh - off[1] - dim[1]) * sy)
         clip = ""
         fill = img.get("fill")
         if typ == "Filled" and fill is not None and fill < 0.999:
@@ -223,9 +241,14 @@ class Board:
                         '-webkit-mask-size: %s, 100%% 100%%; -webkit-mask-position: center; -webkit-mask-repeat: no-repeat; -webkit-mask-composite: source-in; mask-composite: intersect"></div>'
                         % (base, op, tint, u, ang, ang, fit))
         if white:
-            return '<div style="%s; opacity: %.3f; background: url(%s) center/%s no-repeat%s"></div>' % (base, op, u, fit, clip)
+            return '<div style="%s; opacity: %.3f; background: url(%s) %s/%s no-repeat%s"></div>' % (base, op, u, pos, fit, clip)
+        if self.multiply and not n.get("silhouette"):
+            # цвет Image в Unity умножается на спрайт: рисунок внутри спрайта сохраняется
+            return ('<div style="%s; opacity: %.3f; background: url(%s) %s/%s no-repeat, %s; background-blend-mode: multiply; '
+                    '-webkit-mask-image: url(%s); -webkit-mask-size: %s; -webkit-mask-position: %s; -webkit-mask-repeat: no-repeat%s"></div>'
+                    % (base, op, u, pos, fit, tint, u, fit, pos, clip))
         return ('<div style="%s; opacity: %.3f; background: %s; -webkit-mask-image: url(%s); -webkit-mask-size: %s; '
-                '-webkit-mask-position: center; -webkit-mask-repeat: no-repeat%s"></div>' % (base, op, tint, u, fit, clip))
+                '-webkit-mask-position: %s; -webkit-mask-repeat: no-repeat%s"></div>' % (base, op, tint, u, fit, pos, clip))
 
     def text(self, n, t, base, alpha, k):
         val = t.get("value", "")
@@ -240,7 +263,10 @@ class Board:
         weight = 500 if (t.get("font") or "").startswith("Front Page") else 400
         upper = "; text-transform: uppercase" if t.get("upper") or (t.get("font") or "").startswith("Front Page") else ""
         ls = t.get("spacing", 0) / 100.0
-        body = rich_to_html(t.get("rich"), t.get("value", ""))
+        rich = t.get("rich")
+        if rich and len(TAG_RE.sub("", rich)) > len(val) + 20:
+            rich = None    # игра показывает только часть текста (обрезка TMP) — берём видимое
+        body = rich_to_html(rich, val)
         # однострочная надпись в игре (поле по размеру текста): без переноса, лишнее уходит за край поля
         single = chr(10) not in val and n["rh"] < 1.9 * max(t["size"], 1)
         return ('<div style="%s; display: flex; align-items: %s; justify-content: %s; color: rgba(%d,%d,%d,%.3f); '

@@ -1,0 +1,16 @@
+continue
+waitfor game 120
+wait 3
+coop
+wait 5
+press p1 RIGHT
+wait 1
+wait 1.5
+ui off
+wait 0.5
+shot bg-c01-dock-both
+ui on
+wait 1
+shot c01-dock-both
+wait 0.1
+uiexport c01-dock-both
