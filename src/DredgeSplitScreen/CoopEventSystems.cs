@@ -116,7 +116,17 @@ namespace DredgeSplitScreen
 
         private static void UpdatePrefix(EventSystem __instance)
         {
-            Seat? seat = CoopBoat.IsActive && ReferenceEquals(__instance, P2) ? Seat.P2 : (Seat?)null;
+            // Система событий каждого игрока — явно от его имени. Раньше у P1 область
+            // была неявной: окна, открытые кнопками интерфейса P1 (карта, журнал…),
+            // поднимали «ничьи» события, они доходили до P2 — у P2 пропадал интерфейс
+            // и запирался ввод, пока окно P1 открыто (найдено автотестом 2026-12-06).
+            // Общий интерфейс, отданный P2 (пауза), листает P2 — тогда от его имени.
+            Seat? seat = null;
+            if (CoopBoat.IsActive)
+            {
+                if (ReferenceEquals(__instance, P2)) seat = Seat.P2;
+                else if (ReferenceEquals(__instance, P1)) seat = CoopInput.P2HasFocus ? Seat.P2 : Seat.P1;
+            }
             CoopContext.Enter(seat);
         }
 
