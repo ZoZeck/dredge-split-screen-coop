@@ -1,0 +1,15 @@
+continue
+waitfor game 120
+wait 3
+coop
+wait 4
+hold p1 B
+wait 2
+release p1 B
+waitfor p1undocked 12
+wait 2
+tomodifier p1 Fog
+tomodifier p2 Fog
+wait 4
+env
+shot fog-both

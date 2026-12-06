@@ -1,0 +1,33 @@
+# Океан и паника — по лодке каждой половины (решение владельца 2026-12-06).
+continue
+waitfor game 120
+wait 3
+coop
+wait 4
+hold p1 B
+wait 2
+release p1 B
+waitfor p1undocked 12
+wait 2
+edge p2 soft
+wait 2
+env
+expect oceanunderboats 3
+sanity p2 0.05
+sanity p1 1
+wait 2
+env
+expect p2panicvisual 3
+shot 08-panic-p2
+sanity p1 0.05
+sanity p2 1
+wait 2
+env
+expect p1panicvisual 3
+# P2 в зоне со своим туманом — у каждой половины свой туман.
+tomodifier p2 Fog
+wait 2
+wait 2
+env
+expect fogdiffers 3
+shot 08-fog-p2

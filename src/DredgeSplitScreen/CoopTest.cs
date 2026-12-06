@@ -489,6 +489,40 @@ namespace DredgeSplitScreen
                         WinchCore.Log.Info($"[SplitScreen] TEST SPAWNMARROW near {seat} at ({pos.x:F0},{pos.z:F0})");
                     }
                     break;
+                case "sanity":
+                    {
+                        // sanity p2 0.1: паника игрока (0 — безумие, 1 — спокоен).
+                        var seat = a[1] == "p2" ? Seat.P2 : Seat.P1;
+                        var boat = seat == Seat.P2 ? CoopBoat.Secondary : CoopBoat.Primary;
+                        float v = float.Parse(a[2], CultureInfo.InvariantCulture);
+                        AccessTools.Field(typeof(PlayerSanity), "_sanity").SetValue(boat.Sanity, v);
+                        WinchCore.Log.Info($"[SplitScreen] TEST SANITY {seat}={v}");
+                    }
+                    break;
+                case "env":
+                    WinchCore.Log.Info($"[SplitScreen] TEST ENV renders={CoopEnvironment.Renders[0]}/{CoopEnvironment.Renders[1]} ocean P1@({CoopEnvironment.LastOcean[0].x:F0},{CoopEnvironment.LastOcean[0].z:F0}) P2@({CoopEnvironment.LastOcean[1].x:F0},{CoopEnvironment.LastOcean[1].z:F0}) aberration P1={CoopEnvironment.LastAberration[0]:F2} P2={CoopEnvironment.LastAberration[1]:F2} fog P1={CoopEnvironment.LastFogColor[0]} P2={CoopEnvironment.LastFogColor[1]}");
+                    break;
+                case "tomodifier":
+                    {
+                        // tomodifier p2 Fog|Water: лодку — в центр зоны со своим туманом / цветом воды.
+                        var seat = a[1] == "p2" ? Seat.P2 : Seat.P1;
+                        var boat = seat == Seat.P2 ? CoopBoat.Secondary : CoopBoat.Primary;
+                        var t = AccessTools.TypeByName(a[2] + "PropertyModifier");
+                        var mods = Object.FindObjectsOfType(t).Cast<Component>()
+                            .OrderBy(m => Vector3.Distance(m.transform.position, boat.transform.position)).ToList();
+                        var strength = AccessTools.Method(t, "GetProportionStrengthForPoint");
+                        Component pick = null;
+                        foreach (var m in mods)
+                        {
+                            var p = m.transform.position; p.y = boat.transform.position.y;
+                            if ((float)strength.Invoke(m, new object[] { p }) > 0.9f) { pick = m; break; }
+                        }
+                        if (pick == null) { WinchCore.Log.Warn("[SplitScreen] TEST tomodifier: none strong at center"); break; }
+                        var target = pick.transform.position; target.y = boat.transform.position.y;
+                        MoveBoat(boat, target);
+                        WinchCore.Log.Info($"[SplitScreen] TEST TOMODIFIER {seat} -> {PathOf(pick.transform)} ({target.x:F0},{target.z:F0})");
+                    }
+                    break;
                 case "eventsof":
                     WinchCore.Log.Info($"[SplitScreen] TEST EVENTSOF P1={NameOf(CoopWorldEvents.EventOf(Seat.P1))} P2={NameOf(CoopWorldEvents.EventOf(Seat.P2))} near={CoopWorldEvents.BoatsNear()}");
                     break;
@@ -693,6 +727,10 @@ namespace DredgeSplitScreen
                 case "clockcenter": c = Expect.ClockCentered; break;
                 case "hitonlytarget": c = HitOnlyTarget; break;
                 case "near": c = CoopWorldEvents.BoatsNear; break;
+                case "fogdiffers": c = () => CoopEnvironment.LastFogColor[0] != CoopEnvironment.LastFogColor[1]; break;
+                case "oceanunderboats": c = () => OceanUnder(Seat.P1) && OceanUnder(Seat.P2); break;
+                case "p2panicvisual": c = () => CoopEnvironment.LastAberration[1] > CoopEnvironment.LastAberration[0] + 0.05f; break;
+                case "p1panicvisual": c = () => CoopEnvironment.LastAberration[0] > CoopEnvironment.LastAberration[1] + 0.05f; break;
                 case "marrowtarget-p1": c = () => MarrowTarget() == CoopBoat.Primary; break;
                 case "marrowtarget-p2": c = () => MarrowTarget() == CoopBoat.Secondary; break;
                 case "p1warning": c = () => BoundaryWarning(Seat.P1); break;
@@ -884,6 +922,15 @@ namespace DredgeSplitScreen
 
         /// <summary>Сколько повреждений (предметы типа DAMAGE) в трюме игрока.</summary>
         private static Vector3? _edgeHome;
+
+        /// <summary>Океан, нарисованный в половине игрока, стоит под его лодкой.</summary>
+        private static bool OceanUnder(Seat seat)
+        {
+            var boat = seat == Seat.P2 ? CoopBoat.Secondary : CoopBoat.Primary;
+            var o = CoopEnvironment.LastOcean[seat == Seat.P2 ? 1 : 0];
+            var b = boat.transform.position;
+            return new Vector2(o.x - b.x, o.z - b.z).magnitude < 150f;
+        }
 
         private static Player MarrowTarget()
         {
