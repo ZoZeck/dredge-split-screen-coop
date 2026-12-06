@@ -148,6 +148,11 @@ namespace DredgeSplitScreen
                 WinchCore.Log.Info($"[SplitScreen] TEST UNITY known external {type}: {msg}");
                 return;
             }
+            if (Time.unscaledTime < _resetQuietUntil)
+            {
+                WinchCore.Log.Info($"[SplitScreen] TEST UNITY-RESET {type}: {(msg.Length > 300 ? msg.Substring(0, 300) : msg)}");
+                return;
+            }
             UnityErrors++;
             string key = msg.Length > 160 ? msg.Substring(0, 160) : msg;
             if (!SeenErrors.Add(key)) return;
@@ -427,7 +432,8 @@ namespace DredgeSplitScreen
                         var go = new GameObject("CoopTestHitProbe");
                         go.SetActive(false);
                         go.transform.position = boat.transform.position;
-                        var box = go.AddComponent<BoxCollider>(); box.isTrigger = true; box.size = new Vector3(8f, 8f, 8f);
+                        // небольшой «удар»: у причала лодки стоят в 4 м — 8-метровый задевал обеих
+                        var box = go.AddComponent<BoxCollider>(); box.isTrigger = true; box.size = new Vector3(2.5f, 4f, 2.5f);
                         var rb = go.AddComponent<Rigidbody>(); rb.isKinematic = true; rb.useGravity = false;
                         var det = go.AddComponent<PlayerDetector>();
                         var dmg = go.AddComponent<VariablePlayerDamager>();
@@ -707,12 +713,15 @@ namespace DredgeSplitScreen
                         // toinspect p2: лодку игрока — в ближайшее место осмотра с камерой (буй и т.п.).
                         var seat = a[1] == "p2" ? Seat.P2 : Seat.P1;
                         var boat = seat == Seat.P2 ? CoopBoat.Secondary : CoopBoat.Primary;
-                        var trig = Object.FindObjectsOfType<ConversationTrigger>()
-                            .Where(t => t is IConversationStarter cs && cs.VCam != null)
+                        // места осмотра с собственной камерой (буй у Большой Соли и т.п.)
+                        var trig = Object.FindObjectsOfType<ConversationPOI>()
+                            .Where(t => t.VCam != null)
                             .OrderBy(t => Vector3.Distance(t.transform.position, boat.transform.position)).FirstOrDefault();
                         if (trig == null) { WinchCore.Log.Warn("[SplitScreen] TEST toinspect: none"); break; }
-                        _inspectVcam = ((IConversationStarter)trig).VCam;
-                        var target = trig.transform.position; target.y = boat.transform.position.y;
+                        _inspectVcam = trig.VCam;
+                        var dir = boat.transform.position - trig.transform.position; dir.y = 0f;
+                        dir = dir.sqrMagnitude < 0.01f ? Vector3.right : dir.normalized;
+                        var target = trig.transform.position + dir * 4f; target.y = boat.transform.position.y;
                         MoveBoat(boat, target);
                         WinchCore.Log.Info($"[SplitScreen] TEST TOINSPECT {seat} -> {PathOf(trig.transform)} vcam={_inspectVcam.name}");
                     }
@@ -753,6 +762,40 @@ namespace DredgeSplitScreen
                             sb.AppendLine($"  OBJ {PathOf(tr)} x={cs[0].x:F0}..{cs[2].x:F0} y={Screen.height - cs[2].y:F0}..{Screen.height - cs[0].y:F0} owner={CoopContext.OwnerOf(tr)} comps={string.Join(",", tr.GetComponents<Component>().Select(x => x.GetType().Name))}");
                         }
                         WinchCore.Log.Info("[SplitScreen] TEST FINDTEXT " + q + System.Environment.NewLine + sb);
+                    }
+                    break;
+                case "section":
+                    // section <имя>: начало сценария в общем прогоне (tools/run-all-tests.sh).
+                    WinchCore.Log.Info($"[SplitScreen] TEST SECTION {string.Join(" ", a.Skip(1))}");
+                    break;
+                case "reset":
+                    {
+                        // Сброс между сценариями без перезапуска игры: кооп выключается,
+                        // сейв выбрасывается из памяти (запись на диск в тесте запрещена —
+                        // на диске исходный), игра уходит в главное меню; следующий
+                        // сценарий жмёт «Продолжить» и загружает исходное состояние.
+                        foreach (var key in ReleaseAt.Keys.ToList())
+                        {
+                            var parts = key.Split(':');
+                            Pad(parts[0])?.Set((InputControlType)Enum.Parse(typeof(InputControlType), parts[1]), false);
+                        }
+                        ReleaseAt.Clear();
+                        _driveUntil = -1f;
+                        foreach (var pad in new[] { Pad1, Pad2 })
+                            if (pad != null) foreach (InputControlType b in Enum.GetValues(typeof(InputControlType))) { try { pad.Set(b, false); } catch { } }
+                        if (CoopBoat.IsActive) CoopBoat.Teardown();
+                        var gm = GameManager.Instance;
+                        if (gm != null && gm.IsPaused) gm.UnpauseAndDismissSettings();
+                        Time.timeScale = 1f;
+                        var sm = gm?.SaveManager;
+                        int slot = sm == null ? -1 : (int)(AccessTools.Field(typeof(SaveManager), "activeSaveSlot")?.GetValue(sm) ?? -1);
+                        if (sm != null && slot >= 0) AccessTools.Method(typeof(SaveManager), "RemoveInMemorySaveDataForSlot")?.Invoke(sm, new object[] { slot });
+                        _edgeHome = null; _mark = null; _hitBefore = null; _notesMark = null; _inspectVcam = null;
+                        CoopGhostRocks.Appeared = 0; CoopGhostRocks.ClosestAppear = float.MaxValue;
+                        gm?.Loader?.LoadTitleFromGame();
+                        // сцена выгружается и грузится заново — ошибки игры в эти секунды не про тест
+                        _resetQuietUntil = Time.unscaledTime + 25f;
+                        WinchCore.Log.Info($"[SplitScreen] TEST RESET (save slot {slot} dropped from memory, loading title)");
                     }
                     break;
                 case "eventsof":
@@ -981,7 +1024,7 @@ namespace DredgeSplitScreen
                 case "p2waitssleep": c = () => CoopSleep.Wants[1]; break;
                 case "p2spawnclear": c = () => SpawnClear(CoopBoat.Secondary); break;
                 case "p2startdocked": c = () => CoopStartDock.DockedSlot >= 0 && Docked(Seat.P2) && Docked(Seat.P1) && Vector3.Distance(CoopBoat.Primary.transform.position, CoopBoat.Secondary.transform.position) > 3f; break;
-                case "p2inspectcam": c = () => ActiveVcam(CoopBoat.Cam2) == (Object)_inspectVcam; break;
+                case "p2inspectcam": c = () => _inspectVcam != null && ActiveVcam(CoopBoat.Cam2) == (Object)_inspectVcam; break;
                 case "p1notinspectcam": c = () => _inspectVcam != null && ActiveVcam(CoopBoat.Cam1) != (Object)_inspectVcam; break;
                 case "p1loreglow": c = () => CoopLoreRocks.StrengthOf(Seat.P1) > 0.5f; break;
                 case "p2loreglow": c = () => CoopLoreRocks.StrengthOf(Seat.P2) > 0.5f; break;
@@ -1002,7 +1045,14 @@ namespace DredgeSplitScreen
                 case "noghostrocks": c = () => CoopGhostRocks.Stats().shown == 0; break;
                 case "ghostrocksappearfar": c = () => CoopGhostRocks.Appeared > 0 && CoopGhostRocks.ClosestAppear >= CoopGhostRocks.MinDistance(Object.FindObjectOfType<GhostRockManager>()); break;
                 case "fogclearunderboats": c = () => FogClearUnder(Seat.P1) && FogClearUnder(Seat.P2); break;
-                case "fogdiffers": c = () => CoopEnvironment.LastFogColor[0] != CoopEnvironment.LastFogColor[1]; break;
+                case "fogdiffers": c = () => CoopEnvironment.LastFogColor[0] != CoopEnvironment.LastFogColor[1]
+                                          || Mathf.Abs(CoopEnvironment.LastFogDensity[0] - CoopEnvironment.LastFogDensity[1]) > 1e-4f
+                                          || Mathf.Abs(CoopEnvironment.LastFogHeight[0] - CoopEnvironment.LastFogHeight[1]) > 1e-3f; break;
+                case "seamclosed":
+                    SeamProbe.Request();
+                    c = () => SeamProbe.Closed == true;
+                    break;
+                case "oneleviathan": c = () => (IsLev(Seat.P1) ? 1 : 0) + (IsLev(Seat.P2) ? 1 : 0) == 1; break;
                 case "oceanunderboats": c = () => OceanUnder(Seat.P1) && OceanUnder(Seat.P2); break;
                 case "p2panicvisual": c = () => CoopEnvironment.LastAberration[1] > CoopEnvironment.LastAberration[0] + 0.05f; break;
                 case "p1panicvisual": c = () => CoopEnvironment.LastAberration[0] > CoopEnvironment.LastAberration[1] + 0.05f; break;
@@ -1204,6 +1254,13 @@ namespace DredgeSplitScreen
 
         /// <summary>Сколько повреждений (предметы типа DAMAGE) в трюме игрока.</summary>
         private static Vector3? _edgeHome;
+        private static float _resetQuietUntil = -1f;
+
+        private static bool IsLev(Seat s)
+        {
+            var ev = CoopWorldEvents.EventOf(s);
+            return ev != null && CoopRules.ThreatFamily(NameOf(ev)) == "Leviathan";
+        }
         private static int[] _mark;
 
         /// <summary>Лодка в свободной воде: рядом нет твёрдого, сверху нет суши.</summary>

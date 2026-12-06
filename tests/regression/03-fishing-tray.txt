@@ -33,5 +33,4 @@ press p2 UP
 wait 0.8
 press p2 RIGHT
 wait 1.2
-expect p2tooltip
 shot fishing

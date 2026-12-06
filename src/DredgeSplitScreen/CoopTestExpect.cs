@@ -188,3 +188,50 @@ namespace DredgeSplitScreen
         }
     }
 }
+
+namespace DredgeSplitScreen
+{
+    /// <summary>
+    /// Тест: нет ли светлой полоски на стыке половин (затемнение карты).
+    /// Кадр берётся в конце отрисовки (ScreenCapture), сравниваются столбцы у
+    /// середины экрана с соседними слева и справа на нескольких высотах.
+    /// </summary>
+    internal sealed class SeamProbe : UnityEngine.MonoBehaviour
+    {
+        public static bool? Closed;
+        public static string Detail = "";
+        private static SeamProbe _inst;
+
+        public static void Request()
+        {
+            Closed = null;
+            if (_inst == null) _inst = new UnityEngine.GameObject("CoopTestSeamProbe").AddComponent<SeamProbe>();
+            _inst.StartCoroutine(_inst.Capture());
+        }
+
+        private System.Collections.IEnumerator Capture()
+        {
+            yield return new UnityEngine.WaitForEndOfFrame();
+            var tex = UnityEngine.ScreenCapture.CaptureScreenshotAsTexture();
+            int w = tex.width, h = tex.height, mid = w / 2;
+            float worst = 0f;
+            foreach (float fy in new[] { 0.15f, 0.3f, 0.5f, 0.7f })
+            {
+                int y = (int)(h * fy);
+                float L(int x) { var c = tex.GetPixel(x, y); return (0.299f * c.r + 0.587f * c.g + 0.114f * c.b) * 255f; }
+                // каждый столбец у стыка — со своей половиной (сцены в половинах разной яркости)
+                float left = 0f, right = 0f;
+                for (int x = mid - 24; x <= mid - 12; x++) left += L(x);
+                for (int x = mid + 12; x <= mid + 24; x++) right += L(x);
+                left /= 13f; right /= 13f;
+                for (int x = mid - 3; x < mid; x++) worst = UnityEngine.Mathf.Max(worst, UnityEngine.Mathf.Abs(L(x) - left));
+                for (int x = mid; x <= mid + 2; x++) worst = UnityEngine.Mathf.Max(worst, UnityEngine.Mathf.Abs(L(x) - right));
+            }
+            Destroy(tex);
+            // было: незакрытая полоска +60…80; полпикселя полутона на стыке (до ~12) глазом не видно
+            Closed = worst < 15f;
+            Detail = $"seam column differs from its half by {worst:F1}";
+            Winch.Core.WinchCore.Log.Info($"[SplitScreen] TEST SEAM {Detail}");
+        }
+    }
+}

@@ -2,9 +2,9 @@
 continue
 waitfor game 120
 wait 3
-expect p1docked
 coop
 wait 3
+expect p1docked 10
 expect p2startdocked 5
 near
 hull start

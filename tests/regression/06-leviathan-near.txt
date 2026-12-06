@@ -19,9 +19,10 @@ together p2
 expect near
 edge p1 hard
 together p2
-expect p1event-Leviathan 8
+# рядом за краем — ровно один Левиафан на двоих (у кого — кто первым проверил край)
+expect oneleviathan 8
 wait 6
-expect p2event-none
+expect oneleviathan
 eventsof
 near
 shot 06-leviathan-near

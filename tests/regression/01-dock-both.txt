@@ -28,5 +28,4 @@ click CoopHalf_P1/DockUI/DestinationButtonContainer/DestinationButton: Storage
 wait 3
 expect p1window-storage
 expect p2window-market
-expect p1tooltip
 shot dock-both

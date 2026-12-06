@@ -33,6 +33,10 @@ namespace DredgeSplitScreen
         public static readonly Vector3[] LastOcean = new Vector3[2];
         public static readonly float[] LastAberration = new float[2];
         public static readonly Color[] LastFogColor = new Color[2];
+        public static readonly float[] LastFogDensity = new float[2];
+        public static readonly float[] LastFogHeight = new float[2];
+        private static readonly int FogDensityId = Shader.PropertyToID("_FogDensity");
+        private static readonly int FogHeightId = Shader.PropertyToID("_FogHeight");
         public static readonly int[] Renders = new int[2];
 
         private static readonly string[] TypeNames =
@@ -107,6 +111,8 @@ namespace DredgeSplitScreen
             }
             AimFogCenter(seat.Value);
             LastFogColor[i] = RenderSettings.fogColor;
+            LastFogDensity[i] = Shader.GetGlobalFloat(FogDensityId);
+            LastFogHeight[i] = Shader.GetGlobalFloat(FogHeightId);
             var ca = FindAberration();
             LastAberration[i] = ca == null ? -1f : ca.intensity.value;
             Renders[i]++;
