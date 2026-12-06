@@ -190,6 +190,14 @@ namespace DredgeSplitScreen
             float dx = ax - bx, dz = az - bz;
             return (float)Math.Sqrt(dx * dx + dz * dz);
         }
+        // ------------------------------------------------------------ телепорт
+
+        /// <summary>Напарник ближе minGap к точке прибытия телепорта — лодку нужно поставить рядом.</summary>
+        public static bool TeleportNeedsShift(float tx, float tz, float mateX, float mateZ, float minGap)
+        {
+            float dx = tx - mateX, dz = tz - mateZ;
+            return dx * dx + dz * dz < minGap * minGap;
+        }
     }
 
     /// <summary>

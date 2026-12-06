@@ -502,6 +502,83 @@ namespace DredgeSplitScreen
                         MoveBoat(me, target);
                     }
                     break;
+                case "camshot":
+                    {
+                        // camshot p1: отрисовать камеру игрока в текстуру и сохранить (без сборки экрана)
+                        var cam = a[1] == "p2" ? CoopBoat.Cam2 : CoopBoat.Cam1;
+                        var rt = new RenderTexture(960, 1080, 24);
+                        var prevT = cam.targetTexture; var prevR = cam.rect;
+                        cam.targetTexture = rt; cam.rect = new Rect(0, 0, 1, 1);
+                        cam.Render();
+                        var prevA = RenderTexture.active; RenderTexture.active = rt;
+                        var tex = new Texture2D(960, 1080, TextureFormat.RGB24, false);
+                        tex.ReadPixels(new Rect(0, 0, 960, 1080), 0, 0); tex.Apply();
+                        RenderTexture.active = prevA;
+                        cam.targetTexture = prevT; cam.rect = prevR;
+                        var file = Path.Combine(_shotsDir, $"{++_shotN:D2}-camshot-{a[1]}.png");
+                        File.WriteAllBytes(file, tex.EncodeToPNG());
+                        Object.Destroy(tex); rt.Release(); Object.Destroy(rt);
+                        WinchCore.Log.Info($"[SplitScreen] TEST camshot {Path.GetFileName(file)}");
+                    }
+                    break;
+                case "camgrab":
+                    {
+                        // camgrab: в обычном кадре сразу после отрисовки камеры P1 и P2 прочитать экран и сохранить
+                        int left = 2;
+                        System.Action<UnityEngine.Rendering.ScriptableRenderContext, Camera> h = null;
+                        h = (ctx, cam) =>
+                        {
+                            if (cam != CoopBoat.Cam1 && cam != CoopBoat.Cam2) return;
+                            var tex = new Texture2D(Screen.width, Screen.height, TextureFormat.RGB24, false);
+                            tex.ReadPixels(new Rect(0, 0, Screen.width, Screen.height), 0, 0); tex.Apply();
+                            var file = Path.Combine(_shotsDir, $"{++_shotN:D2}-camgrab-after-{(cam == CoopBoat.Cam1 ? "p1" : "p2")}.png");
+                            File.WriteAllBytes(file, tex.EncodeToPNG()); Object.Destroy(tex);
+                            WinchCore.Log.Info($"[SplitScreen] TEST camgrab {Path.GetFileName(file)}");
+                            if (--left == 0) UnityEngine.Rendering.RenderPipelineManager.endCameraRendering -= h;
+                        };
+                        UnityEngine.Rendering.RenderPipelineManager.endCameraRendering += h;
+                    }
+                    break;
+                case "eofgrab":
+                    new GameObject("CoopTestEofGrab").AddComponent<EofGrab>().File = Path.Combine(_shotsDir, $"{++_shotN:D2}-eofgrab.png");
+                    break;
+                case "snap":
+                case "snapdiff":
+                    {
+                        // слепок «включён/выключен» всех объектов и компонентов сцены; snapdiff — что изменилось
+                        var cur = new System.Collections.Generic.Dictionary<string, string>();
+                        foreach (var t in Object.FindObjectsOfType<Transform>(true))
+                        {
+                            var key = PathOf(t) + "#" + t.GetInstanceID();
+                            var st = t.gameObject.activeSelf ? "1" : "0";
+                            foreach (var c in t.GetComponents<Behaviour>()) if (c != null) st += c.enabled ? "1" : "0";
+                            foreach (var c in t.GetComponents<Renderer>()) if (c != null) st += c.enabled ? "R" : "r";
+                            var cgp = t.GetComponent<CanvasGroup>(); if (cgp != null) st += $" cg={cgp.alpha:F2}";
+                            var gr = t.GetComponent<UnityEngine.UI.Graphic>(); if (gr != null) st += $" ga={gr.color.a:F2}/{gr.canvasRenderer.GetAlpha():F2}";
+                            if (t.name == "Boat1" && t.GetComponent<Renderer>() is Renderer br && br.sharedMaterial is Material bm)
+                                for (int pi = 0; pi < bm.shader.GetPropertyCount(); pi++)
+                                    if (bm.shader.GetPropertyType(pi) == UnityEngine.Rendering.ShaderPropertyType.Float || bm.shader.GetPropertyType(pi) == UnityEngine.Rendering.ShaderPropertyType.Range)
+                                        st += $" {bm.shader.GetPropertyName(pi)}={bm.GetFloat(bm.shader.GetPropertyName(pi)):F2}";
+                            cur[key] = st + " owner=" + (CoopContext.OwnerOf(t) ?.ToString() ?? "-");
+                        }
+                        if (a[0] == "snap") _snap = cur;
+                        else if (_snap != null)
+                        {
+                            var sb = new StringBuilder();
+                            int n = 0;
+                            foreach (var kv in cur)
+                                if (_snap.TryGetValue(kv.Key, out var old) && old != kv.Value && n++ < 120) sb.Append($" ||{kv.Key}: {old} -> {kv.Value}");
+                            WinchCore.Log.Info($"[SplitScreen] TEST SNAPDIFF {n}" + sb);
+                        }
+                    }
+                    break;
+                case "moveto":
+                    {
+                        // moveto p2 80 -100: перенести лодку игрока в точку (x, z) мгновенно
+                        var me = a[1] == "p2" ? CoopBoat.Secondary : CoopBoat.Primary;
+                        MoveBoat(me, new Vector3(F(a[2]), me.transform.position.y, F(a[3])));
+                    }
+                    break;
                 case "spawnmarrow":
                     {
                         // spawnmarrow p2: ночная рыба Отмелей в 40 м от лодки игрока, но с целью P1 (как в оригинале).
@@ -738,6 +815,68 @@ namespace DredgeSplitScreen
                         var target = trig.transform.position + dir * 4f; target.y = boat.transform.position.y;
                         MoveBoat(boat, target);
                         WinchCore.Log.Info($"[SplitScreen] TEST TOINSPECT {seat} -> {PathOf(trig.transform)} vcam={_inspectVcam.name}");
+                    }
+                    break;
+                case "ability":
+                    {
+                        // ability p1|p2 <имя>: применить умение от имени игрока (без открытия в сейве)
+                        var abSeat = a[1] == "p2" ? Seat.P2 : Seat.P1;
+                        _posMark = new[] { CoopBoat.Primary.transform.position, CoopBoat.Secondary.transform.position };
+                        using (CoopContext.As(abSeat))
+                        {
+                            var mgr = GameManager.Instance.PlayerAbilities;
+                            var map = AccessTools.Field(typeof(PlayerAbilityManager), "abilityMap").GetValue(mgr) as System.Collections.Generic.Dictionary<string, Ability>;
+                            var ab = map?.FirstOrDefault(kv => kv.Key.IndexOf(a[2], StringComparison.OrdinalIgnoreCase) >= 0).Value;
+                            if (ab == null) { WinchCore.Log.Warn($"[SplitScreen] TEST ability {abSeat}: no \"{a[2]}\" in [{string.Join(", ", map?.Keys ?? Enumerable.Empty<string>())}]"); break; }
+                            bool ok = ab.Activate();
+                            WinchCore.Log.Info($"[SplitScreen] TEST ability {abSeat} {ab.name} owner={CoopContext.OwnerOf(ab)} -> {ok}");
+                        }
+                    }
+                    break;
+                case "vis":
+                    {
+                        var sb = new StringBuilder();
+                        foreach (var b in new[] { CoopBoat.Primary, CoopBoat.Secondary })
+                        {
+                            var proxy = b.BoatModelProxy;
+                            int on = b.GetComponentsInChildren<Renderer>(false).Count(r => r.enabled);
+                            var cam = b == CoopBoat.Primary ? CoopBoat.Cam1 : CoopBoat.Cam2;
+                            var hullR = b.GetComponentsInChildren<Renderer>(false).Where(r => r.enabled).Take(3).Select(r => $"{r.name}@{LayerMask.LayerToName(r.gameObject.layer)}:{(cam != null && (cam.cullingMask & (1 << r.gameObject.layer)) != 0)}");
+                            sb.Append($" {CoopContext.OwnerOf(b)} pos={b.transform.position:F0} proxy={(proxy == null ? "null" : proxy.gameObject.activeInHierarchy.ToString())} rend={on} [{string.Join(",", hullR)}] cam={(cam == null ? "-" : cam.transform.position.ToString("F0") + " en=" + cam.enabled + " rect=" + cam.rect)} immune={b.IsImmuneModeEnabled} move={b.Controller?.IsMovementAllowed};");
+                        }
+                        foreach (var bar in Object.FindObjectsOfType<AbilityBarUI>(true))
+                        {
+                            var cg = bar.GetComponentInParent<CanvasGroup>();
+                            sb.Append($" bar {CoopContext.OwnerOf(bar)} active={bar.gameObject.activeInHierarchy} alpha={(cg == null ? 1f : cg.alpha):F2} rect={Expect.ScreenRectOf((RectTransform)bar.transform)};");
+                        }
+                        foreach (var b in new[] { CoopBoat.Primary, CoopBoat.Secondary })
+                        {
+                            var r = b.GetComponentsInChildren<Renderer>(false).FirstOrDefault(x => x.name == "Boat1");
+                            if (r != null) sb.Append($" ||{CoopContext.OwnerOf(b)} Boat1 vis={r.isVisible} off={r.forceRenderingOff} rlm={r.renderingLayerMask} mats={string.Join("|", r.sharedMaterials.Select(m => m == null ? "null" : m.name + ":" + m.shader.name + (m.HasProperty("_Dissolve") ? " dis=" + m.GetFloat("_Dissolve") : "")))} mpb={r.HasPropertyBlock()} scale={r.transform.lossyScale} at={r.transform.position:F1} bounds={r.bounds.center:F1}/{r.bounds.size:F1}");
+                        }
+                        foreach (var bar in Object.FindObjectsOfType<AbilityBarUI>(true))
+                            foreach (var g in bar.GetComponentsInChildren<UnityEngine.UI.Graphic>(true).Take(6))
+                                sb.Append($" ||bar {CoopContext.OwnerOf(bar)} {g.name} act={g.gameObject.activeInHierarchy} en={g.enabled} a={g.color.a:F2} cra={g.canvasRenderer.GetAlpha():F2} cull={g.canvasRenderer.cull} rect={Expect.ScreenRectOf(g.rectTransform)}");
+                        foreach (var t in Object.FindObjectsOfType<Transform>(true).Where(x => x.name == "TeleportEffect"))
+                            foreach (var r in t.GetComponentsInChildren<Renderer>(true))
+                                sb.Append($" ||FX {CoopContext.OwnerOf(t)} {PathOf(r.transform)} act={r.gameObject.activeInHierarchy} type={r.GetType().Name} layer={LayerMask.LayerToName(r.gameObject.layer)} pos={r.transform.position:F1} bounds={r.bounds.size:F1} q={r.sharedMaterial?.renderQueue} mat={r.sharedMaterial?.name}:{r.sharedMaterial?.shader?.name} parent={t.parent?.name}");
+                        foreach (var cam in Camera.allCameras) sb.Append($" ||CAM {cam.name} depth={cam.depth} rect={cam.rect} pos={cam.transform.position:F0} rot={cam.transform.eulerAngles:F0} near={cam.nearClipPlane:F2} far={cam.farClipPlane:F0} fov={cam.fieldOfView:F1} mask={cam.cullingMask}");
+                        var probe = new Rect(20, 35, 85, 85);
+                        foreach (var g in Object.FindObjectsOfType<UnityEngine.UI.Graphic>(true))
+                        {
+                            if (!g.name.Contains("Icon") && !g.name.Contains("Ability") && !PathOf(g.transform).Contains("Ability")) continue;
+                            var r = Expect.ScreenRectOf(g.rectTransform);
+                            if (!r.Overlaps(probe) && !(r.Overlaps(new Rect(980, 35, 85, 85)))) continue;
+                            sb.Append($" ||ICON {CoopContext.OwnerOf(g)} {PathOf(g.transform)} act={g.gameObject.activeInHierarchy} en={g.enabled} a={g.color.a:F2}/{g.canvasRenderer.GetAlpha():F2} rect={r} sprite={(g is UnityEngine.UI.Image im && im.sprite != null ? im.sprite.name : "-")}");
+                        }
+                        foreach (var ri in Object.FindObjectsOfType<UnityEngine.UI.RawImage>().Where(x => x.isActiveAndEnabled))
+                            sb.Append($" ||RAW {PathOf(ri.transform)} tex={(ri.texture == null ? "-" : ri.texture.name + " " + ri.texture.GetType().Name)} a={ri.color.a:F2} rect={Expect.ScreenRectOf(ri.rectTransform)} sort={ri.canvas?.sortingOrder}");
+                        foreach (var cm in Object.FindObjectsOfType<Camera>(true))
+                            sb.Append($" ||ALLCAM {PathOf(cm.transform)} en={cm.enabled}/{cm.gameObject.activeInHierarchy} rt={(cm.targetTexture == null ? "-" : cm.targetTexture.name)} rect={cm.rect} mask={cm.cullingMask}");
+                        foreach (var cv in Object.FindObjectsOfType<Canvas>().Where(x => x.isRootCanvas)) sb.Append($" ||CANVAS {cv.name} mode={cv.renderMode} cam={(cv.worldCamera == null ? "-" : cv.worldCamera.name)} plane={cv.planeDistance:F2}");
+                        using (CoopContext.As(Seat.P1)) sb.Append($" layerP1={GameManager.Instance.Input.GetActiveActionLayer()}");
+                        using (CoopContext.As(Seat.P2)) sb.Append($" layerP2={GameManager.Instance.Input.GetActiveActionLayer()}");
+                        WinchCore.Log.Info("[SplitScreen] TEST VIS" + sb);
                     }
                     break;
                 case "mark":
@@ -1043,6 +1182,12 @@ namespace DredgeSplitScreen
                 case "p2waitssleep": c = () => CoopSleep.Wants[1]; break;
                 case "p2spawnclear": c = () => SpawnClear(CoopBoat.Secondary); break;
                 case "p2startdocked": c = () => CoopStartDock.DockedSlot >= 0 && Docked(Seat.P2) && Docked(Seat.P1) && Vector3.Distance(CoopBoat.Primary.transform.position, CoopBoat.Secondary.transform.position) > 3f; break;
+                case "p1teleported": c = () => Moved(Seat.P1) > 50f && Moved(Seat.P2) < 5f; break;
+                case "p2teleported": c = () => Moved(Seat.P2) > 50f && Moved(Seat.P1) < 5f; break;
+                // камера напарника остаётся у своей лодки (не уезжает за телепортом)
+                case "p1camhome": c = () => Vector3.Distance(CoopBoat.Cam1.transform.position, CoopBoat.Primary.transform.position) < 30f; break;
+                case "p2camhome": c = () => Vector3.Distance(CoopBoat.Cam2.transform.position, CoopBoat.Secondary.transform.position) < 30f; break;
+                case "boatsapart": c = () => { var d = CoopBoat.Primary.transform.position - CoopBoat.Secondary.transform.position; d.y = 0f; return d.magnitude >= CoopTeleport.MinGap - 1f; }; break;
                 case "p2inspectcam": c = () => _inspectVcam != null && ActiveVcam(CoopBoat.Cam2) == (Object)_inspectVcam; break;
                 case "p1notinspectcam": c = () => _inspectVcam != null && ActiveVcam(CoopBoat.Cam1) != (Object)_inspectVcam; break;
                 case "p1loreglow": c = () => CoopLoreRocks.StrengthOf(Seat.P1) > 0.5f; break;
@@ -1274,6 +1419,16 @@ namespace DredgeSplitScreen
 
         /// <summary>Сколько повреждений (предметы типа DAMAGE) в трюме игрока.</summary>
         private static Vector3? _edgeHome;
+        private static Vector3[] _posMark;
+        private static System.Collections.Generic.Dictionary<string, string> _snap;
+
+        private static float Moved(Seat seat)
+        {
+            if (_posMark == null) return 0f;
+            var b = seat == Seat.P2 ? CoopBoat.Secondary : CoopBoat.Primary;
+            var d = b.transform.position - _posMark[seat == Seat.P2 ? 1 : 0]; d.y = 0f;
+            return d.magnitude;
+        }
         private static float _resetQuietUntil = -1f;
 
         private static bool IsLev(Seat s)
@@ -1627,6 +1782,22 @@ namespace DredgeSplitScreen
             if (!(f?.GetValue(sm) is ISaveStrategy cur) || cur is NullWriteSaveStrategy) return;
             f.SetValue(sm, new NullWriteSaveStrategy(cur));
             WinchCore.Log.Info($"[SplitScreen] TEST: save strategy wrapped ({cur.GetType().Name}) — nothing will be written");
+        }
+    }
+
+    /// <summary>Снимок экрана в конце кадра (то, что уходит на экран) — для сверки со ScreenCapture.</summary>
+    internal sealed class EofGrab : MonoBehaviour
+    {
+        public string File;
+        private System.Collections.IEnumerator Start()
+        {
+            yield return new WaitForEndOfFrame();
+            var tex = new Texture2D(Screen.width, Screen.height, TextureFormat.RGB24, false);
+            tex.ReadPixels(new Rect(0, 0, Screen.width, Screen.height), 0, 0); tex.Apply();
+            System.IO.File.WriteAllBytes(File, tex.EncodeToPNG());
+            Destroy(tex);
+            WinchCore.Log.Info($"[SplitScreen] TEST eofgrab {System.IO.Path.GetFileName(File)}");
+            Destroy(gameObject);
         }
     }
 }

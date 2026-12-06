@@ -1,0 +1,38 @@
+# Умение «телепорт к острову» (manifest): переносит только лодку того, кто применил;
+# камера напарника остаётся у своей лодки; второй прибывший встаёт рядом, а не в лодку напарника.
+# Снимок пишется в конце кадра: после «shot» — «wait», иначе в кадр попадёт следующая команда.
+continue
+waitfor game 120
+wait 3
+coop
+wait 4
+hold p2 B
+wait 2
+release p2 B
+waitfor p2undocked 12
+wait 1
+hold p1 B
+wait 2
+release p1 B
+waitfor p1undocked 12
+wait 2
+ability p2 manifest
+wait 1
+expect p1camhome
+shot 27-p2-teleporting
+expect p2teleported 15
+wait 4
+expect p1camhome
+shot 27-p2-teleported
+wait 1
+mark
+ability p1 manifest
+wait 1
+expect p2camhome
+expect p1teleported 15
+wait 4
+expect boatsapart
+expect p1hullkept
+expect p2hullkept
+shot 27-both-on-island
+wait 1

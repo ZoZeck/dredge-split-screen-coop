@@ -15,6 +15,7 @@ namespace DredgeSplitScreen
     {
         private static readonly Vector3[] C = new Vector3[4];
 
+        public static Rect ScreenRectOf(RectTransform rt) => ScreenRect(rt);
         private static Rect ScreenRect(RectTransform rt)
         {
             rt.GetWorldCorners(C);

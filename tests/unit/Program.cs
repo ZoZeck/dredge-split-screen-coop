@@ -183,6 +183,13 @@ namespace DredgeSplitScreen
             Eq(1920f, CoopRules.TooltipSplitWidth(0, 960) * 2, "удвоенная середина половины P1");
         }
 
+        [Test] static void Teleport_ArrivalNextToPartnerIsShifted()
+        {
+            True(CoopRules.TeleportNeedsShift(80f, -100f, 81f, -99f, 12f), "напарник уже на острове — лодку ставим рядом");
+            False(CoopRules.TeleportNeedsShift(80f, -100f, 6f, 3f, 12f), "напарник далеко — прибытие как в игре");
+            False(CoopRules.TeleportNeedsShift(95f, -100f, 81f, -99f, 12f), "в 14 м от напарника — свободно");
+        }
+
         [Test] static void Fields_SameValueSkipsOnlyEqualValues()
         {
             True(CoopRules.SameValue(1.5f, 1.5f), "одинаковые float");
