@@ -1,0 +1,7 @@
+continue
+waitfor game 120
+wait 4
+press p1 START
+wait 3
+press p1 START
+wait 2

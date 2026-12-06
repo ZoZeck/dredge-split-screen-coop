@@ -1,0 +1,35 @@
+# Пауза одна на двоих; снять может только тот, кто поставил (решение владельца 2026-12-06).
+continue
+waitfor game 120
+wait 3
+coop
+wait 4
+hold p1 B
+wait 2
+release p1 B
+waitfor p1undocked 12
+wait 2
+# P2 ставит паузу — пауза у обоих.
+press p2 START
+expect pausedbyp2 3
+shot 11-pause-p2
+# P1 пытается снять — пауза остаётся.
+press p1 START
+wait 1
+press p1 B
+wait 1
+expect pausedbyp2
+# P2 снимает.
+press p2 START
+expect running 3
+wait 2
+# P1 ставит паузу, P2 не может снять, P1 снимает.
+press p1 START
+expect pausedbyp1 3
+press p2 START
+wait 1
+press p2 B
+wait 1
+expect pausedbyp1
+press p1 START
+expect running 3

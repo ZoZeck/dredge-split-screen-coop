@@ -69,6 +69,7 @@ namespace DredgeSplitScreen
 
             CoopBoat.Tick();
             CoopAutorun.Tick();
+            CoopPause.Tick();
             CoopTest.Tick();
             TrackDevices();
             LogContextPeriodically();
