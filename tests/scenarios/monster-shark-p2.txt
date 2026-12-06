@@ -1,0 +1,41 @@
+continue
+waitfor game 120
+wait 3
+coop
+wait 4
+hold p1 B
+wait 2
+release p1 B
+waitfor p1undocked 12
+wait 2
+stick p1 left 0 1
+wait 6
+stick p1 left 0 0
+near before
+terminal p2 world.event GreatWhite
+wait 1
+near t1
+wait 3
+near t2
+wait 3
+near t3
+wait 3
+near t4
+wait 3
+near t5
+wait 3
+near t6
+wait 3
+near t7
+wait 3
+near t8
+wait 3
+near t9
+wait 3
+near t10
+wait 3
+near t11
+wait 3
+near t12
+wait 3
+shot shark

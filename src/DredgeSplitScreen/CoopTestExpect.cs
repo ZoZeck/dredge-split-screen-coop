@@ -1,0 +1,139 @@
+using System.Linq;
+using HarmonyLib;
+using InControl;
+using UnityEngine;
+using Object = UnityEngine.Object;
+
+namespace DredgeSplitScreen
+{
+    /// <summary>
+    /// Проверки для команды автотеста «expect &lt;условие&gt; [секунды]».
+    /// Каждая отвечает на один вопрос о том, что игрок видит или может сделать,
+    /// и смотрит на настоящее состояние игры, а не на флаги мода.
+    /// </summary>
+    internal static class Expect
+    {
+        private static readonly Vector3[] C = new Vector3[4];
+
+        private static Rect ScreenRect(RectTransform rt)
+        {
+            rt.GetWorldCorners(C);
+            return Rect.MinMaxRect(C[0].x, C[0].y, C[2].x, C[2].y);
+        }
+
+        /// <summary>Источник ввода игрока — геймпад (значки подсказок геймпадные).</summary>
+        public static bool Gamepad(Seat seat)
+        {
+            var v = CoopFields.ValueFor("InputType", seat);
+            return v is BindingSourceType b && b == BindingSourceType.DeviceBindingSource;
+        }
+
+        public static bool WindowShowing(Seat seat, UIWindowType type)
+        {
+            var ui = seat == Seat.P1 ? CoopSingletons.RawUiP1 : CoopUi.P2Ui;
+            var list = ui == null ? null : AccessTools.Field(typeof(UIController), "showingWindowTypes")?.GetValue(ui) as System.Collections.IEnumerable;
+            return list != null && list.Cast<object>().Any(o => o is UIWindowType t && t == type);
+        }
+
+        /// <summary>Карта игрока открыта и стоит в его половине.</summary>
+        public static bool MapShowing(Seat seat)
+        {
+            foreach (var m in Object.FindObjectsOfType<MapWindow>(true))
+            {
+                if ((CoopContext.OwnerOf(m) ?? Seat.P1) != seat || !m.IsShowing) continue;
+                var r = ScreenRect((RectTransform)m.transform);
+                float cx = r.center.x / Screen.width;
+                return seat == Seat.P1 ? cx < 0.5f : cx > 0.5f;
+            }
+            return false;
+        }
+
+        /// <summary>Затемнение вокруг открытой карты закрывает всю половину игрока (как в оригинале — весь экран).</summary>
+        public static bool MapScrimCoversHalf(Seat seat)
+        {
+            foreach (var m in Object.FindObjectsOfType<MapWindow>(true))
+            {
+                if ((CoopContext.OwnerOf(m) ?? Seat.P1) != seat || !m.IsShowing) continue;
+                var scrim = m.transform.Find("Container/Scrim") as RectTransform;
+                if (scrim == null || !scrim.gameObject.activeInHierarchy) return false;
+                var r = ScreenRect(scrim);
+                float x0 = seat == Seat.P1 ? 0f : Screen.width / 2f;
+                return r.xMin <= x0 + 2f && r.xMax >= x0 + Screen.width / 2f - 2f && r.yMin <= 2f && r.yMax >= Screen.height - 2f;
+            }
+            return false;
+        }
+
+        private static readonly AccessTools.FieldRef<TooltipUI, CanvasGroup> TooltipGroup = AccessTools.FieldRefAccess<TooltipUI, CanvasGroup>("canvasGroup");
+        private static readonly AccessTools.FieldRef<TooltipUI, RectTransform> TooltipRect = AccessTools.FieldRefAccess<TooltipUI, RectTransform>("containerRect");
+
+        /// <summary>Подсказка видна и целиком в половине своего игрока.</summary>
+        public static bool TooltipShowing(TooltipUI t)
+        {
+            if (t == null) return false;
+            var cg = TooltipGroup(t); var rt = TooltipRect(t);
+            if (cg == null || rt == null || cg.alpha < 0.5f || !rt.gameObject.activeInHierarchy) return false;
+            var r = ScreenRect(rt);
+            bool p1 = t == CoopTooltip.P1;
+            float half = Screen.width / 2f;
+            return p1 ? r.xMax <= half + 2f : r.xMin >= half - 2f;
+        }
+
+        private static readonly AccessTools.FieldRef<UIFocusObject, GameObject> FocusTarget = AccessTools.FieldRefAccess<UIFocusObject, GameObject>("targetObject");
+
+        /// <summary>Рамка выбора игрока стоит на кнопке из его интерфейса.</summary>
+        public static bool FocusIn(UIFocusObject f, string pathPart)
+        {
+            if (f == null) return false;
+            var t = FocusTarget(f);
+            if (t == null) return false;
+            for (var x = t.transform; x != null; x = x.parent)
+                if (x.name == pathPart) return true;
+            return false;
+        }
+
+        /// <summary>Общие часы по центру экрана.</summary>
+        public static bool ClockCentered()
+        {
+            var go = GameObject.Find("CoopSharedClock");
+            var tp = go == null ? null : go.transform.Find("TopPanel_Shared") as RectTransform;
+            if (tp == null) return false;
+            var r = ScreenRect(tp);
+            return Mathf.Abs(r.center.x - Screen.width / 2f) < 6f && r.yMax >= Screen.height - 20f;
+        }
+
+        private static RectTransform InventoryPanel(Seat seat)
+        {
+            var canvas = seat == Seat.P1 ? CoopUi.P1Canvas : CoopUi.P2Canvas;
+            var t = canvas == null ? null : canvas.GetComponentsInChildren<Transform>(true).FirstOrDefault(x => x.name == "PlayerSlidePanel");
+            var back = t == null ? null : t.Find("Backplate") as RectTransform;
+            return back;
+        }
+
+        /// <summary>Окно лова целиком в своей половине и не заходит на трюм.</summary>
+        public static bool FishWindowBesideInventory(Seat seat)
+        {
+            var canvas = seat == Seat.P1 ? CoopUi.P1Canvas : CoopUi.P2Canvas;
+            var view = canvas == null ? null : canvas.GetComponentInChildren<HarvestMinigameView>(true);
+            var back = view == null ? null : view.transform.Find("Container/Backplate") as RectTransform;
+            var inv = InventoryPanel(seat);
+            if (back == null || inv == null || !back.gameObject.activeInHierarchy) return false;
+            var a = ScreenRect(back); var b = ScreenRect(inv);
+            float x0 = seat == Seat.P1 ? 0f : Screen.width / 2f;
+            return a.xMin >= x0 - 2f && a.xMax <= b.xMin + 2f && a.yMin >= 0f;
+        }
+
+        private static readonly AccessTools.FieldRef<HarvestMinigameView, GameObject> Tray = AccessTools.FieldRefAccess<HarvestMinigameView, GameObject>("storageTrayContainer");
+
+        /// <summary>Лоток улова виден, на экране и левее трюма.</summary>
+        public static bool TrayBesideInventory(Seat seat)
+        {
+            var canvas = seat == Seat.P1 ? CoopUi.P1Canvas : CoopUi.P2Canvas;
+            var view = canvas == null ? null : canvas.GetComponentInChildren<HarvestMinigameView>(true);
+            var tray = view == null ? null : Tray(view);
+            var inv = InventoryPanel(seat);
+            if (tray == null || inv == null || !tray.activeInHierarchy) return false;
+            var a = ScreenRect((RectTransform)tray.transform); var b = ScreenRect(inv);
+            return a.yMin >= 0f && a.xMax <= b.xMin + 2f;
+        }
+    }
+}

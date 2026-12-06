@@ -1,3 +1,5 @@
+using System;
+using System.Linq;
 using System.Diagnostics;
 using HarmonyLib;
 using UnityEngine;
@@ -81,6 +83,26 @@ namespace DredgeSplitScreen
             if (__exception != null && CoopTest.Active)
                 WinchCore.Log.Info($"[SplitScreen] DIAG Ability.Start failed: {__instance?.GetType().Name} on \"{__instance?.name}\" owner={(__instance == null ? "?" : CoopContext.OwnerOf(__instance)?.ToString() ?? "none")} ctx={CoopContext.Current}: {__exception.GetType().Name} {__exception.StackTrace?.Split('\n')[0]}");
             return __exception;
+        }
+    }
+
+    [HarmonyPatch(typeof(PopupWindow), "Show")]
+    internal static class DiagPopupShow
+    {
+        private static void Prefix(PopupWindow __instance)
+        {
+            if (!CoopTest.Active) return;
+            WinchCore.Log.Info($"[SplitScreen] DIAG PopupWindow.Show {__instance.name} owner={CoopContext.OwnerOf(__instance)?.ToString() ?? "none"} ctx={CoopContext.Current} explicit={CoopContext.IsExplicit} via {Environment.StackTrace.Split((char)10).Skip(2).Take(6).Select(l => l.Trim()).Aggregate((x, y) => x + " < " + y)}");
+        }
+    }
+
+    [HarmonyPatch(typeof(CabinPanel), "OnMapButtonClicked")]
+    internal static class DiagMapButton
+    {
+        private static void Prefix(CabinPanel __instance)
+        {
+            if (!CoopTest.Active) return;
+            WinchCore.Log.Info($"[SplitScreen] DIAG CabinPanel.OnMapButtonClicked owner={CoopContext.OwnerOf(__instance)?.ToString() ?? "none"} ctx={CoopContext.Current} explicit={CoopContext.IsExplicit}");
         }
     }
 }

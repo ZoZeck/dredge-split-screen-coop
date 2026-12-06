@@ -192,7 +192,12 @@ namespace DredgeSplitScreen
                 bool ok = false;
                 try { ok = _waitCond(); } catch { }
                 if (!ok && now < _waitCondUntil) return;
-                WinchCore.Log.Info($"[SplitScreen] TEST waitfor {_waitName}: {(ok ? "ok" : "TIMEOUT")}");
+                if (_expecting)
+                {
+                    if (ok) _expectPass++; else _expectFail++;
+                    WinchCore.Log.Info($"[SplitScreen] TEST EXPECT {_waitName}: {(ok ? "PASS" : "FAIL")}");
+                }
+                else WinchCore.Log.Info($"[SplitScreen] TEST waitfor {_waitName}: {(ok ? "ok" : "TIMEOUT")}");
                 _waitCond = null;
             }
             if (_waitUntil > now) return;
@@ -206,7 +211,7 @@ namespace DredgeSplitScreen
             }
             if (_line >= Script.Count && _waitUntil <= now && _driveUntil < 0f && Script.Count > 0)
             {
-                WinchCore.Log.Info($"[SplitScreen] TEST: script finished, unity errors={UnityErrors}");
+                WinchCore.Log.Info($"[SplitScreen] TEST: script finished, unity errors={UnityErrors}, expect pass={ExpectPass} fail={ExpectFail}");
                 Script.Clear();
             }
         }
@@ -266,7 +271,8 @@ namespace DredgeSplitScreen
                         return true;
                     };
                     break;
-                case "waitfor": StartWaitFor(a); break;
+                case "waitfor": _expecting = false; StartWaitFor(a, 30f); break;
+                case "expect": _expecting = true; StartWaitFor(a, 5f); break;
                 case "stick":
                 {
                     var pad = Pad(a[1]);
@@ -324,6 +330,44 @@ namespace DredgeSplitScreen
                         m.Invoke(target, null);
                         WinchCore.Log.Info($"[SplitScreen] TEST call {a[1]}.{a[2]} on {PathOf(target.transform)}");
                     }
+                    break;
+                case "events":
+                    {
+                        var dl = Object.FindObjectOfType<DataLoader>();
+                        var list = dl == null ? null : AccessTools.Field(typeof(DataLoader), "allWorldEvents")?.GetValue(dl) as System.Collections.IEnumerable;
+                        var names = new List<string>();
+                        if (list != null) foreach (var e in list) if (e is Object o && o != null) names.Add(o.name);
+                        WinchCore.Log.Info("[SplitScreen] TEST EVENTS " + string.Join(", ", names));
+                    }
+                    break;
+                case "terminal":
+                    {
+                        var seat = a[1] == "p2" ? Seat.P2 : Seat.P1;
+                        string tcmd = string.Join(" ", a.Skip(2));
+                        var tt = AccessTools.TypeByName("CommandTerminal.Terminal");
+                        var shell = tt == null ? null : AccessTools.Property(tt, "Shell")?.GetValue(null);
+                        var run = shell == null ? null : AccessTools.Method(shell.GetType(), "RunCommand", new[] { typeof(string) });
+                        if (run == null) { WinchCore.Log.Warn("[SplitScreen] TEST terminal: no CommandShell"); break; }
+                        using (CoopContext.As(seat)) run.Invoke(shell, new object[] { tcmd });
+                        WinchCore.Log.Info($"[SplitScreen] TEST terminal {seat}: {tcmd}");
+                    }
+                    break;
+                case "near":
+                    {
+                        var sb = new StringBuilder();
+                        var b1 = CoopBoat.Primary; var b2 = CoopBoat.Secondary;
+                        foreach (var we in Object.FindObjectsOfType<WorldEvent>())
+                        {
+                            var p = we.transform.position;
+                            float d1 = b1 == null ? -1 : Vector3.Distance(p, b1.transform.position);
+                            float d2 = b2 == null ? -1 : Vector3.Distance(p, b2.transform.position);
+                            sb.Append($" {we.GetType().Name}@({p.x:F0},{p.z:F0}) dP1={d1:F0} dP2={d2:F0};");
+                        }
+                        WinchCore.Log.Info($"[SplitScreen] TEST NEAR {(a.Length > 1 ? a[1] : "")}{sb} | P1 dmg={HullDamage(Seat.P1)} P2 dmg={HullDamage(Seat.P2)} P1@({b1?.transform.position.x:F0},{b1?.transform.position.z:F0}) P2@({b2?.transform.position.x:F0},{b2?.transform.position.z:F0})");
+                    }
+                    break;
+                case "hull":
+                    WinchCore.Log.Info($"[SplitScreen] TEST HULL {(a.Length > 1 ? a[1] : "")} P1 damage={HullDamage(Seat.P1)} P2 damage={HullDamage(Seat.P2)}");
                     break;
                 case "listbuttons":
                     {
@@ -487,10 +531,15 @@ namespace DredgeSplitScreen
             WinchCore.Log.Info(sb.ToString());
         }
 
-        private static void StartWaitFor(string[] a)
+        private static bool _expecting;
+        public static int ExpectPass => _expectPass;
+        public static int ExpectFail => _expectFail;
+        private static int _expectPass, _expectFail;
+
+        private static void StartWaitFor(string[] a, float defaultTimeout)
         {
             string what = a[1].ToLowerInvariant();
-            float timeout = a.Length > 2 ? F(a[2]) : 30f;
+            float timeout = a.Length > 2 ? F(a[2]) : defaultTimeout;
             var gm = GameManager.Instance;
             Func<bool> c;
             switch (what)
@@ -503,7 +552,30 @@ namespace DredgeSplitScreen
                 case "p1undocked": c = () => !Docked(Seat.P1); break;
                 case "p1docked": c = () => Docked(Seat.P1); break;
                 case "p2docked": c = () => Docked(Seat.P2); break;
-                default: WinchCore.Log.Warn($"[SplitScreen] TEST: unknown waitfor {what}"); return;
+                case "running": c = () => GameManager.Instance != null && !GameManager.Instance.IsPaused && Time.timeScale > 0.5f; break;
+                case "gamepad": c = () => Expect.Gamepad(Seat.P1) && Expect.Gamepad(Seat.P2); break;
+                case "p1map": c = () => Expect.MapShowing(Seat.P1); break;
+                case "p2map": c = () => Expect.MapShowing(Seat.P2); break;
+                case "p1nomap": c = () => !Expect.MapShowing(Seat.P1); break;
+                case "p1mapscrim": c = () => Expect.MapScrimCoversHalf(Seat.P1); break;
+                case "p2mapscrim": c = () => Expect.MapScrimCoversHalf(Seat.P2); break;
+                case "p2nomap": c = () => !Expect.MapShowing(Seat.P2); break;
+                case "p1tooltip": c = () => Expect.TooltipShowing(CoopTooltip.P1); break;
+                case "p2tooltip": c = () => Expect.TooltipShowing(CoopTooltip.P2); break;
+                case "p1focus": c = () => Expect.FocusIn(CoopFocus.P1, "CoopHalf_P1"); break;
+                case "p2focus": c = () => Expect.FocusIn(CoopFocus.P2, "GameCanvas_P2"); break;
+                case "clockcenter": c = Expect.ClockCentered; break;
+                case "p1tray": c = () => Expect.TrayBesideInventory(Seat.P1); break;
+                case "p1fishwindow": c = () => Expect.FishWindowBesideInventory(Seat.P1); break;
+                default:
+                    if (what.StartsWith("p1window-") || what.StartsWith("p2window-"))
+                    {
+                        var seat = what.StartsWith("p1") ? Seat.P1 : Seat.P2;
+                        var type = (UIWindowType)Enum.Parse(typeof(UIWindowType), what.Substring(9).ToUpperInvariant());
+                        c = () => Expect.WindowShowing(seat, type);
+                        break;
+                    }
+                    WinchCore.Log.Warn($"[SplitScreen] TEST: unknown waitfor {what}"); return;
             }
             _waitName = what;
             _waitCondUntil = Time.unscaledTime + timeout;
@@ -661,6 +733,27 @@ namespace DredgeSplitScreen
             Directory.CreateDirectory(dir);
             File.WriteAllText(Path.Combine(dir, tag + ".txt"), $"screen {Screen.width}x{Screen.height}{System.Environment.NewLine}{sb}");
             WinchCore.Log.Info($"[SplitScreen] TEST layoutdump {tag}: {sb.Length} chars");
+        }
+
+        /// <summary>Сколько повреждений (предметы типа DAMAGE) в трюме игрока.</summary>
+        public static int HullDamage(Seat seat)
+        {
+            try
+            {
+                using (CoopContext.As(seat))
+                {
+                    var inv = GameManager.Instance?.SaveData?.Inventory;
+                    if (inv == null) return -1;
+                    int n = 0;
+                    foreach (var it in System.Linq.Enumerable.Concat(inv.spatialItems, inv.spatialUnderlayItems))
+                    {
+                        var d = it?.GetItemData<SpatialItemData>();
+                        if (d != null && d.itemType == ItemType.DAMAGE) n++;
+                    }
+                    return n;
+                }
+            }
+            catch (Exception e) { WinchCore.Log.Warn($"[SplitScreen] TEST hull {seat}: {e.Message}"); return -2; }
         }
 
         private static string SibPath(Transform t)
