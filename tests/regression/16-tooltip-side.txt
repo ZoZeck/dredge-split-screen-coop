@@ -1,0 +1,33 @@
+# Подсказка предмета в трюме не закрывает ячейку под курсором — у обоих (игра владельца 2026-12-06).
+continue
+waitfor game 120
+wait 3
+coop
+wait 4
+hold p1 B
+wait 2
+release p1 B
+waitfor p1undocked 12
+wait 2
+givefish p1 2
+givefish p2 2
+press p1 Y
+wait 2.5
+press p1 UP
+wait 0.8
+press p1 RIGHT
+wait 1.2
+expect p1tooltipclear 3
+shot 16-tooltip-p1
+press p2 Y
+wait 2.5
+press p2 UP
+wait 0.8
+press p2 RIGHT
+wait 0.8
+press p2 RIGHT
+wait 0.8
+press p2 UP
+wait 1.2
+expect p2tooltipclear 3
+shot 16-tooltip-both

@@ -120,12 +120,55 @@ namespace DredgeSplitScreen
 
         [ThreadStatic] private static int _inLateUpdate;
 
+        [ThreadStatic] private static TooltipUI _current;
+
         [HarmonyPatch(typeof(TooltipUI), "LateUpdate")]
         private static class LateUpdatePatch
         {
-            private static void Prefix() => _inLateUpdate++;
-            private static Exception Finalizer(Exception __exception) { _inLateUpdate--; return __exception; }
+            private static void Prefix(TooltipUI __instance) { _inLateUpdate++; _current = __instance; }
+            private static Exception Finalizer(Exception __exception) { _inLateUpdate--; _current = null; return __exception; }
+
+            /// <summary>
+            /// Сторона подсказки. Игра ставит её справа от ячейки, если курсор
+            /// левее середины ЭКРАНА (x &lt; Screen.width * 0.5), иначе слева. В
+            /// половине P1 курсор всегда левее середины экрана — подсказка шла
+            /// вправо, упиралась в край половины и закрывала ячейки трюма (игра
+            /// владельца 2026-12-06). Заменяем Screen.width в этом сравнении на
+            /// удвоенную середину области подсказки игрока — середину его половины.
+            /// </summary>
+            private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
+            {
+                var list = new List<CodeInstruction>(instructions);
+                var getWidth = AccessTools.PropertyGetter(typeof(Screen), nameof(Screen.width));
+                var replacement = AccessTools.Method(typeof(CoopTooltip), nameof(SideSplitWidth));
+                int replaced = 0;
+                for (int i = 0; i + 3 < list.Count; i++)
+                {
+                    if (!list[i].Calls(getWidth)) continue;
+                    if (list[i + 1].opcode != System.Reflection.Emit.OpCodes.Conv_R4) continue;
+                    if (!(list[i + 2].opcode == System.Reflection.Emit.OpCodes.Ldc_R4 && list[i + 2].operand is float f && Math.Abs(f - 0.5f) < 1e-6)) continue;
+                    if (list[i + 3].opcode != System.Reflection.Emit.OpCodes.Mul) continue;
+                    list[i] = new CodeInstruction(System.Reflection.Emit.OpCodes.Call, replacement).WithLabels(list[i].labels);
+                    list[i + 1] = new CodeInstruction(System.Reflection.Emit.OpCodes.Nop);
+                    replaced++;
+                }
+                WinchCore.Log.Info($"[SplitScreen] tooltip: side split patched at {replaced} place(s)");
+                return list;
+            }
         }
+
+        /// <summary>«Ширина экрана» для выбора стороны: удвоенная середина области подсказки (по X).</summary>
+        public static float SideSplitWidth()
+        {
+            var ui = _current;
+            if (Halves.Count == 0 || ui == null) return Screen.width;
+            var area = ShowArea(ui);
+            if (area == null) return Screen.width;
+            area.GetWorldCorners(Corners);
+            return Corners[0].x + Corners[2].x;   // 2 * центр
+        }
+
+        private static readonly Vector3[] Corners = new Vector3[4];
 
         [HarmonyPatch(typeof(GameManager), "get_ScaleFactor")]
         private static class ScaleFactorPatch

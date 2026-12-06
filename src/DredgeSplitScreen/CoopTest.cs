@@ -880,6 +880,8 @@ namespace DredgeSplitScreen
                 case "p2nomap": c = () => !Expect.MapShowing(Seat.P2); break;
                 case "p1tooltip": c = () => Expect.TooltipShowing(CoopTooltip.P1); break;
                 case "p2tooltip": c = () => Expect.TooltipShowing(CoopTooltip.P2); break;
+                case "p1tooltipclear": c = () => Expect.TooltipClearOfCursor(CoopTooltip.P1); break;
+                case "p2tooltipclear": c = () => Expect.TooltipClearOfCursor(CoopTooltip.P2); break;
                 case "p1focus": c = () => Expect.FocusIn(CoopFocus.P1, "CoopHalf_P1"); break;
                 case "p2focus": c = () => Expect.FocusIn(CoopFocus.P2, "GameCanvas_P2"); break;
                 case "clockcenter": c = Expect.ClockCentered; break;

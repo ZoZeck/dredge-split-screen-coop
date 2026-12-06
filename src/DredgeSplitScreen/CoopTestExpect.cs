@@ -78,6 +78,20 @@ namespace DredgeSplitScreen
             return p1 ? r.xMax <= half + 2f : r.xMin >= half - 2f;
         }
 
+        private static readonly AccessTools.FieldRef<TooltipUI, RectTransform> TooltipCursor = AccessTools.FieldRefAccess<TooltipUI, RectTransform>("cachedCursorRef");
+
+        /// <summary>Подсказка видна и не закрывает ячейку под курсором.</summary>
+        public static bool TooltipClearOfCursor(TooltipUI t)
+        {
+            if (!TooltipShowing(t)) return false;
+            var cur = TooltipCursor(t);
+            if (cur == null) return false;
+            var a = ScreenRect(TooltipRect(t)); var b = ScreenRect(cur);
+            bool clear = !a.Overlaps(b);
+            if (!clear) Winch.Core.WinchCore.Log.Info($"[SplitScreen] TEST tooltip {a} overlaps cursor {b}");
+            return clear;
+        }
+
         private static readonly AccessTools.FieldRef<UIFocusObject, GameObject> FocusTarget = AccessTools.FieldRefAccess<UIFocusObject, GameObject>("targetObject");
 
         /// <summary>Рамка выбора игрока стоит на кнопке из его интерфейса.</summary>
