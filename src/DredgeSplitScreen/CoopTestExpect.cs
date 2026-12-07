@@ -389,3 +389,18 @@ namespace DredgeSplitScreen
         }
     }
 }
+
+namespace DredgeSplitScreen
+{
+    /// <summary>Тест: обо что ударилась лодка (отладка автопилота).</summary>
+    [HarmonyLib.HarmonyPatch(typeof(PlayerCollider), "OnCollisionEnter")]
+    internal static class CoopTestCollisionLog
+    {
+        private static void Postfix(PlayerCollider __instance, UnityEngine.Collision __0)
+        {
+            if (!CoopTest.Active || __0 == null || __0.collider == null) return;
+            var seat = CoopContext.OwnerOf(__instance);
+            Winch.Core.WinchCore.Log.Info($"[SplitScreen] TEST BUMP {seat}: {__0.collider.name} layer={__0.collider.gameObject.layer} root={__0.collider.transform.root.name} speed={__0.relativeVelocity.magnitude:F1} at ({__0.collider.transform.position.x:F0},{__0.collider.transform.position.z:F0})");
+        }
+    }
+}

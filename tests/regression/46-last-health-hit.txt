@@ -1,0 +1,25 @@
+# У одного игрока осталась одна ячейка здоровья — удары по любому из двоих
+# по-прежнему идут в трюм того, по кому ударили (замечание владельца 41).
+continue
+waitfor game 120
+wait 3
+coop
+wait 4
+hull start
+hitprobe p1
+wait 4
+hull p1-hit1
+hitprobe p1
+wait 4
+hull p1-hit2
+hitprobe p2
+wait 4
+expect hitonlytarget
+hull p2-hit-while-p1-low
+hitprobe p2 3 one
+wait 4
+expect hitonlytarget
+hull p2-big-hit
+hitprobe p1 3 one
+wait 4
+hull p1-big-hit-at-one
