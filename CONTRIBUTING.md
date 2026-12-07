@@ -1,58 +1,81 @@
-# Правила разработки
+# Contributing
 
-## Коммиты
+[Русская версия](CONTRIBUTING_RU.md)
 
-Формат — [Conventional Commits](https://www.conventionalcommits.org/ru/), описание по-русски:
+## Game path
 
-```
-<тип>(<область>): <что сделано, в повелительном наклонении>
+Scripts take the game folder only from environment variables — there are no personal paths in the repository (`tools/env.sh`):
 
-<зачем и как — по необходимости>
-```
-
-Типы:
-
-| Тип | Когда |
+| Variable | Meaning |
 |---|---|
-| `feat` | новая возможность для игрока |
-| `fix` | исправление ошибки |
-| `refactor` | переделка кода без изменения поведения |
-| `test` | сценарии и проверки автотестов |
-| `docs` | документация |
-| `build` | сборка, проект, зависимости |
-| `chore` | прочее (инструменты, скрипты) |
+| `DREDGE_DIR` | DREDGE game folder (required) |
+| `DREDGE_DIR2` | a second copy of the game for parallel tests and live mode (optional) |
 
-Области (`<область>`) — по подсистемам: `ui`, `layout`, `input`, `camera`, `boat`, `time`, `dialogue`, `dock`, `map`, `tooltip`, `fishing`, `save`, `test`, `tools`.
+Put your own values into `local/env.sh` (the `local/` folder is not tracked by git):
 
-Примеры:
-
-```
-feat(map): показывать на карте лодку второго игрока
-fix(layout): не прятать лоток улова под край экрана
-test(dock): проверка двух игроков у одного причала
+```bash
+export DREDGE_DIR="${DREDGE_DIR:-D:/Steam/steamapps/common/DREDGE}"
+export DREDGE_DIR2="${DREDGE_DIR2:-D:/Steam/steamapps/common/DREDGE-2}"
 ```
 
-Правила:
+PowerShell scripts in `tools/il/` read `$env:DREDGE_DIR`.
 
-- один коммит — одно логическое изменение;
-- перед коммитом мод собирается без ошибок; если изменение задевает поведение в игре — прогнать связанные сценарии из `tests/scenarios`;
-- не коммитить файлы игры (дампы сборок, спрайты, снимки) — они в `local/` и в `.gitignore`;
-- не коммитить сейвы и личные данные.
+## Commits
 
-## Ветки
+Format: [Conventional Commits](https://www.conventionalcommits.org/), **messages in English**:
 
-- `main` — рабочее состояние, собирается и проходит тесты;
-- `feat/<кратко>`, `fix/<кратко>` — работа над задачей, вливается в `main`.
+```
+<type>(<scope>): <what changed, imperative mood>
 
-## Версии
+<why and how — when needed>
+```
 
-[SemVer](https://semver.org/lang/ru/): `MAJOR.MINOR.PATCH`. Источник версии — `src/DredgeSplitScreen/mod_meta.json` (поле `Version`), в `.csproj` — то же число.
+Types:
 
-- до 1.0.0 — разработка: `MINOR` растёт с каждой заметной возможностью, `PATCH` — с исправлениями;
-- `1.0.0` — кооп проходится от начала игры без известных ломающих ошибок.
+| Type | When |
+|---|---|
+| `feat` | a new feature for players |
+| `fix` | a bug fix |
+| `refactor` | code changes without behaviour changes |
+| `perf` | performance |
+| `test` | autotest scenarios and checks |
+| `docs` | documentation |
+| `build` | build, project, dependencies |
+| `chore` | everything else (tools, scripts) |
 
-При выпуске версии:
+Scopes (`<scope>`) follow subsystems: `ui`, `layout`, `input`, `camera`, `boat`, `time`, `dialogue`, `dock`, `map`, `tooltip`, `fishing`, `save`, `test`, `tools`.
 
-1. обновить `Version` в `mod_meta.json` и `.csproj`;
-2. перенести пункты из «Не выпущено» в новый раздел `CHANGELOG.md`;
-3. коммит `build: версия X.Y.Z` и тег `vX.Y.Z`.
+Examples:
+
+```
+feat(map): show player 2 boat on the map
+fix(layout): keep the catch tray inside the screen
+test(dock): two players at the same dock
+```
+
+Rules:
+
+- one commit — one logical change;
+- no co-author lines or tool signatures (`Co-Authored-By`, "Generated with …");
+- the mod builds without errors before a commit; if a change affects in-game behaviour, run the related scenarios from `tests/regression`;
+- do not commit game files (assembly dumps, sprites, screenshots) — they live in `local/` and `.gitignore`;
+- do not commit saves, personal paths or personal data.
+
+## Branches
+
+- `main` — working state, builds and passes tests;
+- `feat/<short>`, `fix/<short>` — work on a task, merged into `main`.
+
+## Versions
+
+[SemVer](https://semver.org/): `MAJOR.MINOR.PATCH`. The version lives in `src/DredgeSplitScreen/mod_meta.json` (`Version`), with the same number in `.csproj`.
+
+- before 1.0.0 — development: `MINOR` grows with each notable feature, `PATCH` with fixes;
+- `1.0.0` — co-op can be played from the start of the game without known breaking bugs.
+
+To release a version:
+
+1. update `Version` in `mod_meta.json` and `.csproj`;
+2. move the "Unreleased" items into a new section of `CHANGELOG.md`;
+3. commit `build: release X.Y.Z` and tag `X.Y.Z` — no "v", exactly as `Version` (expected by the Winch template and the DREDGE mod list);
+4. build the release archive with `tools/release.sh` (`local/release/<ModGUID>.zip`).
