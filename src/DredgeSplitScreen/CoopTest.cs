@@ -553,6 +553,27 @@ namespace DredgeSplitScreen
                 case "vcams":
                     WinchCore.Log.Info($"[SplitScreen] TEST vcams P1={ActiveVcam(CoopBoat.Cam1 != null ? CoopBoat.Cam1 : Camera.main)?.name} P2={ActiveVcam(CoopBoat.Cam2)?.name}");
                     break;
+                case "tutorial":
+                    {
+                        // tutorial <номер шага>: показать окно обучения этого шага (как TutorialManager), с координатами
+                        int ti = a.Length > 1 ? int.Parse(a[1]) : 0;
+                        foreach (var tm in Object.FindObjectsOfType<TutorialManager>())
+                        {
+                            var data = AccessTools.Field(typeof(TutorialManager), "tutorialData").GetValue(tm) as TutorialData;
+                            var popup = AccessTools.Field(typeof(TutorialManager), "tutorialPopup").GetValue(tm) as TutorialPopup;
+                            if (data == null || popup == null || ti >= data.tutorialSteps.Count) continue;
+                            var step = data.tutorialSteps[ti];
+                            using (CoopContext.As(CoopContext.OwnerOf(tm) ?? Seat.P1))
+                            {
+                                AccessTools.Method(typeof(TutorialManager), "FormatString").Invoke(tm, new object[] { step });
+                                popup.Show(step);
+                            }
+                            var rt = (RectTransform)popup.transform;
+                            var cs = new Vector3[4]; rt.GetWorldCorners(cs);
+                            WinchCore.Log.Info($"[SplitScreen] TEST tutorial {ti} {step.stepId} owner={CoopContext.OwnerOf(tm)} path={PathOf(popup.transform)} pos={step.position} amin={step.anchorMin} amax={step.anchorMax} pivot={step.pivot} screen x={cs[0].x:F0}..{cs[2].x:F0} y={cs[0].y:F0}..{cs[2].y:F0}");
+                        }
+                    }
+                    break;
                 case "unvisit":
                     // unvisit <узел>: убрать узел разговора из пройденных (чтобы проверить, что он запишется снова)
                     GameManager.Instance.SaveData.visitedNodes.Remove(a[1]);
@@ -1292,6 +1313,38 @@ namespace DredgeSplitScreen
                 case "coopsaves": c = () => CoopSaves.IsCoop; break;
                 case "singlesaves": c = () => !CoopSaves.IsCoop; break;
                 case "p2dockcam": c = () => { var v = ActiveVcam(CoopBoat.Cam2); return v != null && v.name.IndexOf("Dock", StringComparison.OrdinalIgnoreCase) >= 0; }; break;
+                case "mapstampsync":
+                case "mapstampsempty":
+                    // у каждой открытой карты меток на экране столько же, сколько в сохранении (empty — и их нет)
+                    bool wantEmpty = what == "mapstampsempty";
+                    c = () =>
+                    {
+                        int want = GameManager.Instance.SaveData.mapStamps.Count;
+                        var shown = Object.FindObjectsOfType<MapWindow>().Where(w => w.IsShowing).ToList();
+                        if (shown.Count < 2) return false;
+                        foreach (var w in shown)
+                        {
+                            int have = w.GetComponentsInChildren<MapStamp>(false).Length;
+                            if (have != want) { LogOnce($"[SplitScreen] TEST map {CoopContext.OwnerOf(w)} stamps {have} / saved {want}"); return false; }
+                        }
+                        return wantEmpty ? want == 0 : want > 0;
+                    };
+                    break;
+                case "tutorialinhalf":
+                    c = () =>
+                    {
+                        foreach (var pp in Object.FindObjectsOfType<TutorialPopup>())
+                        {
+                            if (!pp.IsShowing) continue;
+                            var cs = new Vector3[4]; ((RectTransform)pp.transform).GetWorldCorners(cs);
+                            var seat = CoopContext.OwnerOf(pp) ?? Seat.P1;
+                            float lo = seat == Seat.P1 ? 0f : Screen.width / 2f, hi = seat == Seat.P1 ? Screen.width / 2f : Screen.width;
+                            if (cs[0].x < lo - 1f || cs[2].x > hi + 1f) { LogOnce($"[SplitScreen] TEST tutorial {seat} x={cs[0].x:F0}..{cs[2].x:F0} outside {lo}..{hi}"); return false; }
+                            return true;
+                        }
+                        return false;
+                    };
+                    break;
                 case "p1topui": c = () => CoopUi.TopVisible(Seat.P1); break;
                 case "p2topui": c = () => CoopUi.TopVisible(Seat.P2); break;
                 case "p1camhome": c = () => Vector3.Distance(CoopBoat.Cam1.transform.position, CoopBoat.Primary.transform.position) < 30f; break;
@@ -1570,6 +1623,15 @@ namespace DredgeSplitScreen
             return true;
         }
         private static Cinemachine.CinemachineVirtualCamera _inspectVcam;
+
+        private static string _lastOnce;
+        /// <summary>Строка в журнал, если она отличается от прошлой (проверки идут каждый кадр).</summary>
+        private static void LogOnce(string msg)
+        {
+            if (msg == _lastOnce) return;
+            _lastOnce = msg;
+            WinchCore.Log.Info(msg);
+        }
 
         private static Object ActiveVcam(Camera cam)
         {

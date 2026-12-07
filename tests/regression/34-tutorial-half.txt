@@ -1,0 +1,21 @@
+# Окно обучения — внутри своей половины при любых якорях шага (замечание 17, 2026-12-07).
+continue
+waitfor game 120
+wait 3
+coop
+wait 4
+tutorial 0
+wait 2
+expect tutorialinhalf
+tutorial 1
+wait 2
+expect tutorialinhalf
+tutorial 2
+wait 2
+expect tutorialinhalf
+tutorial 3
+wait 2
+expect tutorialinhalf
+tutorial 4
+wait 2
+expect tutorialinhalf
