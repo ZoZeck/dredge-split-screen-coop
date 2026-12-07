@@ -66,15 +66,6 @@ To uninstall, delete that folder. Co-op saves stay in `saves-coop` next to the g
 | **Map** | Opens in your half only and does not pause the game |
 | **Monsters** | React to the boat they meet; damage goes to the boat that was hit |
 
-## Screenshots
-
-| | |
-|---|---|
-| ![Both players docked](docs/images/dock.jpg) | ![Player 1 fishing, player 2 in the hold](docs/images/fishing.jpg) |
-| Both docked: each has their own dock screen | One fishes while the other sorts the hold |
-| ![Player 1 map, player 2 cabin](docs/images/map.jpg) | ![Two boats at sea](docs/images/sea.jpg) |
-| Map in one half, the game keeps running | Two boats, two cameras |
-
 ## Known limitations
 
 - Two gamepads are required; there is no keyboard + gamepad mode.
