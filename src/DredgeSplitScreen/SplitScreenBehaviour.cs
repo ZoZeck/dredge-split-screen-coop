@@ -79,21 +79,21 @@ namespace DredgeSplitScreen
             if (_playingSince < 0f) _playingSince = Time.unscaledTime;
             try
             {
-                if (gm.SaveData != null && !gm.SaveData.GetBoolVariable("played-intro-cinematic", false)) return false;
+                bool introPlayed = gm.SaveData == null || gm.SaveData.GetBoolVariable("played-intro-cinematic", false);
                 var intro = Object.FindObjectOfType<IntroCinematicLogic>();
                 var director = intro != null ? HarmonyLib.AccessTools.Field(typeof(IntroCinematicLogic), "director").GetValue(intro) as UnityEngine.Playables.PlayableDirector : null;
-                if (director != null && director.state == UnityEngine.Playables.PlayState.Playing) return false;
                 var brain = Camera.main != null ? Camera.main.GetComponent<Cinemachine.CinemachineBrain>() : null;
-                if (brain != null && brain.IsBlending) return false;
                 var runner = gm.DialogueRunner;
-                if (runner != null && runner.IsDialogueRunning) return false;
-                // У причала без пунктов кнопок не будет — тогда ждём не дольше 8 с.
-                if (gm.Player.IsDocked && Time.unscaledTime - _playingSince < 8f)
-                {
-                    var dock = Object.FindObjectOfType<DockUI>();
-                    if (dock != null && (DockShowPending(dock) || DockButtons(dock) == null || DockButtons(dock).Count == 0)) return false;
-                }
-                return true;
+                var dock = gm.Player.IsDocked ? Object.FindObjectOfType<DockUI>() : null;
+                return CoopRules.CoopStartReady(
+                    introPlayed,
+                    director != null && director.state == UnityEngine.Playables.PlayState.Playing,
+                    brain != null && brain.IsBlending,
+                    runner != null && runner.IsDialogueRunning,
+                    dock != null,
+                    dock != null && DockShowPending(dock),
+                    dock != null && DockButtons(dock) != null ? DockButtons(dock).Count : 0,
+                    Time.unscaledTime - _playingSince);
             }
             catch (Exception e)
             {
@@ -167,6 +167,7 @@ namespace DredgeSplitScreen
             CoopBoat.Tick();
             CoopSaveBanner.Tick();
             CoopUi.Tick();
+            CoopOwnership.Tick();
             CoopSolo.Tick();
             CoopAutorun.Tick();
             CoopPause.Tick();

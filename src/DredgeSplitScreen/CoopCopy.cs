@@ -23,6 +23,9 @@ namespace DredgeSplitScreen
     {
         public const string KeyButton = "dss.copy.button";
         public const string KeyPick = "dss.copy.pick";
+        public const string KeyBoat = "dss.copy.boat";
+        public const string KeyBoatCopy = "dss.copy.boat.copy";
+        public const string KeyBoatNew = "dss.copy.boat.new";
         private const string KeySlotPrefix = "dss.copy.slot";
 
         private static readonly Dictionary<SaveSlotUI, GameObject> Buttons = new Dictionary<SaveSlotUI, GameObject>();
@@ -124,7 +127,28 @@ namespace DredgeSplitScreen
                 // Окно игры, закрываясь, никуда не возвращает выбор — геймпад «терял» меню
                 // (замечание 14). Выбор — на «Загрузить» нового слота или обратно на кнопку.
                 if (r.id < 0) { Focus(copyButtonOf(slotUi)); return; }
-                if (Copy(r.id, coopSlot)) RefreshWindow();
+                PickBoat(slotUi, r.id, coopSlot);
+            });
+        }
+
+        /// <summary>
+        /// «Лодка второго игрока» (решение владельца 2026-12-07, по макету):
+        /// копия лодки 1 или новая лодка, как в начале игры.
+        /// </summary>
+        private static void PickBoat(SaveSlotUI slotUi, int singleSlot, int coopSlot)
+        {
+            var dm = GameManager.Instance != null ? GameManager.Instance.DialogManager : null;
+            if (dm == null) return;
+            var buttons = new[]
+            {
+                new DialogButtonOptions { buttonString = KeyBoatCopy, id = 0, hideOnButtonPress = true },
+                new DialogButtonOptions { buttonString = KeyBoatNew, id = 1, hideOnButtonPress = true },
+                new DialogButtonOptions { buttonString = "prompt.cancel", id = -1, hideOnButtonPress = true, isBackOption = true },
+            };
+            dm.ShowDialog(new DialogOptions { text = KeyBoat, showScrim = true, buttonOptions = buttons }, r =>
+            {
+                if (r.id < 0) { Focus(copyButtonOf(slotUi)); return; }
+                if (Copy(singleSlot, coopSlot, newBoat: r.id == 1)) RefreshWindow();
                 Focus(SelectButton(slotUi));
             });
         }
@@ -164,7 +188,7 @@ namespace DredgeSplitScreen
         }
 
         /// <summary>Скопировать одиночный слот в кооп-слот. Одиночные файлы только читаются.</summary>
-        public static bool Copy(int singleSlot, int coopSlot)
+        public static bool Copy(int singleSlot, int coopSlot, bool newBoat = false)
         {
             try
             {
@@ -176,8 +200,11 @@ namespace DredgeSplitScreen
                 string srcJson = Path.ChangeExtension(src, ".json"), dstJson = Path.ChangeExtension(dst, ".json");
                 if (File.Exists(srcJson)) File.Copy(srcJson, dstJson, true);
                 string p2 = CoopSaves.P2Path(coopSlot);
-                if (File.Exists(p2)) File.Delete(p2);   // вторая лодка — заново из лодки 1
-                WinchCore.Log.Info($"[SplitScreen] copy: single slot {singleSlot} -> coop slot {coopSlot}");
+                if (File.Exists(p2)) File.Delete(p2);   // вторая лодка создаётся заново при первой загрузке
+                string mark = CoopSaves.P2NewBoatMark(coopSlot);
+                if (newBoat) File.WriteAllText(mark, "new boat for player 2");
+                else if (File.Exists(mark)) File.Delete(mark);
+                WinchCore.Log.Info($"[SplitScreen] copy: single slot {singleSlot} -> coop slot {coopSlot}, boat 2: {(newBoat ? "new" : "copy of boat 1")}");
                 return true;
             }
             catch (Exception e) { WinchCore.Log.Error($"[SplitScreen] copy failed: {e}"); return false; }

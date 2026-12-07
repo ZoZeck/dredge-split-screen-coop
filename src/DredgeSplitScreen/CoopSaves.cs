@@ -50,6 +50,12 @@ namespace DredgeSplitScreen
         /// <summary>Файл данных второй лодки для кооп-слота.</summary>
         public static string P2Path(int slot) => Path.Combine(CoopDir, CoopRules.P2FileName(slot));
 
+        /// <summary>
+        /// Метка «лодка 2 — новая» («Из одиночной» → «Новая лодка»): пока файла лодки 2
+        /// нет, при первой загрузке лодка 2 создаётся как в начале игры, а не копией лодки 1.
+        /// </summary>
+        public static string P2NewBoatMark(int slot) => Path.ChangeExtension(P2Path(slot), ".newboat");
+
         private static int _singleLastSlot = -1;
 
         public static void Init()
@@ -188,6 +194,8 @@ namespace DredgeSplitScreen
                 {
                     string p = P2Path(__0);
                     if (File.Exists(p)) File.Delete(p);
+                    string m = P2NewBoatMark(__0);
+                    if (File.Exists(m)) File.Delete(m);
                     WinchCore.Log.Info($"[SplitScreen] saves: coop slot {__0} deleted with its P2 data");
                 }
                 catch (Exception e) { WinchCore.Log.Warn($"[SplitScreen] saves: P2 data delete failed: {e.Message}"); }

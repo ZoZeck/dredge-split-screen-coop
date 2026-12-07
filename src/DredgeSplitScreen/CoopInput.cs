@@ -154,6 +154,7 @@ namespace DredgeSplitScreen
 
             FocusHolder = reason;
             CoopFields.Reapply();
+            CoopEventSystems.OnFocusChanged();
             WinchCore.Log.Info($"[SplitScreen] focus -> P2 ({reason})");
         }
 
@@ -172,6 +173,7 @@ namespace DredgeSplitScreen
             WinchCore.Log.Info($"[SplitScreen] focus -> P1 (released: {reason})");
             FocusHolder = null;
             CoopFields.Reapply();
+            CoopEventSystems.OnFocusChanged();
         }
 
         public static Vector2 GetP1Move()

@@ -187,17 +187,34 @@ namespace DredgeSplitScreen
         {
             if (!CoopBoat.IsActive) return 0;
             var owner = e.Target != null ? CoopContext.OwnerOf(e.Target) : e.PlainOwner;
-            if (owner == null) return 0;
-
-            if (CoopContext.IsExplicit)
+            int? ctx = CoopContext.IsExplicit ? (int?)(int)CoopContext.Current : null;
+            switch (CoopRules.EventRoute(owner == null ? (int?)null : (int)owner.Value, e.Local, ctx))
             {
-                if (e.Local && owner != CoopContext.Current) { Skipped++; return -1; }
-                if (owner == CoopContext.Current) return 0;
+                case CoopRules.Route.Skip: Skipped++; return -1;
+                case CoopRules.Route.AsIs: return 0;
             }
-
+            if (ctx == null && e.Local && owner == Seat.P2) ReportImplicit(e.Event);
             CoopContext.Enter(owner);
             RanAsOwner++;
             return 1;
+        }
+
+        private static readonly Dictionary<string, int> ImplicitReports = new Dictionary<string, int>();
+
+        /// <summary>
+        /// Событие игрока поднято «ничьим» кодом (вне области игрока) — его слышат
+        /// оба. Такие места — источник ошибок вида «P2 управляется кодом P1»:
+        /// первые три случая на событие пишутся в журнал со стеком, чтобы их было
+        /// видно в игре владельца.
+        /// </summary>
+        private static void ReportImplicit(string ev)
+        {
+            ImplicitReports.TryGetValue(ev, out int n);
+            if (n >= 3) return;
+            ImplicitReports[ev] = n + 1;
+            var lines = Environment.StackTrace.Split('\n');
+            var st = string.Join(" | ", lines.Skip(4).Take(8).Select(l => l.Trim()));
+            WinchCore.Log.Warn($"[SplitScreen] events: player event {ev} raised outside any player scope (heard by both): {st}");
         }
 
         private static void Exit(int token)

@@ -299,6 +299,11 @@ namespace DredgeSplitScreen
         public static void Run(DredgeInputManager im, bool late)
         {
             if (!CoopBoat.IsActive || _inside || im == null) return;
+            // Пауза (общее меню) — действия P2 не обрабатываются: иначе его крестовина
+            // открывала карту и энциклопедию за меню вместо навигации по нему
+            // (замечание владельца 2026-12-07). Паузу снимает тот, кто поставил, —
+            // через ванильный набор (CoopPause), он здесь не участвует.
+            if (!CoopRules.PlayerInputRuns(1, GameManager.Instance != null && GameManager.Instance.IsPaused)) return;
             _inside = true;
             try
             {

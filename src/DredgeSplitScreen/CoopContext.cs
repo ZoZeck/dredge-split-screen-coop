@@ -151,6 +151,13 @@ namespace DredgeSplitScreen
             Owners.Clear();
         }
 
+        /// <summary>Все корни игроков (основные и добавленные по одному).</summary>
+        public static IEnumerable<Transform> AllRoots()
+        {
+            foreach (var l in new[] { RootsP1, RootsP2, ExtraP1, ExtraP2 })
+                foreach (var t in l) if (t != null) yield return t;
+        }
+
         private static bool Under(Transform t, List<Transform> roots)
         {
             for (int i = 0; i < roots.Count; i++)

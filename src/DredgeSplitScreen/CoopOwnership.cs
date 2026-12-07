@@ -40,14 +40,12 @@ namespace DredgeSplitScreen
     internal static class CoopOwnership
     {
         private static readonly string[] LifecycleNoArgs =
-            { "Start", "OnEnable", "OnDisable", "Update", "FixedUpdate", "LateUpdate" };
+            { "Awake", "Start", "OnEnable", "OnDisable", "OnDestroy", "Update", "FixedUpdate", "LateUpdate" };
 
         private static readonly string[] LifecycleOneArg =
             { "OnTriggerEnter", "OnTriggerStay", "OnTriggerExit",
               "OnCollisionEnter", "OnCollisionStay", "OnCollisionExit" };
 
-        /// <summary>Экземпляров вне лодок больше этого — тип не патчим.</summary>
-        private const int MaxForeignInstances = 40;
 
         private static readonly HashSet<MethodBase> Patched = new HashSet<MethodBase>();
         private static bool _actionsPatched;
@@ -150,41 +148,57 @@ namespace DredgeSplitScreen
 
         private static void PatchLifecycle(List<GameObject> p1, List<GameObject> p2)
         {
-            var gameAssembly = typeof(Player).Assembly;
-            var ourAssembly = typeof(CoopOwnership).Assembly;
-
-            // Все игровые типы, встречающиеся на объектах игроков.
-            var types = new HashSet<Type>();
-            foreach (var root in p1.Concat(p2))
-                foreach (var mb in root.GetComponentsInChildren<MonoBehaviour>(true))
-                    if (mb != null && mb.GetType().Assembly == gameAssembly)
-                        types.Add(mb.GetType());
-
-            // Сколько экземпляров каждого типа живёт вне лодок.
-            var skipped = new List<string>();
-            var accepted = new List<Type>();
-            foreach (var t in types)
-            {
-                int foreign = 0;
-                try
-                {
-                    foreach (var o in Object.FindObjectsOfType(t, true))
-                        if (o is Component c && CoopContext.OwnerOf(c) == null) foreign++;
-                }
-                catch { /* тип без поиска — считаем своим */ }
-
-                if (foreign > MaxForeignInstances) skipped.Add($"{t.Name}({foreign})");
-                else accepted.Add(t);
-            }
-
-            var (added, failed) = PatchTypes(accepted);
-
+            var (types, added, failed) = PatchRoots();
             WinchCore.Log.Info(
-                $"[SplitScreen] context: {types.Count} player types, {accepted.Count} accepted, " +
-                $"{added} lifecycle methods patched now, {failed} failed, {Patched.Count} total patched\n" +
-                $"    accepted: {string.Join(", ", accepted.Select(t => t.Name).OrderBy(s => s).ToArray())}\n" +
-                $"    skipped (too many foreign instances): " +
-                $"{(skipped.Count == 0 ? "none" : string.Join(", ", skipped.ToArray()))}");
+                $"[SplitScreen] context: {types} player types, {added} methods patched now, {failed} failed, {Patched.Count} total patched");
+        }
+
+        private static readonly HashSet<Type> SeenTypes = new HashSet<Type>();
+        private static float _nextRescan;
+
+        /// <summary>
+        /// Все игровые типы на объектах игроков (лодки, интерфейсы, окна, подсказки,
+        /// рамки выбора, разговоры — все корни CoopContext): жизненный цикл,
+        /// корутины и методы, поднимающие события игрока, выполняются от имени
+        /// владельца экземпляра.
+        ///
+        /// Раньше типы с большим числом «ничьих» экземпляров (кнопки UISelectable,
+        /// подсказки TextTooltipRequester…) пропускались, а корни, добавленные после
+        /// запуска (окна каюты, подсказка, рамка выбора), не просматривались. Их код
+        /// шёл «ничьим», то есть от имени P1: рамка выбора P2 зависала на экране
+        /// (замечание 23), окно P1 «оставалось открытым» в интерфейсе P2 и запрещало
+        /// его лодке ход (замечание 25). У ничьих экземпляров префикс контекст не
+        /// меняет — для них всё как в ванили.
+        /// </summary>
+        public static (int types, int added, int failed) PatchRoots()
+        {
+            var gameAssembly = typeof(Player).Assembly;
+            var fresh = new List<Type>();
+            foreach (var root in CoopContext.AllRoots())
+                foreach (var mb in root.GetComponentsInChildren<MonoBehaviour>(true))
+                {
+                    if (mb == null) continue;
+                    var t = mb.GetType();
+                    if (t.Assembly != gameAssembly) continue;
+                    if (SeenTypes.Add(t)) fresh.Add(t);
+                }
+            if (fresh.Count == 0) return (SeenTypes.Count, 0, 0);
+            var (added, failed) = PatchTypes(fresh);
+            return (SeenTypes.Count, added, failed);
+        }
+
+        /// <summary>Новые типы на объектах игроков (кнопки и окна, созданные позже) — раз в 10 с.</summary>
+        public static void Tick()
+        {
+            if (!CoopBoat.IsActive || Time.unscaledTime < _nextRescan) return;
+            _nextRescan = Time.unscaledTime + 10f;
+            try
+            {
+                var (types, added, failed) = PatchRoots();
+                if (added > 0 || failed > 0)
+                    WinchCore.Log.Info($"[SplitScreen] context: new player types, {added} methods patched, {failed} failed ({types} types)");
+            }
+            catch (Exception e) { WinchCore.Log.Warn($"[SplitScreen] context: rescan failed: {e.Message}"); }
         }
 
         /// <summary>
@@ -230,7 +244,17 @@ namespace DredgeSplitScreen
                 {
                     foreach (var nt in cur.GetNestedTypes(BindingFlags.NonPublic))
                     {
-                        if (!typeof(System.Collections.IEnumerator).IsAssignableFrom(nt)) continue;
+                        // Лямбды и замыкания компонента (DisplayClass с полем this): их зовут
+                        // позже и откуда угодно — обратный вызов загрузки строки, таймер. Так
+                        // UIController.ShowNotification поднимал уведомление «ничьим», и его
+                        // видели оба игрока. Теперь — от имени владельца компонента.
+                        if (!typeof(System.Collections.IEnumerator).IsAssignableFrom(nt) &&
+                            !typeof(System.Runtime.CompilerServices.IAsyncStateMachine).IsAssignableFrom(nt))
+                        {
+                            PatchClosure(nt, cur, finalizer, ref coroutines);
+                            continue;
+                        }
+                        // Асинхронные методы (IAsyncStateMachine) — как корутины: MoveNext после await.
                         var thisField = nt.GetField("<>4__this", BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic);
                         var move = nt.GetMethod("MoveNext", BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic);
                         if (move == null || nt.ContainsGenericParameters || !Patched.Add(move)) continue;
@@ -244,6 +268,20 @@ namespace DredgeSplitScreen
                 }
             }
             if (coroutines > 0) WinchCore.Log.Info($"[SplitScreen] context: {coroutines} coroutine state machines patched now");
+
+            // Методы компонентов, поднимающие события GameEvents / ApplicationEvents
+            // (окно показано/скрыто, подсказка, причал…): событие — владельца
+            // экземпляра, откуда бы метод ни был вызван (колбэк анимации, событие
+            // Unity, чужой код). Иначе «ничье» событие слышат оба игрока.
+            foreach (var t in accepted)
+                for (var cur = t; cur != null && cur.Assembly == gameAssembly; cur = cur.BaseType)
+                {
+                    const BindingFlags FM = BindingFlags.Public | BindingFlags.NonPublic |
+                                            BindingFlags.Instance | BindingFlags.DeclaredOnly;
+                    foreach (var m in cur.GetMethods(FM))
+                        if (!m.IsAbstract && !m.IsGenericMethod && !m.ContainsGenericParameters && RaisesEvents(m))
+                            methods.Add(m);
+                }
 
             int added = 0, failed = 0;
             foreach (var m in methods)
@@ -264,6 +302,95 @@ namespace DredgeSplitScreen
             }
 
             return (added, failed);
+        }
+
+        private static readonly Dictionary<Type, FieldInfo> ClosureThis = new Dictionary<Type, FieldInfo>();
+
+        /// <summary>Методы замыкания с полем this типа компонента — от имени владельца этого компонента.</summary>
+        private static void PatchClosure(Type nt, Type outer, HarmonyMethod finalizer, ref int count)
+        {
+            if (nt.ContainsGenericParameters) return;
+            const BindingFlags FI = BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.DeclaredOnly;
+            var thisField = nt.GetField("<>4__this", BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic);
+            bool hasThis = thisField != null && typeof(Component).IsAssignableFrom(thisField.FieldType);
+            if (!hasThis)
+            {
+                // Замыкание без ссылки на компонент (UIController.ShowNotification: тип
+                // уведомления и обратный вызов загрузки строки) — выполняется в том
+                // контексте, в котором его создали. Только замыкания, поднимающие события.
+                if (!nt.Name.StartsWith("<>c__DisplayClass")) return;
+                var raisers = nt.GetMethods(FI).Where(m => !m.IsAbstract && !m.IsGenericMethod && RaisesEvents(m)).ToList();
+                if (raisers.Count == 0) return;
+                foreach (var ctor in nt.GetConstructors(BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic))
+                    if (Patched.Add(ctor))
+                        try { Loader.HarmonyInstance.Patch(ctor, postfix: new HarmonyMethod(typeof(CoopOwnership), nameof(ClosureCreated))); }
+                        catch (Exception e) { WinchCore.Log.Warn($"[SplitScreen] context: closure ctor {outer.Name}.{nt.Name}: {e.Message}"); }
+                foreach (var m in raisers)
+                {
+                    if (!Patched.Add(m)) continue;
+                    try { Loader.HarmonyInstance.Patch(m, prefix: new HarmonyMethod(typeof(CoopOwnership), nameof(ClosureCapturedPrefix)), finalizer: finalizer); count++; }
+                    catch (Exception e) { WinchCore.Log.Warn($"[SplitScreen] context: closure {outer.Name}.{nt.Name}.{m.Name} not patched: {e.Message}"); }
+                }
+                return;
+            }
+            ClosureThis[nt] = thisField;
+            var prefix = new HarmonyMethod(typeof(CoopOwnership), nameof(ClosurePrefix));
+            foreach (var m in nt.GetMethods(FI))
+            {
+                if (m.IsAbstract || m.IsGenericMethod || !Patched.Add(m)) continue;
+                try { Loader.HarmonyInstance.Patch(m, prefix: prefix, finalizer: finalizer); count++; }
+                catch (Exception e) { WinchCore.Log.Warn($"[SplitScreen] context: closure {outer.Name}.{nt.Name}.{m.Name} not patched: {e.Message}"); }
+            }
+        }
+
+        private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<object, SeatBox> ClosureSeat =
+            new System.Runtime.CompilerServices.ConditionalWeakTable<object, SeatBox>();
+
+        private static void ClosureCreated(object __instance)
+        {
+            if (!CoopBoat.IsActive || __instance == null || !CoopContext.IsExplicit) return;
+            ClosureSeat.Remove(__instance);
+            ClosureSeat.Add(__instance, new SeatBox { Seat = CoopContext.Current });
+        }
+
+        private static void ClosureCapturedPrefix(object __instance)
+        {
+            Seat? seat = null;
+            if (CoopBoat.IsActive && __instance != null && ClosureSeat.TryGetValue(__instance, out var box)) seat = box.Seat;
+            CoopContext.Enter(seat);
+        }
+
+        private static void ClosurePrefix(object __instance)
+        {
+            Seat? seat = null;
+            if (CoopBoat.IsActive && __instance != null && ClosureThis.TryGetValue(__instance.GetType(), out var f) && f.GetValue(__instance) is Component c)
+                seat = CoopContext.OwnerOf(c);
+            CoopContext.Enter(seat);
+        }
+
+        private static readonly HashSet<MethodBase> Scanned = new HashSet<MethodBase>();
+        private static readonly HashSet<MethodBase> Raisers = new HashSet<MethodBase>();
+
+        /// <summary>Вызывает ли метод что-то у GameEvents / ApplicationEvents (кроме подписки).</summary>
+        private static bool RaisesEvents(MethodInfo m)
+        {
+            if (!Scanned.Add(m)) return Raisers.Contains(m);
+            try
+            {
+                if (m.GetMethodBody() == null) return false;
+                foreach (var ins in PatchProcessor.GetOriginalInstructions(m))
+                {
+                    if (!(ins.operand is MethodInfo callee)) continue;
+                    var dt = callee.DeclaringType;
+                    if (dt != typeof(GameEvents) && dt != typeof(ApplicationEvents)) continue;
+                    var n = callee.Name;
+                    if (n.StartsWith("add_") || n.StartsWith("remove_") || n.StartsWith("get_")) continue;
+                    Raisers.Add(m);
+                    return true;
+                }
+            }
+            catch { }
+            return false;
         }
 
         private static readonly Dictionary<Type, FieldInfo> CoroutineThis = new Dictionary<Type, FieldInfo>();
@@ -308,8 +435,10 @@ namespace DredgeSplitScreen
         private static void StartCoroutinePrefix(MonoBehaviour __instance, System.Collections.IEnumerator routine)
         {
             if (!CoopBoat.IsActive || routine == null || !NoThisCoroutines.Contains(routine.GetType())) return;
-            Seat? seat = __instance != null ? CoopContext.OwnerOf(__instance) : null;
-            if (seat == null && CoopContext.IsExplicit) seat = CoopContext.Current;
+            var starter = __instance != null ? CoopContext.OwnerOf(__instance) : null;
+            int? s = CoopRules.CoroutineSeat(null, starter == null ? (int?)null : (int)starter.Value,
+                                             CoopContext.IsExplicit ? (int?)(int)CoopContext.Current : null);
+            Seat? seat = s == null ? (Seat?)null : (Seat)s.Value;
             StartedBy.Remove(routine);
             StartedBy.Add(routine, new SeatBox { Seat = seat });
         }

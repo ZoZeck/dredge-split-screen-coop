@@ -31,7 +31,8 @@ namespace DredgeSplitScreen
                 float s = CoopUi.HalfScale;
                 if (s <= 0f) return;
                 // ширина половины в единицах холста — W/(2s), высота — H/s: та же доля
-                rt.anchoredPosition = new Vector2(stepData.position.x / (2f * s), stepData.position.y / s);
+                var (ox, oy) = CoopRules.TutorialOffsetInHalf(stepData.position.x, stepData.position.y, s);
+                rt.anchoredPosition = new Vector2(ox, oy);
                 Clamp(rt, half);
             }
             catch (Exception e) { WinchCore.Log.Warn($"[SplitScreen] tutorial: placement failed: {e.Message}"); }
@@ -46,17 +47,8 @@ namespace DredgeSplitScreen
             rt.GetWorldCorners(Corners);
             float x0 = Corners[0].x, x1 = Corners[2].x, y0 = Corners[0].y, y1 = Corners[2].y;
             const float pad = 16f;
-            float dx = 0f, dy = 0f;
-            if (x1 - x0 < hx1 - hx0 - 2 * pad)
-            {
-                if (x0 < hx0 + pad) dx = hx0 + pad - x0;
-                else if (x1 > hx1 - pad) dx = hx1 - pad - x1;
-            }
-            if (y1 - y0 < hy1 - hy0 - 2 * pad)
-            {
-                if (y0 < hy0 + pad) dy = hy0 + pad - y0;
-                else if (y1 > hy1 - pad) dy = hy1 - pad - y1;
-            }
+            float dx = CoopRules.ClampShift(x0, x1, hx0, hx1, pad);
+            float dy = CoopRules.ClampShift(y0, y1, hy0, hy1, pad);
             if (dx == 0f && dy == 0f) return;
             var scale = rt.lossyScale;
             rt.anchoredPosition += new Vector2(dx / (scale.x == 0 ? 1 : scale.x), dy / (scale.y == 0 ? 1 : scale.y));

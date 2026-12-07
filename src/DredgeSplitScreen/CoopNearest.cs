@@ -5,6 +5,7 @@ using System.Reflection;
 using HarmonyLib;
 using UnityEngine;
 using Winch.Core;
+using Object = UnityEngine.Object;
 
 namespace DredgeSplitScreen
 {
@@ -47,6 +48,7 @@ namespace DredgeSplitScreen
         public static void Install()
         {
             Target.Clear();
+            PartMap.Clear();
             if (_installed) return;
             _installed = true;
 
@@ -121,13 +123,65 @@ namespace DredgeSplitScreen
                         .Where(f => f.FieldType == typeof(Player)));
                 PlayerFields[t] = fs = list.ToArray();
             }
-            if (fs.Length == 0) return;
             var want = PlayerOf(seat);
             foreach (var f in fs)
             {
                 var cur = f.GetValue(o) as Player;
                 if (cur != null && cur != want && (cur == CoopBoat.Primary || cur == CoopBoat.Secondary)) f.SetValue(o, want);
             }
+
+            // Ссылки на части лодки (точка обзора, точка крепления, коллайдер…):
+            // маленькие огненные рыбы Хребта ищут лодку по playerDetectTransform,
+            // который спавнер выдаёт от лодки P1, — второго игрока они не видели
+            // и не атаковали (замечание владельца 2026-12-07). Переводим на ту же
+            // часть ближайшей лодки.
+            if (!PartFields.TryGetValue(t, out var ps))
+            {
+                var list = new List<FieldInfo>();
+                for (var cur = t; cur != null && cur != typeof(MonoBehaviour); cur = cur.BaseType)
+                    list.AddRange(cur.GetFields(BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.DeclaredOnly)
+                        .Where(f => f.FieldType != typeof(Player) &&
+                                    (typeof(Component).IsAssignableFrom(f.FieldType) || f.FieldType == typeof(GameObject))));
+                PartFields[t] = ps = list.ToArray();
+            }
+            if (ps.Length == 0 || want == null) return;
+            var other = want == CoopBoat.Primary ? CoopBoat.Secondary : CoopBoat.Primary;
+            if (other == null) return;
+            foreach (var f in ps)
+            {
+                var v = f.GetValue(o) as Object;
+                if (v == null) continue;
+                var mapped = MapPart(v, other.transform, want.transform);
+                if (mapped != null && mapped != v && f.FieldType.IsInstanceOfType(mapped)) f.SetValue(o, mapped);
+            }
+        }
+
+        private static readonly Dictionary<Type, FieldInfo[]> PartFields = new Dictionary<Type, FieldInfo[]>();
+        private static readonly Dictionary<long, Object> PartMap = new Dictionary<long, Object>();
+        private static readonly List<int> PathBuf = new List<int>();
+
+        /// <summary>Та же часть (по пути от корня лодки и номеру компонента) в другой лодке; null — не часть лодки from.</summary>
+        private static Object MapPart(Object v, Transform from, Transform to)
+        {
+            var tr = v is Component vc ? vc.transform : v is GameObject vg ? vg.transform : null;
+            if (tr == null || from == null || to == null || !tr.IsChildOf(from)) return null;
+            long key = ((long)v.GetInstanceID() << 32) ^ (uint)to.GetInstanceID();
+            if (PartMap.TryGetValue(key, out var hit) && hit != null) return hit;
+            PathBuf.Clear();
+            for (var x = tr; x != from; x = x.parent) PathBuf.Insert(0, x.GetSiblingIndex());
+            var y = to;
+            foreach (int i in PathBuf) { if (i >= y.childCount) return null; y = y.GetChild(i); }
+            Object res;
+            if (v is GameObject) res = y.gameObject;
+            else
+            {
+                var comps = tr.GetComponents(v.GetType());
+                int idx = Array.IndexOf(comps, (Component)v);
+                var twins = y.GetComponents(v.GetType());
+                res = idx >= 0 && idx < twins.Length ? twins[idx] : null;
+            }
+            if (res != null) PartMap[key] = res;
+            return res;
         }
 
         private static void Enter(object instance)

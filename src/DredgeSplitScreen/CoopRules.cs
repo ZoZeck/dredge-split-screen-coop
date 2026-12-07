@@ -240,6 +240,92 @@ namespace DredgeSplitScreen
             }
             return best;
         }
+
+        // ------------------------------------------------ чей код (владельцы, события)
+
+        /// <summary>Как доставить событие подписчику-компоненту.</summary>
+        public enum Route { AsIs = 0, AsOwner = 1, Skip = -1 }
+
+        /// <summary>
+        /// Доставка события подписчику (CoopEvents): owner — владелец подписчика
+        /// (null — ничей: мир, общий интерфейс), local — событие игрока, ctx —
+        /// явная область, в которой событие поднято (null — «ничье»).
+        /// Событие игрока, поднятое явно, другой игрок не слышит; всё остальное
+        /// слышат все, а обработчик компонента игрока идёт от имени владельца.
+        /// </summary>
+        public static Route EventRoute(int? owner, bool local, int? ctx)
+        {
+            if (owner == null) return Route.AsIs;
+            if (ctx != null)
+            {
+                if (local && owner != ctx) return Route.Skip;
+                if (owner == ctx) return Route.AsIs;
+            }
+            return Route.AsOwner;
+        }
+
+        /// <summary>
+        /// Чья корутина / асинхронный метод / замыкание: владелец компонента в поле
+        /// this; если поля нет — тот, кто запустил (владелец компонента, на котором
+        /// вызван StartCoroutine), иначе явная область в момент запуска; иначе ничья.
+        /// </summary>
+        public static int? CoroutineSeat(int? thisOwner, int? starterOwner, int? ctxAtStart) =>
+            thisOwner ?? starterOwner ?? ctxAtStart;
+
+        // ------------------------------------------------ пауза и общий интерфейс
+
+        /// <summary>Обрабатываются ли действия игрока (его набор ввода): на паузе — только у P1 (ванильный набор, им пауза и снимается).</summary>
+        public static bool PlayerInputRuns(int seat, bool paused) => seat == 0 || !paused;
+
+        /// <summary>Работает ли своя система выбора игрока: у P2 — нет, пока игра на паузе или общий интерфейс отдан ему (его ведёт система P1).</summary>
+        public static bool OwnEventSystemRuns(int seat, bool paused, bool p2HasFocus) => seat == 0 || !(paused || p2HasFocus);
+
+        /// <summary>Чей геймпад ведёт общий интерфейс (система выбора P1): того, у кого фокус.</summary>
+        public static int SharedUiPad(bool p2HasFocus) => p2HasFocus ? 1 : 0;
+
+        // ------------------------------------------------ окна в половине
+
+        /// <summary>
+        /// Сдвиг окна обучения из шага (единицы холста во весь экран) — в половину:
+        /// та же доля половины. Ширина половины в её единицах W/(2s), высота H/s.
+        /// </summary>
+        public static (float x, float y) TutorialOffsetInHalf(float px, float py, float halfScale) =>
+            halfScale <= 0f ? (px, py) : (px / (2f * halfScale), py / halfScale);
+
+        /// <summary>На сколько сдвинуть отрезок [a0, a1], чтобы он целиком лёг в [h0 + pad, h1 − pad]; не влезает — 0.</summary>
+        public static float ClampShift(float a0, float a1, float h0, float h1, float pad)
+        {
+            if (a1 - a0 >= h1 - h0 - 2 * pad) return 0f;
+            if (a0 < h0 + pad) return h0 + pad - a0;
+            if (a1 > h1 - pad) return h1 - pad - a1;
+            return 0f;
+        }
+
+        // ------------------------------------------------ старт коопа
+
+        /// <summary>
+        /// Можно ли собирать кооп: ролик вступления позади, камеры не в переходе,
+        /// разговора нет, у причала появились кнопки (их нет до конца вступительного
+        /// разговора). У причала без кнопок ждать не дольше dockWaitLimit секунд.
+        /// </summary>
+        public static bool CoopStartReady(bool introPlayed, bool introPlaying, bool cameraBlending, bool dialogueRunning,
+                                          bool docked, bool dockShowPending, int dockButtons, float playingFor, float dockWaitLimit = 8f)
+        {
+            if (!introPlayed || introPlaying || cameraBlending || dialogueRunning) return false;
+            if (docked && playingFor < dockWaitLimit && (dockShowPending || dockButtons == 0)) return false;
+            return true;
+        }
+
+        /// <summary>Показать верхнюю панель P2 (компас, глаз): у P1 видна, у P2 нет, и у P2 не открыто окно.</summary>
+        public static bool TopPanelNeedsShow(bool p1Visible, bool p2Visible, bool p2WindowOpen) => p1Visible && !p2Visible && !p2WindowOpen;
+
+        // ------------------------------------------------ лодка 2
+
+        public enum Boat2Source { Saved = 0, CopyOfBoat1 = 1, NewBoat = 2 }
+
+        /// <summary>Откуда лодка 2: файл лодки 2 есть — из него; иначе по выбору «Из одиночной» (метка «новая лодка») — новая, иначе копия лодки 1.</summary>
+        public static Boat2Source Boat2From(bool savedFileLoads, bool newBoatMark) =>
+            savedFileLoads ? Boat2Source.Saved : newBoatMark ? Boat2Source.NewBoat : Boat2Source.CopyOfBoat1;
     }
 
     /// <summary>

@@ -114,7 +114,35 @@ namespace DredgeSplitScreen
                 finalizer: new HarmonyMethod(typeof(CoopEventSystems), nameof(UpdateFinalizer)));
         }
 
-        private static void UpdatePrefix(EventSystem __instance)
+        /// <summary>
+        /// Общий интерфейс (меню паузы) листает только тот, кто его открыл
+        /// (замечание владельца 2026-12-07: второй геймпад тоже ходил по меню паузы
+        /// P1 — вторая рамка выбора и вторая подсказка; а пока паузу держал P2,
+        /// меню слушало и геймпад P1). Пока фокус у P2, система событий P1 (она
+        /// ведёт общий интерфейс) слушает геймпад P2; пока игра на паузе, своя
+        /// система событий P2 не работает.
+        /// </summary>
+        public static void OnFocusChanged()
+        {
+            if (_m1 == null || _a1 == null || _a2 == null) return;
+            Apply(_m1, CoopRules.SharedUiPad(CoopInput.P2HasFocus) == 1 ? _a2 : _a1);
+        }
+
+        private static bool SharedUiOwnedElsewhere(EventSystem es)
+        {
+            if (!ReferenceEquals(es, P2)) return false;
+            var gm = GameManager.Instance;
+            return !CoopRules.OwnEventSystemRuns(1, gm != null && gm.IsPaused, CoopInput.P2HasFocus);
+        }
+
+        private static bool UpdatePrefix(EventSystem __instance)
+        {
+            bool skip = CoopBoat.IsActive && SharedUiOwnedElsewhere(__instance);
+            UpdatePrefixScope(__instance);
+            return !skip;
+        }
+
+        private static void UpdatePrefixScope(EventSystem __instance)
         {
             // Система событий каждого игрока — явно от его имени. Раньше у P1 область
             // была неявной: окна, открытые кнопками интерфейса P1 (карта, журнал…),

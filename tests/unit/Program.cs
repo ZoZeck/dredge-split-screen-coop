@@ -10,7 +10,7 @@ namespace DredgeSplitScreen
     /// Каждый метод с атрибутом [Test] — одна проверка правила, принятого
     /// владельцем. Запуск: tools/run-unit-tests.sh (код выхода 1 при провале).
     /// </summary>
-    internal static class Program
+    internal static partial class Program
     {
         [AttributeUsage(AttributeTargets.Method)] private sealed class Test : Attribute { }
 

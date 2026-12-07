@@ -406,10 +406,11 @@ namespace DredgeSplitScreen
             try
             {
                 var p1 = TopGroup(CoopSingletons.RawUi); var p2 = TopGroup(P2Ui);
-                if (p1 == null || p2 == null || p1.alpha < 0.5f || p2.alpha > 0.5f) return;
+                if (p1 == null || p2 == null) return;
                 ActionLayer layer;
                 using (CoopContext.As(Seat.P2)) layer = GameManager.Instance.Input.GetActiveActionLayer();
-                if (layer != ActionLayer.BASE && layer != ActionLayer.DOCKED) return;
+                if (!CoopRules.TopPanelNeedsShow(p1.alpha > 0.5f, p2.alpha > 0.5f,
+                        layer != ActionLayer.BASE && layer != ActionLayer.DOCKED)) return;
                 using (CoopContext.As(Seat.P2)) AccessTools.Method(typeof(UIController), "OnTopUIToggleRequested").Invoke(P2Ui, new object[] { true });
                 WinchCore.Log.Info("[SplitScreen] ui: P2 top panel (compass, panic eye) was hidden at start — shown");
             }

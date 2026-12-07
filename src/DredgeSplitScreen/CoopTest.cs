@@ -1345,6 +1345,11 @@ namespace DredgeSplitScreen
                         return false;
                     };
                     break;
+                case "p2freshboat":
+                    // лодка 2 — новая: без улучшений, корпус первого уровня
+                    c = () => CoopFields.ValueFor("Upgrades", Seat.P2) is List<string> ups && ups.Count == 0
+                              && CoopBoat.Secondary != null && GameManager.Instance.SaveData != null;
+                    break;
                 case "p1topui": c = () => CoopUi.TopVisible(Seat.P1); break;
                 case "p2topui": c = () => CoopUi.TopVisible(Seat.P2); break;
                 case "p1camhome": c = () => Vector3.Distance(CoopBoat.Cam1.transform.position, CoopBoat.Primary.transform.position) < 30f; break;

@@ -10,6 +10,8 @@ clicktext Из одиночной
 wait 2
 clicktext день 3
 wait 2
+clicktext Копия лодки 1
+wait 2
 click SaveSlotWindow/Container/Panel/SlotList/SaveSlot/LoadOrNewButton
 wait 2
 clicktext Вдвоём

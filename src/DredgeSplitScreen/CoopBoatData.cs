@@ -130,7 +130,7 @@ namespace DredgeSplitScreen
                 SavedDockId = null; SavedDockSlot = -1;
                 string path = SidecarPath(slot);
                 if (path != null && File.Exists(path) && TryLoad(path)) { }
-                else CreateFromP1(sd);
+                else CreateInitial(sd, slot);
                 _cachedFor = sd;
                 _cachedSlot = slot;
             }
@@ -159,6 +159,59 @@ namespace DredgeSplitScreen
         }
 
         // =============================================== первая лодка для P2
+
+        /// <summary>Первая лодка P2: копия лодки 1 или, если при «Из одиночной» выбрана «Новая лодка», — как в начале игры.</summary>
+        private static void CreateInitial(SaveData sd, int slot)
+        {
+            string mark = CoopSaves.IsCoop && slot >= 0 ? CoopSaves.P2NewBoatMark(slot) : null;
+            if (CoopRules.Boat2From(false, mark != null && File.Exists(mark)) == CoopRules.Boat2Source.NewBoat && CreateFresh(sd)) return;
+            CreateFromP1(sd);
+        }
+
+        /// <summary>
+        /// Новая лодка, как в начале игры (решение владельца 2026-12-07): трюм, трал,
+        /// корпус и переменные лодки — из шаблона новой игры (SaveDataTemplate, так же
+        /// создаёт сохранение SaveManager.CreateSaveData), без улучшений. Сетка трюма —
+        /// под корпус шаблона.
+        /// </summary>
+        private static bool CreateFresh(SaveData sd)
+        {
+            try
+            {
+                var cfg = GameManager.Instance.GameConfigData;
+                var fresh = new SaveData(cfg.SaveDataTemplate);
+                var swap = AccessTools.Method(typeof(SaveManager), "TrySwapBasicRodForPreorderRod");
+                try { swap?.Invoke(GameManager.Instance.SaveManager, new object[] { fresh }); } catch { }
+
+                var grids = Grids(fresh);
+                int tier = fresh.HullTier;
+                _inventory = grids.TryGetValue(GridKey.INVENTORY, out var inv) && inv != null ? (SerializableGrid)DeepCopy(inv) : null;
+                _trawl = grids.TryGetValue(GridKey.TRAWL_NET, out var tr) && tr != null ? (SerializableGrid)DeepCopy(tr) : null;
+                if (_inventory == null) { WinchCore.Log.Warn("[SplitScreen] boat data: new-game template has no inventory — copying boat 1 instead"); return false; }
+                InitGrid(_inventory, cfg.GetGridConfigForHullTier(tier));
+                if (_trawl != null) InitGrid(_trawl, cfg.GetGridConfigForKey(GridKey.TRAWL_NET));
+                _upgrades = new List<string>(Upgrades(fresh) ?? new List<string>());
+
+                _vars = new Dictionary<string, object>();
+                foreach (var key in BoatVarKeys())
+                    foreach (var name in VarDicts)
+                        if (AccessTools.Field(typeof(SaveData), name)?.GetValue(fresh) is System.Collections.IDictionary d && d.Contains(key))
+                        { _vars[key] = d[key]; break; }
+                // корпус — явно, даже если шаблон полагается на значение по умолчанию
+                var tierKey = ReadVarName("VAR_HULL_TIER_NAME");
+                if (!string.IsNullOrEmpty(tierKey) && !_vars.ContainsKey(tierKey)) _vars[tierKey] = tier;
+
+                AssignDistinctColour(sd);
+                WinchCore.Log.Info($"[SplitScreen] boat data: no saved P2 boat — new boat as at game start (hull tier {tier}, {SpatialItems(_inventory)?.Count ?? 0} items, {_upgrades.Count} upgrades)");
+                return true;
+            }
+            catch (Exception e)
+            {
+                WinchCore.Log.Warn($"[SplitScreen] boat data: new boat failed ({e.Message}) — copying boat 1 instead");
+                Clear();
+                return false;
+            }
+        }
 
         private static void CreateFromP1(SaveData sd)
         {
@@ -266,6 +319,9 @@ namespace DredgeSplitScreen
                 string path = SidecarPath(slot);
                 using (var fs = File.Create(path))
                     new BinaryFormatter().Serialize(fs, payload);
+                // Лодка 2 записана — метка «новая лодка» больше не нужна.
+                string mark = CoopSaves.P2NewBoatMark(slot);
+                if (File.Exists(mark)) File.Delete(mark);
 
                 _inventory = inv; _trawl = trawl; _upgrades = ups; _vars = vars;
                 WinchCore.Log.Info($"[SplitScreen] boat data: P2 boat saved to {Path.GetFileName(path)} ({Describe(Seat.P2)})");
@@ -570,7 +626,7 @@ namespace DredgeSplitScreen
             Clear();
             SavedDockId = null; SavedDockSlot = -1;
             string path = CoopSaves.P2Path(slot);
-            if (!(File.Exists(path) && TryLoad(path))) CreateFromP1(sd);
+            if (!(File.Exists(path) && TryLoad(path))) CreateInitial(sd, slot);
             var b2 = new Boat
             {
                 Inv = _inventory, Trawl = _trawl, Ups = _upgrades ?? new List<string>(), Vars = _vars ?? new Dictionary<string, object>(),

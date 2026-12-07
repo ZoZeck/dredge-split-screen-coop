@@ -39,8 +39,12 @@ namespace DredgeSplitScreen
                                              "Are you sure you want to quit?\n\nThe game saves only when both boats are docked.\n{0}. Last save: {1}.\nEverything since then will be lost.") },
             { CoopSaveRules.KeyQuitNoSave, ("Выйти без сохранения", "Quit without saving") },
             { CoopCopy.KeyButton, ("Из одиночной", "From single") },
-            { CoopCopy.KeyPick, ("Продолжить одиночную игру вдвоём\n\nВыберите одиночное сохранение. В кооп-слот попадёт его копия, само сохранение не изменится. Вторая лодка — копия первой без улова и сюжетных предметов.",
-                                 "Continue a single-player game together\n\nPick a single-player save. A copy goes into this co-op slot; the save itself is not changed. Boat 2 is a copy of boat 1 without catch or story items.") },
+            { CoopCopy.KeyPick, ("Продолжить одиночную игру вдвоём\n\nВыберите одиночное сохранение. В кооп-слот попадёт его копия, само сохранение не изменится.",
+                                 "Continue a single-player game together\n\nPick a single-player save. A copy goes into this co-op slot; the save itself is not changed.") },
+            { CoopCopy.KeyBoat, ("Лодка второго игрока\n\n«Копия лодки 1» — тот же корпус, улучшения и снаряжение. Трюм и трал пустые, сюжетных предметов и реликвий нет. Можно сразу плыть куда угодно.\n\n«Новая лодка» — как в начале игры: простой корпус и стартовое снаряжение. Улучшения покупаются заново у корабельщика за общие деньги.\n\nЛодка 2 появится у того же причала, на соседнем месте.",
+                                 "Boat of player 2\n\n“Copy of boat 1” — same hull, upgrades and equipment. Empty hold and trawl, no story items or relics. Can go anywhere right away.\n\n“New boat” — as at the start of the game: basic hull and starting equipment. Upgrades are bought again at the shipwright with shared money.\n\nBoat 2 appears at the same dock, in the next berth.") },
+            { CoopCopy.KeyBoatCopy, ("Копия лодки 1", "Copy of boat 1") },
+            { CoopCopy.KeyBoatNew, ("Новая лодка", "New boat") },
         };
 
         public static bool IsRussian()
