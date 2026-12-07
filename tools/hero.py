@@ -2,12 +2,13 @@
 
   python tools/hero.py <кадр.png> <выход.jpg>
 
-Шрифт — Bahnschrift (есть в Windows 10+).
+Шрифт — Impact (есть в Windows), как в трейлере.
 """
 import sys
 from PIL import Image, ImageDraw, ImageFilter, ImageFont
 
 FONT = 'C:/Windows/Fonts/bahnschrift.ttf'
+IMPACT = 'C:/Windows/Fonts/impact.ttf'
 W = 2400                    # ширина обложки
 CREAM = (250, 240, 226)
 SHADOW = (40, 22, 26)
@@ -50,14 +51,16 @@ def main(src, dst):
     h = round(W * shot.height / shot.width)
     base = shot.resize((W, h), Image.LANCZOS).convert('RGBA')
 
-    title, sub = font(150, 'Bold Condensed'), font(46, 'SemiBold SemiCondensed')
-    left, top = 120, 96
+    # Шрифт — Impact, как надписи SPLIT | SCREEN в трейлере
+    title = ImageFont.truetype(IMPACT, 168)
+    sub = ImageFont.truetype(IMPACT, 56)
+    left, top = 118, 80
 
     def text(d, fill):
-        th = spaced_left(d, (left, top), 'DREDGE', title, 26, fill)
-        y = top + th + 22
-        d.line([(left + 4, y), (left + 470, y)], fill=fill, width=3)
-        spaced_left(d, (left + 2, y + 18), 'SPLIT-SCREEN CO-OP', sub, 10, fill)
+        th = spaced_left(d, (left, top), 'DREDGE', title, 14, fill)
+        y = top + th + 18
+        d.line([(left + 4, y), (left + 510, y)], fill=fill, width=4)
+        spaced_left(d, (left + 2, y + 14), 'SPLIT-SCREEN CO-OP', sub, 6, fill)
 
     # лёгкое затемнение слева сверху — для читаемости, закат по центру не трогаем
     shade = layer(base.size, lambda d: d.ellipse([-500, -400, 1150, 560], fill=SHADOW + (95,)))
