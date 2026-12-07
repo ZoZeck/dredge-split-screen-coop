@@ -95,6 +95,20 @@ namespace DredgeSplitScreen
             var go = new GameObject("CoopPromptHalf_" + seat, typeof(RectTransform));
             var rt = (RectTransform)go.transform;
             rt.SetParent(parent, false);
+            SizeHalf(rt, parent, seat);
+            return rt;
+        }
+
+        /// <summary>Размер окна изменился — половины панели подсказок по новому размеру.</summary>
+        public static void Resize()
+        {
+            if (!(_origParent is RectTransform parent)) return;
+            if (_halfP1 != null) SizeHalf(_halfP1, parent, Seat.P1);
+            if (_halfP2 != null) SizeHalf(_halfP2, parent, Seat.P2);
+        }
+
+        private static void SizeHalf(RectTransform rt, RectTransform parent, Seat seat)
+        {
             var r = parent.rect;
             float halfW = r.width * 0.5f;
             float scale = Mathf.Min(1f, halfW / CoopUi.LayoutWidth);
@@ -103,7 +117,6 @@ namespace DredgeSplitScreen
             rt.sizeDelta = new Vector2(halfW / scale, r.height / scale);
             rt.anchoredPosition = Vector2.zero;
             rt.localScale = new Vector3(scale, scale, 1f);
-            return rt;
         }
 
         private static Seat? SeatOfSet(DredgePlayerActionSet set)

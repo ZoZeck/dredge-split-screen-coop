@@ -76,12 +76,8 @@ namespace DredgeSplitScreen
             catch (Exception e) { WinchCore.Log.Error($"[SplitScreen] tooltip setup failed: {e}"); }
         }
 
-        /// <summary>Контейнер половины на холсте подсказки: масштаб и область как у интерфейса половины.</summary>
-        private static Half MakeHalf(TooltipUI ui, Transform canvas, float anchorX)
+        private static void SizeHalf(RectTransform rt, Transform canvas, float anchorX)
         {
-            var go = new GameObject("CoopTooltipHalf", typeof(RectTransform));
-            var rt = (RectTransform)go.transform;
-            rt.SetParent(canvas, false);
             var canvasRect = ((RectTransform)canvas).rect;
             float s = CoopUi.HalfScale;
             float halfW = canvasRect.width * 0.5f;
@@ -90,6 +86,23 @@ namespace DredgeSplitScreen
             rt.sizeDelta = new Vector2(halfW / s, canvasRect.height / s);
             rt.anchoredPosition = Vector2.zero;
             rt.localScale = new Vector3(s, s, 1f);
+        }
+
+        /// <summary>Размер окна изменился — половины подсказок по новому размеру (после CoopUi).</summary>
+        public static void Resize()
+        {
+            for (int i = 0; i < Halves.Count; i++)
+                if (Halves[i].Container != null && Halves[i].Canvas != null)
+                    SizeHalf(Halves[i].Container, Halves[i].Canvas, i == 0 ? 0.25f : 0.75f);
+        }
+
+        /// <summary>Контейнер половины на холсте подсказки: масштаб и область как у интерфейса половины.</summary>
+        private static Half MakeHalf(TooltipUI ui, Transform canvas, float anchorX)
+        {
+            var go = new GameObject("CoopTooltipHalf", typeof(RectTransform));
+            var rt = (RectTransform)go.transform;
+            rt.SetParent(canvas, false);
+            SizeHalf(rt, canvas, anchorX);
             var children = new List<Transform>();
             for (int i = 0; i < canvas.childCount; i++)
             {

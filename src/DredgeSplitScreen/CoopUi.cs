@@ -331,6 +331,59 @@ namespace DredgeSplitScreen
         };
         private static readonly Dictionary<Transform, Vector3> Shrunk = new Dictionary<Transform, Vector3>();
 
+        /// <summary>Размер и масштаб «виртуального экрана» половины — по нынешнему размеру холста.</summary>
+        private static void SizeHalf(RectTransform rt, Transform canvas, Seat seat)
+        {
+            var canvasRect = ((RectTransform)canvas).rect;
+            float halfW = canvasRect.width * 0.5f;
+            float scale = Mathf.Min(1f, halfW / LayoutWidth);
+            rt.anchorMin = rt.anchorMax = new Vector2(seat == Seat.P1 ? 0.25f : 0.75f, 0.5f);
+            rt.pivot = new Vector2(0.5f, 0.5f);
+            rt.sizeDelta = new Vector2(halfW / scale, canvasRect.height / scale);
+            rt.anchoredPosition = Vector2.zero;
+            rt.localScale = new Vector3(scale, scale, 1f);
+        }
+
+        private static Vector2Int _laidOutFor;
+        private static float _relayoutAt = -1f;
+
+        /// <summary>
+        /// Размер окна изменился (игрок сменил разрешение или растянул окно) — разложить
+        /// половины заново: раскладка считается от пропорций холста, и со старой на
+        /// ультрашироком экране интерфейс стоял колонкой посередине половины (проверка
+        /// разрешений 2026-12-08). Пересчёт — через полсекунды после последнего изменения,
+        /// когда холсты уже приняли новый размер.
+        /// </summary>
+        private static void RelayoutOnResize()
+        {
+            if (Halves.Count < 2) { _laidOutFor = default; return; }
+            var cur = new Vector2Int(Screen.width, Screen.height);
+            if (_laidOutFor == default) { _laidOutFor = cur; return; }
+            if (cur != _laidOutFor)
+            {
+                _laidOutFor = cur;
+                _relayoutAt = Time.unscaledTime + 0.5f;
+                return;
+            }
+            if (_relayoutAt < 0f || Time.unscaledTime < _relayoutAt) return;
+            _relayoutAt = -1f;
+            try
+            {
+                CoopLayout.Teardown(immediate: true);
+                CoopUiScale.Teardown();
+                SizeHalf(Halves[0].Container as RectTransform, Halves[0].Canvas, Seat.P1);
+                SizeHalf(Halves[1].Container as RectTransform, Halves[1].Canvas, Seat.P2);
+                CoopUiScale.Layout(P1Canvas.transform);
+                CoopUiScale.Layout(P2Canvas.transform);
+                CoopLayout.Apply(Halves[0].Container as RectTransform, Seat.P1);
+                CoopLayout.Apply(Halves[1].Container as RectTransform, Seat.P2);
+                CoopTooltip.Resize();
+                CoopPrompts.Resize();
+                WinchCore.Log.Info($"[SplitScreen] layout: screen {cur.x}x{cur.y} — halves laid out again (interface, tooltips, prompts)");
+            }
+            catch (Exception e) { WinchCore.Log.Error($"[SplitScreen] layout: relayout failed: {e}"); }
+        }
+
         private static Half MakeHalf(Transform canvas, Seat seat)
         {
             // RectMask2D — обрезка по своей половине. Панели прячутся, уезжая
@@ -346,14 +399,7 @@ namespace DredgeSplitScreen
             // шириной LayoutWidth и той же пропорции высоты, уменьшенный
             // масштабом до размеров половины. Всё, что привязано к углам и
             // центру, остаётся на месте; текст мельче на (1 - масштаб).
-            var canvasRect = ((RectTransform)canvas).rect;
-            float halfW = canvasRect.width * 0.5f;
-            float scale = Mathf.Min(1f, halfW / LayoutWidth);
-            rt.anchorMin = rt.anchorMax = new Vector2(seat == Seat.P1 ? 0.25f : 0.75f, 0.5f);
-            rt.pivot = new Vector2(0.5f, 0.5f);
-            rt.sizeDelta = new Vector2(halfW / scale, canvasRect.height / scale);
-            rt.anchoredPosition = Vector2.zero;
-            rt.localScale = new Vector3(scale, scale, 1f);
+            SizeHalf(rt, canvas, seat);
 
             var children = new List<Transform>();
             for (int i = 0; i < canvas.childCount; i++)
@@ -399,7 +445,8 @@ namespace DredgeSplitScreen
 
         public static void Tick()
         {
-            if (!CoopBoat.IsActive || P2Ui == null) { _topCheckAt = -1f; return; }
+            if (!CoopBoat.IsActive || P2Ui == null) { _topCheckAt = -1f; _laidOutFor = default; return; }
+            RelayoutOnResize();
             if (_topCheckAt < 0f) { _topCheckAt = Time.unscaledTime + 1f; return; }
             if (_topCheckAt == float.MaxValue || Time.unscaledTime < _topCheckAt) return;
             _topCheckAt = float.MaxValue;

@@ -187,12 +187,15 @@ namespace DredgeSplitScreen
             return w;
         }
 
-        public static void Teardown()
+        /// <param name="immediate">Сразу, а не в конце кадра — для пересчёта раскладки
+        /// (CoopUi.RelayoutOnResize): Apply тут же повесит новые CanvasGroup и обёртки.</param>
+        public static void Teardown(bool immediate = false)
         {
+            void Kill(Object o) { if (o == null) return; if (immediate) Object.DestroyImmediate(o); else Object.Destroy(o); }
             CoopSaveBanner.Teardown();
-            if (_clock != null) Object.Destroy(_clock);
+            Kill(_clock);
             _clock = null;
-            foreach (var cg in Hidden) if (cg != null) Object.Destroy(cg);
+            foreach (var cg in Hidden) Kill(cg);
             Hidden.Clear();
             foreach (var m in Moves) if (m.T != null) m.T.anchoredPosition = m.Pos;
             Moves.Clear();
@@ -200,7 +203,7 @@ namespace DredgeSplitScreen
             {
                 var w = Wraps[i];
                 if (w.T != null && w.Parent != null) { w.T.SetParent(w.Parent, false); w.T.SetSiblingIndex(w.Sib); }
-                if (w.Wrapper != null) Object.Destroy(w.Wrapper.gameObject);
+                if (w.Wrapper != null) Kill(w.Wrapper.gameObject);
             }
             Wraps.Clear();
             for (int i = Order.Count - 1; i >= 0; i--) if (Order[i].Key != null) Order[i].Key.SetSiblingIndex(Order[i].Value);
