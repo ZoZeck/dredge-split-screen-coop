@@ -3,7 +3,8 @@
 # один запуск игры. Результат: local/uiexport-coop (JSON + спрайты),
 # local/screens-coop (снимки: фон без интерфейса bg-*.png и сверочный).
 cd "$(dirname "$0")/.."
-GAME="${DREDGE_DIR:-C:/Program Files (x86)/Steam/steamapps/common/DREDGE-2}"   # макеты — на второй копии, тесты — на основной
+. "$(dirname "${BASH_SOURCE[0]}")/env.sh"
+GAME="${DREDGE_DIR2:-$DREDGE_DIR}"   # макеты — на второй копии, тесты — на основной
 ONLY="${1:-}"
 SUITE="local/export-suite.txt"; mkdir -p local   # копия игры: DREDGE_DIR (по умолчанию DREDGE-2)
 : > "$SUITE"; first=1

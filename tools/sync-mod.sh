@@ -1,7 +1,8 @@
 #!/bin/bash
 # Скопировать собранный мод из основной копии игры в остальные (DREDGE-2 и т.п.).
 # Копия должна быть закрыта (файл мода занят, пока игра запущена).
-MAIN="${DREDGE_DIR:-C:/Program Files (x86)/Steam/steamapps/common/DREDGE}"
+. "$(dirname "${BASH_SOURCE[0]}")/env.sh"
+MAIN="$DREDGE_DIR"
 src="$MAIN/Mods/ZoZeck.DredgeSplitScreenCoop"
 for g in "$(dirname "$MAIN")"/DREDGE-*; do
   [ -d "$g/Mods/ZoZeck.DredgeSplitScreenCoop" ] || continue

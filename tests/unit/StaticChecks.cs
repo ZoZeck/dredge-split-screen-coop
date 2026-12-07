@@ -28,7 +28,9 @@ namespace DredgeSplitScreen
         private static ModuleDefinition Game()
         {
             if (_game != null) return _game;
-            string dir = Environment.GetEnvironmentVariable("DREDGE_MANAGED") ?? "C:/Program Files (x86)/Steam/steamapps/common/DREDGE/DREDGE_Data/Managed";
+            string game = Environment.GetEnvironmentVariable("DREDGE_DIR");
+            string dir = Environment.GetEnvironmentVariable("DREDGE_MANAGED")
+                         ?? (game != null ? Path.Combine(game, "DREDGE_Data", "Managed") : throw new Exception("не задан DREDGE_DIR — папка игры (или DREDGE_MANAGED)"));
             string path = Path.Combine(dir, "Assembly-CSharp.dll");
             if (!File.Exists(path)) throw new Exception($"нет DLL игры: {path} (задайте DREDGE_MANAGED)");
             var resolver = new DefaultAssemblyResolver();

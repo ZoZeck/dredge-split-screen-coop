@@ -9,7 +9,8 @@
 # -dssaves <папка>: сохранения игрока автотесты не трогают.
 SC="$1"; TO="${2:-240}"
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
-GAME="${DREDGE_DIR:-C:/Program Files (x86)/Steam/steamapps/common/DREDGE}"
+. "$(dirname "${BASH_SOURCE[0]}")/env.sh"
+GAME="$DREDGE_DIR"
 NAME=$(basename "$GAME")
 WINEXE=$(cygpath -w "$GAME/DREDGE.exe" 2>/dev/null || echo "$GAME/DREDGE.exe")
 LOCK="$ROOT/local/lock-$NAME"

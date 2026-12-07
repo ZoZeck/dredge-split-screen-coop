@@ -8,8 +8,9 @@
 # DREDGE_DIR2=none — только одна копия игры.
 # Старый способ (по запуску игры на сценарий): tools/run-all-tests-separate.sh.
 cd "$(dirname "$0")/.."
-MAIN="${DREDGE_DIR:-C:/Program Files (x86)/Steam/steamapps/common/DREDGE}"
-SECOND="${DREDGE_DIR2:-C:/Program Files (x86)/Steam/steamapps/common/DREDGE-2}"
+. "$(dirname "${BASH_SOURCE[0]}")/env.sh"
+MAIN="$DREDGE_DIR"
+SECOND="${DREDGE_DIR2:-none}"
 FILTERS=("$@")   # части имён сценариев: tools/run-all-tests.sh 04 06 18
 fail=0
 

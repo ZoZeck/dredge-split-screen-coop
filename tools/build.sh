@@ -1,8 +1,8 @@
 #!/bin/bash
-# Тестовая сборка мода (-c Test: с автотестами и отладочными клавишами) прямо в папку модов игры (DREDGE_DIR, по умолчанию Steam на Z:)
+# Тестовая сборка мода (-c Test: с автотестами и отладочными клавишами) прямо в папку модов игры (DREDGE_DIR, см. tools/env.sh)
 # и копия в остальные копии игры для параллельных тестов (DREDGE-2 и т.п.).
 set -e
-DREDGE_DIR="${DREDGE_DIR:-C:/Program Files (x86)/Steam/steamapps/common/DREDGE}"
+. "$(dirname "${BASH_SOURCE[0]}")/env.sh"
 cd "$(dirname "$0")/.."
 dotnet build src/DredgeSplitScreen -c Test -o "$DREDGE_DIR/Mods/ZoZeck.DredgeSplitScreenCoop"
 for g in "$(dirname "$DREDGE_DIR")"/DREDGE-*; do

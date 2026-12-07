@@ -5,7 +5,8 @@
 # DS_FIXTURE, по умолчанию tests/fixtures/saves); сохранения игрока не трогаются.
 SC="$1"
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
-GAME="${DREDGE_DIR:-C:/Program Files (x86)/Steam/steamapps/common/DREDGE-2}"
+. "$(dirname "${BASH_SOURCE[0]}")/env.sh"
+GAME="${DREDGE_DIR2:-$DREDGE_DIR}"
 NAME=$(basename "$GAME")
 WINEXE=$(cygpath -w "$GAME/DREDGE.exe" 2>/dev/null || echo "$GAME/DREDGE.exe")
 powershell.exe -NoProfile -Command "Get-Process -Name DREDGE -ErrorAction SilentlyContinue | Where-Object { \$_.Path -eq '$WINEXE' } | Stop-Process -Force" >/dev/null 2>&1

@@ -2,7 +2,8 @@
 # Прогон всех регрессионных сценариев (tests/regression/*.txt) — по запуску игры на сценарий (медленно, ~2 мин на сценарий).
 # Итог: строки EXPECT PASS/FAIL каждого сценария, ошибки Unity; код выхода 1, если что-то не прошло.
 cd "$(dirname "$0")/.."
-GAME="${DREDGE_DIR:-C:/Program Files (x86)/Steam/steamapps/common/DREDGE}"
+. "$(dirname "${BASH_SOURCE[0]}")/env.sh"
+GAME="$DREDGE_DIR"
 fail=0
 for sc in tests/regression/*.txt; do
   echo "=== $(basename "$sc")"

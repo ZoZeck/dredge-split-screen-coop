@@ -2,7 +2,8 @@
 # live.sh [секунд] "команда1" "команда2" … — подать команды в живую игру и через N секунд (по умолчанию 3)
 # показать новые строки теста из журнала. Без команд — только показать новое.
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
-GAME="${DREDGE_DIR:-C:/Program Files (x86)/Steam/steamapps/common/DREDGE-2}"
+. "$(dirname "${BASH_SOURCE[0]}")/env.sh"
+GAME="${DREDGE_DIR2:-$DREDGE_DIR}"
 NAME=$(basename "$GAME")
 WAIT=3
 if [[ "$1" =~ ^[0-9.]+$ ]]; then WAIT="$1"; shift; fi
