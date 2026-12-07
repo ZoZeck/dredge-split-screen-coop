@@ -103,6 +103,18 @@ namespace DredgeSplitScreen
         private static Vector3 _driveTarget;
         private static float _driveUntil = -1f;
 
+        // живой режим: команды из live.txt в папке мода, пока не придёт «end»
+        private static bool _live;
+        private static float _nextLivePoll;
+
+        /// <summary>Автопилот лодки, не блокирующий сценарий: у каждого игрока свой (команда go).</summary>
+        private sealed class Nav { public VirtualGamepad Pad; public Player Boat; public Vector3 Target; public float Until = -1f; public string Label; public float Radius = 6f; public Vector3 LastPos; public float LastMoveAt; public float ReverseUntil; public float NextLog; }
+        private static readonly Nav[] Navs = { new Nav(), new Nav() };
+
+        // talk: пока у игрока идёт разговор — жать A (продолжить / первый вариант)
+        private static readonly float[] TalkUntil = { -1f, -1f };
+        private static readonly float[] TalkNext = { 0f, 0f };
+
         public static int UnityErrors { get; private set; }
         private static readonly HashSet<string> SeenErrors = new HashSet<string>();
 
@@ -201,6 +213,11 @@ namespace DredgeSplitScreen
 
             AutoFish(Seat.P1, now);
             AutoFish(Seat.P2, now);
+            NavStep(Navs[0], now);
+            NavStep(Navs[1], now);
+            TalkStep(0, now);
+            TalkStep(1, now);
+            PollLive(now);
 
             if (_driveUntil > 0f) { DriveStep(now); return; }
             if (_waitCond != null)
@@ -225,7 +242,7 @@ namespace DredgeSplitScreen
                 try { Exec(cmd); }
                 catch (Exception e) { WinchCore.Log.Error($"[SplitScreen] TEST command \"{cmd}\" failed: {e.Message}"); }
             }
-            if (_line >= Script.Count && _waitUntil <= now && _driveUntil < 0f && _waitCond == null && Script.Count > 0)
+            if (!_live && _line >= Script.Count && _waitUntil <= now && _driveUntil < 0f && _waitCond == null && Script.Count > 0)
             {
                 WinchCore.Log.Info($"[SplitScreen] TEST: script finished, unity errors={UnityErrors}, expect pass={ExpectPass} fail={ExpectFail}");
                 Script.Clear();
@@ -641,6 +658,152 @@ namespace DredgeSplitScreen
                                 if (_snap.TryGetValue(kv.Key, out var old) && old != kv.Value && n++ < 120) sb.Append($" ||{kv.Key}: {old} -> {kv.Value}");
                             WinchCore.Log.Info($"[SplitScreen] TEST SNAPDIFF {n}" + sb);
                         }
+                    }
+                    break;
+                case "movefar":
+                    {
+                        // movefar p2 600: перенести лодку игрока к ближайшей точке лова, что не ближе 600 м от другой лодки
+                        var me = a[1] == "p2" ? CoopBoat.Secondary : CoopBoat.Primary;
+                        var other = a[1] == "p2" ? CoopBoat.Primary : CoopBoat.Secondary;
+                        float min = F(a[2]);
+                        var poi = Object.FindObjectsOfType<HarvestPOI>(true)
+                            .Where(h => h != null && Vector3.Distance(h.transform.position, other.transform.position) >= min)
+                            .OrderBy(h => Vector3.Distance(h.transform.position, other.transform.position)).FirstOrDefault();
+                        if (poi == null) { WinchCore.Log.Warn($"[SplitScreen] TEST movefar: no POI {min} m away"); break; }
+                        var to = poi.transform.position + new Vector3(6f, 0f, 6f);
+                        MoveBoat(me, new Vector3(to.x, me.transform.position.y, to.z));
+                        WinchCore.Log.Info($"[SplitScreen] TEST movefar {a[1]} -> \"{poi.name}\" {Vector3.Distance(me.transform.position, other.transform.position):F0} m from the other boat");
+                    }
+                    break;
+                case "movenear":
+                    {
+                        // movenear p2 DSLittleMonsterSpawner 15: перенести лодку к первому объекту этого типа, на 15 м в сторону
+                        var me = a[1] == "p2" ? CoopBoat.Secondary : CoopBoat.Primary;
+                        var tt = AccessTools.TypeByName(a[2]);
+                        var target = tt == null ? null : Object.FindObjectsOfType(tt, true).OfType<Component>().FirstOrDefault();
+                        if (target == null) { WinchCore.Log.Warn($"[SplitScreen] TEST movenear: no {a[2]}"); break; }
+                        float off = a.Length > 3 ? F(a[3]) : 10f;
+                        var to = target.transform.position + new Vector3(off, 0f, 0f);
+                        MoveBoat(me, new Vector3(to.x, me.transform.position.y, to.z));
+                        WinchCore.Log.Info($"[SplitScreen] TEST movenear {a[1]} -> {a[2]} \"{target.name}\" at {target.transform.position}");
+                    }
+                    break;
+                case "dsdiag":
+                    foreach (var m in Object.FindObjectsOfType<DSLittleMonster>())
+                    {
+                        var pl = AccessTools.Field(typeof(DSLittleMonster), "player").GetValue(m) as Player;
+                        var det = AccessTools.Field(typeof(DSLittleMonster), "playerDetectTransform").GetValue(m) as Transform;
+                        var st = AccessTools.Field(typeof(DSLittleMonster), "currentState").GetValue(m);
+                        object F_(string n) => AccessTools.Field(typeof(DSLittleMonster), n).GetValue(m);
+                        var home = F_("homeAnchor") as Transform;
+                        float homeToDet = home != null && det != null ? Vector3.Distance(home.position, det.position) : -1f;
+                        string ray = "?";
+                        if (det != null)
+                        {
+                            var dir = (det.position - m.transform.position).normalized;
+                            int mask = (LayerMask)F_("layerMask");
+                            ray = Physics.Raycast(m.transform.position, dir, out var hit, (float)F_("viewDistance"), mask) ? $"{hit.transform.name}[{hit.transform.tag}]" : "miss";
+                        }
+                        WinchCore.Log.Info($"[SplitScreen] TEST ds \"{m.name}\" state={st} mode={F_("currentGameMode")} supp={F_("suppressionTimer")} player={(pl == CoopBoat.Secondary ? "P2" : pl == CoopBoat.Primary ? "P1" : "?")} detect={(det == null ? "null" : det.IsChildOf(CoopBoat.Secondary.transform) ? "P2" : det.IsChildOf(CoopBoat.Primary.transform) ? "P1" : det.name)} homeToDet={homeToDet:F0}/max {F_("maxRange")} view={F_("viewDistance")} ray={ray} dP1={Vector3.Distance(m.transform.position, CoopBoat.Primary.transform.position):F0} dP2={Vector3.Distance(m.transform.position, CoopBoat.Secondary.transform.position):F0}");
+                    }
+                    break;
+                case "live":
+                    // live: дальше команды берутся из live.txt в папке мода (дописываются в конец сценария), до «end»
+                    _live = true;
+                    WinchCore.Log.Info("[SplitScreen] TEST live: reading commands from live.txt");
+                    break;
+                case "end":
+                    _live = false;
+                    break;
+                case "go":
+                    {
+                        // go p2 x z [сек] | go p2 poi [сек] | go p2 dock [сек] — автопилот, не ждёт: сценарий идёт дальше
+                        var nav = Navs[a[1] == "p2" ? 1 : 0];
+                        var other = Navs[a[1] == "p2" ? 0 : 1];
+                        if (other.Boat == null) other.Boat = a[1] == "p2" ? (CoopBoat.Primary ?? GameManager.Instance.Player) : CoopBoat.Secondary;
+                        nav.Pad = Pad(a[1]);
+                        nav.Boat = a[1] == "p2" ? CoopBoat.Secondary : (CoopBoat.Primary ?? GameManager.Instance.Player);
+                        if (nav.Boat == null) break;
+                        float tmo = 120f;
+                        if (a[2] == "poi" || a[2] == "dock")
+                        {
+                            Component best = null; float bd = float.MaxValue;
+                            var pool = a[2] == "poi"
+                                ? Object.FindObjectsOfType<HarvestPOI>().Where(h => h != null && h.isActiveAndEnabled
+                                      && !h.IsDredgePOI && !h.IsCrabPotPOI && h.Stock >= 1f   // рыба на удочку
+                                      && CanFishHere(a[1] == "p2" ? Seat.P2 : Seat.P1, h)      // снасти игрока подходят, время подходит
+                                      && Vector3.Distance(h.transform.position, nav.Boat.transform.position) > 8f
+                                      // не туда, куда идёт или где стоит напарник: две лодки на одной точке мешают друг другу
+                                      && !(other.Until > 0f && Vector3.Distance(h.transform.position, other.Target) < 20f)
+                                      && !(other.Boat != null && Vector3.Distance(h.transform.position, other.Boat.transform.position) < 20f)).Cast<Component>()
+                                : Object.FindObjectsOfType<DockPOI>().Cast<Component>();
+                            foreach (var c0 in pool) { float d = Vector3.Distance(c0.transform.position, nav.Boat.transform.position); if (d < bd) { bd = d; best = c0; } }
+                            if (best == null) { WinchCore.Log.Warn($"[SplitScreen] TEST go: no {a[2]}"); break; }
+                            nav.Target = best.transform.position; nav.Label = best.name; nav.Radius = a[2] == "poi" ? 2.5f : 6f;
+                            if (a.Length > 3) tmo = F(a[3]);
+                        }
+                        else { nav.Target = new Vector3(F(a[2]), 0f, F(a[3])); nav.Label = $"({a[2]},{a[3]})"; nav.Radius = 6f; if (a.Length > 4) tmo = F(a[4]); }
+                        nav.Until = Time.unscaledTime + tmo;
+                        nav.LastPos = nav.Boat.transform.position; nav.LastMoveAt = Time.unscaledTime; nav.ReverseUntil = 0f;
+                        WinchCore.Log.Info($"[SplitScreen] TEST go {a[1]} -> {nav.Label}, {Vector3.Distance(nav.Target, nav.Boat.transform.position):F0} m");
+                    }
+                    break;
+                case "talk":
+                    {
+                        // talk p1 [сек]: пока у игрока идёт разговор — жать A раз в 1,2 с (не ждёт)
+                        int ti = a[1] == "p2" ? 1 : 0;
+                        TalkUntil[ti] = Time.unscaledTime + (a.Length > 2 ? F(a[2]) : 90f);
+                        TalkNext[ti] = Time.unscaledTime + 0.5f;
+                    }
+                    break;
+                case "pois":
+                    {
+                        // pois p2 [n]: ближайшие точки лова, подходящие снастям игрока, с координатами
+                        var seat = a[1] == "p2" ? Seat.P2 : Seat.P1;
+                        var boat = seat == Seat.P2 ? CoopBoat.Secondary : (CoopBoat.Primary ?? GameManager.Instance.Player);
+                        int n = a.Length > 2 ? int.Parse(a[2]) : 6;
+                        var list = Object.FindObjectsOfType<HarvestPOI>().Where(h => h != null && h.isActiveAndEnabled && !h.IsDredgePOI && !h.IsCrabPotPOI && h.Stock >= 1f && CanFishHere(seat, h))
+                            .OrderBy(h => Vector3.Distance(h.transform.position, boat.transform.position)).Take(n)
+                            .Select(h => $"{h.name} at ({h.transform.position.x:F0},{h.transform.position.z:F0}) {Vector3.Distance(h.transform.position, boat.transform.position):F0} m");
+                        WinchCore.Log.Info($"[SplitScreen] TEST pois {a[1]}: " + string.Join(" | ", list));
+                    }
+                    break;
+                case "interactdiag":
+                    foreach (var seat in new[] { Seat.P1, Seat.P2 })
+                    {
+                        var ip = CoopInteractPoint.For(seat);
+                        if (ip == null) { WinchCore.Log.Info($"[SplitScreen] TEST interact {seat}: none"); continue; }
+                        var poi = AccessTools.Field(typeof(InteractPointUI), "currentPOI").GetValue(ip) as POI;
+                        var cont = AccessTools.Field(typeof(InteractPointUI), "container").GetValue(ip) as GameObject;
+                        var sr = ip.GetComponentsInChildren<SpriteRenderer>(true);
+                        WinchCore.Log.Info($"[SplitScreen] TEST interact {seat}: go={ip.gameObject.activeInHierarchy} container={(cont != null && cont.activeInHierarchy)} poi={(poi == null ? "-" : poi.name)} pos={ip.transform.position} sprites=[{string.Join(",", sr.Select(r => $"{r.name}:{r.gameObject.activeInHierarchy}/L{r.gameObject.layer}/{(r.sprite == null ? "-" : r.sprite.name)}"))}]");
+                    }
+                    break;
+                case "tooltipdiag":
+                    foreach (var tu in new[] { CoopTooltip.P1, CoopTooltip.P2 })
+                    {
+                        if (tu == null) continue;
+                        var area = AccessTools.Field(typeof(TooltipUI), "tooltipShowArea").GetValue(tu) as RectTransform;
+                        var cur = AccessTools.Field(typeof(TooltipUI), "cachedCursorRef").GetValue(tu) as RectTransform;
+                        var cont = AccessTools.Field(typeof(TooltipUI), "containerRect").GetValue(tu) as RectTransform;
+                        var c4 = new Vector3[4]; area?.GetWorldCorners(c4);
+                        var k4 = new Vector3[4]; cont?.GetWorldCorners(k4);
+                        WinchCore.Log.Info($"[SplitScreen] TEST tooltip {CoopContext.OwnerOf(tu)}: area x={c4[0].x:F0}..{c4[2].x:F0} cursor={(cur == null ? "null" : cur.name + " x=" + cur.position.x.ToString("F0"))} box x={k4[0].x:F0}..{k4[2].x:F0} pivot={cont?.pivot} lastSplit={CoopTooltip.LastSplit:F0}");
+                    }
+                    break;
+                case "stop":
+                    { var nav = Navs[a[1] == "p2" ? 1 : 0]; if (nav.Pad != null) nav.Pad.StickL = Vector2.zero; nav.Until = -1f; }
+                    break;
+                case "status":
+                    WinchCore.Log.Info("[SplitScreen] TEST STATUS " + LiveStatus());
+                    break;
+                case "moveby":
+                    {
+                        // moveby p2 800 0: сдвинуть лодку игрока на (dx, dz) от её места
+                        var me = a[1] == "p2" ? CoopBoat.Secondary : CoopBoat.Primary;
+                        var at = me.transform.position;
+                        MoveBoat(me, new Vector3(at.x + F(a[2]), at.y, at.z + F(a[3])));
+                        WinchCore.Log.Info($"[SplitScreen] TEST moveby {a[1]} -> {me.transform.position}");
                     }
                     break;
                 case "moveto":
@@ -1265,7 +1428,6 @@ namespace DredgeSplitScreen
                 case "p1nomap": c = () => !Expect.MapShowing(Seat.P1); break;
                 case "p1mapscrim": c = () => Expect.MapScrimCoversHalf(Seat.P1); break;
                 case "p2mapscrim": c = () => Expect.MapScrimCoversHalf(Seat.P2); break;
-                case "p2nomap": c = () => !Expect.MapShowing(Seat.P2); break;
                 case "p1tooltip": c = () => Expect.TooltipShowing(CoopTooltip.P1); break;
                 case "p2tooltip": c = () => Expect.TooltipShowing(CoopTooltip.P2); break;
                 case "p1tooltipclear": c = () => Expect.TooltipClearOfCursor(CoopTooltip.P1); break;
@@ -1350,6 +1512,25 @@ namespace DredgeSplitScreen
                     c = () => CoopFields.ValueFor("Upgrades", Seat.P2) is List<string> ups && ups.Count == 0
                               && CoopBoat.Secondary != null && GameManager.Instance.SaveData != null;
                     break;
+                case "p2nomap": c = () => !Expect.MapShowing(Seat.P2); break;
+                case "p1nowindows": c = () => Expect.NoWindows(Seat.P1); break;
+                case "p2nowindows": c = () => Expect.NoWindows(Seat.P2); break;
+                case "p1noframestale": c = () => !Expect.FrameStale(CoopFocus.P1); break;
+                case "p2noframestale": c = () => !Expect.FrameStale(CoopFocus.P2); break;
+                case "p2dstarget":
+                    // огненная рыба Хребта нацелена на лодку P2: поле игрока и точка обзора — P2 (замечание 27)
+                    c = () => Object.FindObjectsOfType<DSLittleMonster>().Any(m =>
+                        AccessTools.Field(typeof(DSLittleMonster), "player").GetValue(m) as Player == CoopBoat.Secondary &&
+                        AccessTools.Field(typeof(DSLittleMonster), "playerDetectTransform").GetValue(m) is Transform t && t != null && t.IsChildOf(CoopBoat.Secondary.transform));
+                    break;
+                case "p1dsattached": c = () => { using (CoopContext.As(Seat.P1)) return GameManager.Instance.PlayerStats != null && GameManager.Instance.PlayerStats.AttachedMonsterCount > 0; }; break;
+                case "p2dsattached": c = () => CoopBoatData.P2Stats != null && CoopBoatData.P2Stats.AttachedMonsterCount > 0; break;
+                case "p2poiparticles": c = () => Expect.PoiParticles(CoopBoat.Secondary, LogOnce); break;
+                case "interactsplit": c = () => Expect.InteractSplit(LogOnce); break;
+                case "bannerp2": c = () => CoopBanners.Last.StartsWith("P2"); break;
+                case "p1poiparticles": c = () => Expect.PoiParticles(CoopBoat.Primary, LogOnce); break;
+                case "p1nearvisible": c = () => Expect.NearVisible(CoopBoat.Primary, LogOnce); break;
+                case "p2nearvisible": c = () => Expect.NearVisible(CoopBoat.Secondary, LogOnce); break;
                 case "p1topui": c = () => CoopUi.TopVisible(Seat.P1); break;
                 case "p2topui": c = () => CoopUi.TopVisible(Seat.P2); break;
                 case "p1camhome": c = () => Vector3.Distance(CoopBoat.Cam1.transform.position, CoopBoat.Primary.transform.position) < 30f; break;
@@ -1881,6 +2062,150 @@ namespace DredgeSplitScreen
                 timeout = F(a[5]);
             }
             _driveUntil = Time.unscaledTime + timeout;
+        }
+
+        private static bool CanFishHere(Seat seat, HarvestPOI h)
+        {
+            try
+            {
+                using (CoopContext.As(seat))
+                {
+                    var hv = h.Harvestable;
+                    return hv != null && h.IsHarvestable == HarvestQueryEnum.VALID &&
+                           GameManager.Instance.PlayerStats.GetHasEquipmentForHarvestType(hv.GetHarvestType(), hv.GetIsAdvancedHarvestType());
+                }
+            }
+            catch { return false; }
+        }
+
+        private static void NavStep(Nav nav, float now)
+        {
+            if (nav.Until < 0f || nav.Boat == null || nav.Pad == null) return;
+            var to = nav.Target - nav.Boat.transform.position; to.y = 0f;
+            float dist = to.magnitude;
+            bool timeout = now > nav.Until;
+            if (dist < nav.Radius || timeout)
+            {
+                nav.Pad.StickL = Vector2.zero;
+                nav.Until = -1f;
+                WinchCore.Log.Info($"[SplitScreen] TEST go done {(nav == Navs[1] ? "p2" : "p1")} -> {nav.Label}: {dist:F0} m left{(timeout && dist >= nav.Radius ? " (timeout)" : "")}");
+                return;
+            }
+            var fwd = nav.Boat.transform.forward; fwd.y = 0f;
+            // Тупик: 2 с почти без движения — сдать назад с поворотом 1,5 с.
+            var here = nav.Boat.transform.position;
+            if (Vector3.Distance(here, nav.LastPos) > 1f) { nav.LastPos = here; nav.LastMoveAt = now; }
+            if (now < nav.ReverseUntil) { nav.Pad.StickL = new Vector2(Vector3.SignedAngle(fwd, to, Vector3.up) > 0 ? -1f : 1f, -1f); return; }
+            if (now - nav.LastMoveAt > 2f)
+            {
+                nav.ReverseUntil = now + 1.5f; nav.LastMoveAt = now + 1.5f;
+                WinchCore.Log.Info($"[SplitScreen] TEST go {(nav == Navs[1] ? "p2" : "p1")}: stuck, backing off");
+                return;
+            }
+            // Объезд: из направлений вокруг курса на цель берётся то, что свободно дальше
+            // всех (берег, камни, причал, другая лодка), с предпочтением ближе к цели.
+            Vector3 want = to.normalized;
+            Vector3 origin = nav.Boat.transform.position + Vector3.up * 1.2f;
+            float bestScore = float.MinValue; Vector3 bestDir = want; float aheadFree = 99f;
+            foreach (float off in new[] { 0f, -25f, 25f, -50f, 50f, -80f, 80f, -115f, 115f })
+            {
+                var dir = Quaternion.Euler(0f, off, 0f) * want;
+                float free = FreeDistance(nav.Boat, origin, dir, 18f);
+                if (off == 0f) aheadFree = free;
+                float score = Mathf.Min(free, dist) - Mathf.Abs(off) * 0.06f;
+                if (score > bestScore) { bestScore = score; bestDir = dir; }
+            }
+            if (now > nav.NextLog) { nav.NextLog = now + 3f; WinchCore.Log.Info($"[SplitScreen] TEST go {(nav == Navs[1] ? "p2" : "p1")}: {dist:F0} m to go, ahead free {aheadFree:F0} m, turning {Vector3.SignedAngle(want, bestDir, Vector3.up):F0}°"); }
+            float angle = Vector3.SignedAngle(fwd, bestDir, Vector3.up);
+            float steer = Mathf.Clamp(angle / 40f, -1f, 1f);
+            float thrust = Mathf.Abs(angle) < 50f ? Mathf.Clamp01(dist / 15f) * 0.9f + 0.1f : 0.25f;
+            if (aheadFree < 8f && FreeDistance(nav.Boat, origin, fwd.normalized, 8f) < 5f) thrust = Mathf.Min(thrust, 0.2f);   // упёрлись — тихо
+            nav.Pad.StickL = new Vector2(steer, thrust);
+        }
+
+        /// <summary>Сколько метров свободно по направлению (луч чуть выше воды и два боковых, мимо своей лодки и триггеров).</summary>
+        private static float FreeDistance(Player boat, Vector3 origin, Vector3 dir, float max)
+        {
+            float best = max;
+            var side = Vector3.Cross(Vector3.up, dir).normalized * 1.6f;
+            foreach (var o in new[] { origin, origin + side, origin - side })
+                foreach (var hit in Physics.RaycastAll(o, dir, max, ~0, QueryTriggerInteraction.Ignore))
+                {
+                    if (hit.collider == null || hit.collider.transform.IsChildOf(boat.transform)) continue;
+                    var rb = hit.collider.attachedRigidbody;
+                    if (rb != null && boat.Controller != null && rb.gameObject == boat.Controller.gameObject) continue;   // свой корпус
+                    if (rb != null && rb.GetComponentInParent<Player>() == boat) continue;
+                    if (hit.distance < best) best = hit.distance;
+                }
+            return best;
+        }
+
+        private static void TalkStep(int i, float now)
+        {
+            if (TalkUntil[i] < 0f || now < TalkNext[i]) return;
+            TalkNext[i] = now + 1.2f;
+            bool running;
+            using (CoopContext.As(i == 1 ? Seat.P2 : Seat.P1))
+                running = GameManager.Instance.DialogueRunner != null && GameManager.Instance.DialogueRunner.IsDialogueRunning;
+            string who = i == 1 ? "p2" : "p1";
+            if (!running || now > TalkUntil[i])
+            {
+                TalkUntil[i] = -1f;
+                WinchCore.Log.Info($"[SplitScreen] TEST talk {who}: {(running ? "time is up" : "dialogue over")}");
+                return;
+            }
+            Pad(who)?.Set(InputControlType.Action1, true);
+            ReleaseAt[who + ":" + InputControlType.Action1] = now + 0.15f;
+        }
+
+        private static void PollLive(float now)
+        {
+            if (!_live || now < _nextLivePoll) return;
+            _nextLivePoll = now + 0.25f;
+            try
+            {
+                string path = Path.Combine(Path.GetDirectoryName(typeof(CoopTest).Assembly.Location) ?? ".", "live.txt");
+                if (!File.Exists(path)) return;
+                var lines = File.ReadAllLines(path);
+                File.Delete(path);
+                foreach (var raw in lines) { var l = raw.Trim(); if (l.Length > 0 && !l.StartsWith("#")) Script.Add(l); }
+            }
+            catch (Exception e) { WinchCore.Log.Warn($"[SplitScreen] TEST live: {e.Message}"); }
+        }
+
+        /// <summary>Сводка для живой игры: время, деньги, обе лодки, задания.</summary>
+        private static string LiveStatus()
+        {
+            var sb = new StringBuilder();
+            var gm = GameManager.Instance;
+            try { sb.Append($"day={gm.Time.Day} time={gm.Time.Time:F3} funds={gm.SaveData.Funds:F2} paused={gm.IsPaused}"); } catch { }
+            foreach (var seat in new[] { Seat.P1, Seat.P2 })
+            {
+                var b = seat == Seat.P2 ? CoopBoat.Secondary : (CoopBoat.Primary ?? gm.Player);
+                if (b == null) continue;
+                using (CoopContext.As(seat))
+                {
+                    sb.Append($"\n  {seat}: pos=({b.transform.position.x:F0},{b.transform.position.z:F0}) docked={b.IsDocked}{(b.IsDocked && b.CurrentDock != null ? " at " + b.CurrentDock.name : "")}");
+                    try { sb.Append($" layer={gm.Input.GetActiveActionLayer()} windows=[{string.Join(",", gm.UI.ShowingWindowTypes)}]"); } catch { }
+                    try { sb.Append($" moveAllowed={b.Controller.IsMovementAllowed}"); } catch { }
+                    try { sb.Append($" dialogue={(gm.DialogueRunner != null && gm.DialogueRunner.IsDialogueRunning ? gm.DialogueRunner.CurrentNodeName : "-")}"); } catch { }
+                    try
+                    {
+                        var items = gm.SaveData.Inventory?.spatialItems;
+                        if (items != null) sb.Append($" hold=[{string.Join(",", items.Select(i => i.id))}]");
+                    }
+                    catch { }
+                }
+            }
+            try
+            {
+                foreach (var st in new[] { QuestState.STARTED, QuestState.OFFERED })
+                    foreach (var q in gm.QuestManager.GetQuestsByState(st))
+                        sb.Append($"\n  quest {q.id} {st} step={q.activeStepId}{(q.hasUnseenUpdate ? " (new)" : "")}");
+                sb.Append($"\n  quest done: {string.Join(", ", gm.QuestManager.GetQuestsByState(QuestState.COMPLETED).Select(q => q.id))}");
+            }
+            catch { }
+            return sb.ToString();
         }
 
         private static void DriveStep(float now)

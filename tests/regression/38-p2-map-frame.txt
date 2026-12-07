@@ -1,0 +1,30 @@
+# Рамка выбора P2 не остаётся на экране после метки на карте (замечание 23, 2026-12-07).
+continue
+waitfor game 120
+wait 3
+coop
+wait 4
+hold p2 B
+wait 2
+release p2 B
+waitfor p2undocked 12
+wait 2
+press p2 UP
+wait 2
+expect p2map 3
+press p2 A
+wait 1.5
+press p2 A
+wait 2
+press p2 B
+wait 2
+expect p2noframestale 3
+# второе B закрывает карту (первое — панель меток)
+press p2 B
+wait 2
+expect p2nomap 3
+expect p2noframestale 3
+expect p2nowindows 3
+expect p2free 3
+shot 38-p2-after-stamp
+wait 1

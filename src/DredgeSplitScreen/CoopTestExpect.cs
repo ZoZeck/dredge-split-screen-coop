@@ -115,6 +115,63 @@ namespace DredgeSplitScreen
 
         private static readonly AccessTools.FieldRef<UIFocusObject, GameObject> FocusTarget = AccessTools.FieldRefAccess<UIFocusObject, GameObject>("targetObject");
 
+        /// <summary>Список открытых окон интерфейса игрока пуст (иначе игра не даёт лодке плыть).</summary>
+        public static bool NoWindows(Seat seat)
+        {
+            var ui = seat == Seat.P2 ? CoopUi.P2Ui : CoopSingletons.RawUi;
+            return ui != null && ui.ShowingWindowTypes.Count == 0;
+        }
+
+        private static readonly AccessTools.FieldRef<UIFocusObject, RectTransform> FocusContainer = AccessTools.FieldRefAccess<UIFocusObject, RectTransform>("container");
+
+        /// <summary>Рамка выбора видна, а её цели нет или цель скрыта — рамка «висит» на экране (замечание 23).</summary>
+        public static bool FrameStale(UIFocusObject f)
+        {
+            if (f == null) return false;
+            var c = FocusContainer(f);
+            if (c == null || !c.gameObject.activeInHierarchy) return false;
+            var t = FocusTarget(f);
+            return t == null || !t.activeInHierarchy;
+        }
+
+        /// <summary>
+        /// Объекты мира рядом с лодкой (пояс 0 от ближайшей лодки) включены — у лодки
+        /// не гаснет мир, как бы далеко ни был напарник (замечание 29).
+        /// </summary>
+        public static bool NearVisible(Player boat, System.Action<string> log)
+        {
+            if (boat == null) return false;
+            int near = 0;
+            foreach (var cu in Object.FindObjectsOfType<Cullable>(true))
+            {
+                var mate = boat == CoopBoat.Secondary ? CoopBoat.Primary : CoopBoat.Secondary;
+                float dMe = Vector3.Distance(cu.transform.position, boat.transform.position);
+                if (mate != null && Vector3.Distance(cu.transform.position, mate.transform.position) <= dMe) continue;
+                if (CoopCulling.DistanceBand(cu, -1) != 0) continue;   // ближний пояс по порогам игры
+                near++;
+                if (!cu.gameObject.activeSelf) { log?.Invoke($"[SplitScreen] TEST culled near {boat.name}: {cu.name}"); return false; }
+            }
+            log?.Invoke($"[SplitScreen] TEST {near} cullables near {boat.name} ({(boat == CoopBoat.Secondary ? "P2" : "P1")}), all active");
+            return near > 0;
+        }
+
+        /// <summary>У ближайшей к лодке точки лова (до 20 м) включены и идут частицы — точку видно (замечание 29).</summary>
+        public static bool PoiParticles(Player boat, System.Action<string> log)
+        {
+            if (boat == null) return false;
+            HarvestPOI best = null; float bd = 20f;
+            foreach (var h in Object.FindObjectsOfType<HarvestPOI>(true))
+            {
+                float d = Vector3.Distance(h.transform.position, boat.transform.position);
+                if (d < bd) { bd = d; best = h; }
+            }
+            if (best == null) { log?.Invoke("[SplitScreen] TEST no fishing spot within 20 m"); return false; }
+            var ps = best.GetComponentsInChildren<ParticleSystem>(false);
+            int live = ps.Count(p => p.isPlaying && p.particleCount > 0);
+            log?.Invoke($"[SplitScreen] TEST spot \"{best.name}\" active={best.gameObject.activeInHierarchy} particle systems={ps.Length} live={live}");
+            return best.gameObject.activeInHierarchy && live > 0;
+        }
+
         /// <summary>Рамка выбора игрока стоит на кнопке из его интерфейса.</summary>
         public static bool FocusIn(UIFocusObject f, string pathPart)
         {
@@ -200,6 +257,27 @@ namespace DredgeSplitScreen
             if (tray == null || inv == null || !tray.activeInHierarchy) return false;
             var a = ScreenRect((RectTransform)tray.transform); var b = ScreenRect(inv);
             return a.yMin >= 0f && a.xMax <= b.xMin + 2f;
+        }
+
+        /// <summary>
+        /// Значок над местом действия свой у каждого (замечание 30): у P2 — отдельный
+        /// экземпляр в его интерфейсе, у каждого — слой, который видит только своя камера.
+        /// </summary>
+        public static bool InteractSplit(System.Action<string> log)
+        {
+            var i1 = CoopInteractPoint.For(Seat.P1); var i2 = CoopInteractPoint.For(Seat.P2);
+            if (i1 == null || i2 == null || i1 == i2) { log($"interact: P1={i1} P2={i2}"); return false; }
+            InteractPointUI ui2;
+            using (CoopContext.As(Seat.P2)) ui2 = GameManager.Instance.UI.InteractPointUI;
+            if (ui2 != i2) { log("interact: P2 UI holds another icon"); return false; }
+            foreach (var (cam, own, other) in new[] { (CoopBoat.Cam1, i1, i2), (CoopBoat.Cam2, i2, i1) })
+            {
+                CoopInteractPoint.ApplyFor(cam);
+                bool ok = own.GetComponentsInChildren<Renderer>(true).All(r => r.enabled)
+                       && other.GetComponentsInChildren<Renderer>(true).All(r => !r.enabled);
+                if (!ok) { log($"interact: before {cam.name} wrong icon enabled"); return false; }
+            }
+            return true;
         }
     }
 }

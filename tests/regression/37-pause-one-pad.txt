@@ -1,0 +1,34 @@
+# Пауза: меню ведёт только тот, кто её поставил; действия другого не работают (замечание 26, 2026-12-07).
+continue
+waitfor game 120
+wait 3
+coop
+wait 4
+hold p2 B
+hold p1 B
+wait 2
+release p2 B
+release p1 B
+waitfor p2undocked 12
+waitfor p1undocked 12
+wait 2
+# P1 ставит паузу — крестовина P2 не открывает карту за меню
+press p1 START
+wait 2
+press p2 UP
+wait 2
+expect p2nomap
+expect p2noframestale
+shot 37-pause-p1
+press p1 START
+wait 2
+# P2 ставит паузу — крестовина P1 не открывает карту
+press p2 START
+wait 2
+press p1 UP
+wait 2
+expect p1nomap
+shot 37-pause-p2
+press p2 START
+wait 2
+expect running 3
