@@ -7,8 +7,8 @@ NAME=$(basename "$GAME")
 WAIT=3
 if [[ "$1" =~ ^[0-9.]+$ ]]; then WAIT="$1"; shift; fi
 if [ $# -gt 0 ]; then
-  printf '%s\n' "$@" > "$GAME/Mods/local.DredgeSplitScreen/live.tmp"
-  mv "$GAME/Mods/local.DredgeSplitScreen/live.tmp" "$GAME/Mods/local.DredgeSplitScreen/live.txt"
+  printf '%s\n' "$@" > "$GAME/Mods/ZoZeck.DredgeSplitScreenCoop/live.tmp"
+  mv "$GAME/Mods/ZoZeck.DredgeSplitScreenCoop/live.tmp" "$GAME/Mods/ZoZeck.DredgeSplitScreenCoop/live.txt"
 fi
 sleep "$WAIT"
 L=$(find "$GAME/Logs" -maxdepth 1 -name 'Winch-*.log' -newer "$ROOT/local/live-$NAME.mark" 2>/dev/null | xargs -r ls -t | head -1)

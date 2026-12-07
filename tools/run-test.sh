@@ -18,7 +18,7 @@ mkdir -p "$ROOT/local"
 until mkdir "$LOCK" 2>/dev/null; do sleep 3; done
 trap 'rmdir "$LOCK" 2>/dev/null' EXIT
 kill_own() { powershell.exe -NoProfile -Command "Get-Process -Name DREDGE -ErrorAction SilentlyContinue | Where-Object { \$_.Path -eq '$WINEXE' } | Stop-Process -Force" >/dev/null 2>&1; }
-cp "$SC" "$GAME/Mods/local.DredgeSplitScreen/autotest.txt"
+cp "$SC" "$GAME/Mods/ZoZeck.DredgeSplitScreenCoop/autotest.txt"
 rm -f "$GAME/Logs/ui-dump.txt"
 kill_own
 sleep 3

@@ -17,9 +17,11 @@ namespace DredgeSplitScreen
         {
             WinchCore.Log.Info($"[SplitScreen] Player.Awake -> GameObject \"{__instance.name}\"");
 
+#if COOPTEST
             // Клон пробуждается внутри Instantiate — дамп тогда не нужен.
             if (!CoopBoat.SuppressSingletonWrites)
                 SplitScreenBehaviour.RequestDump("Player.Awake", 2f);
+#endif
         }
     }
 
@@ -170,8 +172,8 @@ namespace DredgeSplitScreen
             var owner = CoopContext.OwnerOf(r);
             var container = HarmonyLib.AccessTools.Field(typeof(AbilityRadial), "container")?.GetValue(r) as GameObject;
             var rt = r.transform as RectTransform;
-            Winch.Core.WinchCore.Log.Info(
-                $"[SplitScreen] radial {what}: owner={(owner?.ToString() ?? "none")} ctx={CoopContext.Current} " +
+            CoopTrace.Note("radial",
+                $"{what}: owner={(owner?.ToString() ?? "none")} ctx={CoopContext.Current} " +
                 $"explicit={CoopContext.IsExplicit} flags P1={P1Showing} P2={P2Showing} " +
                 $"container={(container == null ? "?" : container.activeSelf.ToString())} " +
                 $"x={(rt == null ? 0f : rt.position.x):F0} timeScale={Time.timeScale:F2}");

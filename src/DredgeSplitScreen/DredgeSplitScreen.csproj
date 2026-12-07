@@ -14,6 +14,21 @@
     <Version>0.1.0</Version>
   </PropertyGroup>
 
+  <!--
+    Две сборки:
+    - Test (tools/build.sh, автотесты): с тестовым режимом autotest.txt, autorun.txt,
+      выгрузками интерфейса и сцены, отладочными клавишами F7-F11 (символ COOPTEST);
+    - Release (tools/release.sh, для игроков): без всего этого.
+  -->
+  <PropertyGroup Condition="'$(Configuration)' == 'Test'">
+    <DefineConstants>$(DefineConstants);COOPTEST</DefineConstants>
+    <Optimize>true</Optimize>
+  </PropertyGroup>
+
+  <ItemGroup Condition="'$(Configuration)' != 'Test'">
+    <Compile Remove="CoopTest.cs;CoopTestExpect.cs;CoopAutorun.cs;CoopDiagnostics.cs;UiExport.cs;UiDump.cs;SceneDump.cs" />
+  </ItemGroup>
+
   <ItemGroup>
     <None Include="mod_meta.json">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>

@@ -10,8 +10,8 @@ NAME=$(basename "$GAME")
 WINEXE=$(cygpath -w "$GAME/DREDGE.exe" 2>/dev/null || echo "$GAME/DREDGE.exe")
 powershell.exe -NoProfile -Command "Get-Process -Name DREDGE -ErrorAction SilentlyContinue | Where-Object { \$_.Path -eq '$WINEXE' } | Stop-Process -Force" >/dev/null 2>&1
 sleep 3
-cp "$SC" "$GAME/Mods/local.DredgeSplitScreen/autotest.txt"
-rm -f "$GAME/Mods/local.DredgeSplitScreen/live.txt"
+cp "$SC" "$GAME/Mods/ZoZeck.DredgeSplitScreenCoop/autotest.txt"
+rm -f "$GAME/Mods/ZoZeck.DredgeSplitScreenCoop/live.txt"
 TD="$ROOT/local/testdata/$NAME"; FIX="${DS_FIXTURE:-$ROOT/tests/fixtures/saves}"
 # KEEP=1 — продолжить с сохранений прошлого живого запуска (папка не сбрасывается)
 if [ "$KEEP" != "1" ]; then rm -rf "$TD"; mkdir -p "$TD"; cp -r "$FIX/." "$TD/"; fi

@@ -1,6 +1,6 @@
 {
 	"mods": [
-		"local.DredgeSplitScreen"
+		"ZoZeck.DredgeSplitScreenCoop"
 	],
 	"dockId": "dock.greater-marrow",
 	"dockSlotIndex": 2,

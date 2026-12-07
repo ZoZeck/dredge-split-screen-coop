@@ -230,7 +230,7 @@ namespace DredgeSplitScreen
                 catch (Exception e) { WinchCore.Log.Warn($"[SplitScreen] culling: distances failed: {e.Message}"); }
             }
 
-            WinchCore.Log.Info($"[SplitScreen] culling: separation={separation:F1}, bands widened by {extra:F1}");
+            CoopTrace.Note("culling", $"separation={separation:F1}, bands widened by {extra:F1}");
             Requery("bands");
         }
 
@@ -282,7 +282,7 @@ namespace DredgeSplitScreen
                 AccessTools.Method(typeof(CullingBrain), "QueryAllCullables")?.Invoke(brain, null);
                 // reason == null — регулярный проход, его в лог не пишем.
                 if (reason != null)
-                    WinchCore.Log.Info($"[SplitScreen] culling: requeried all cullables ({reason})");
+                    CoopTrace.Note("culling", $"requeried all cullables ({reason})");
             }
             catch (Exception e)
             {

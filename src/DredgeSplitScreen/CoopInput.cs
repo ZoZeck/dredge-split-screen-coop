@@ -65,6 +65,7 @@ namespace DredgeSplitScreen
             var p1Device = devices[0];
             var p2Device = devices[1];
 
+#if COOPTEST
             // В режиме теста игроки — виртуальные геймпады тестера.
             if (CoopTest.Active)
             {
@@ -72,6 +73,7 @@ namespace DredgeSplitScreen
                 p1Device = CoopTest.Pad1;
                 p2Device = CoopTest.Pad2;
             }
+#endif
 
             DredgeControlBindings p2;
             try

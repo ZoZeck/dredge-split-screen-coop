@@ -1,7 +1,7 @@
 {
-	"Name": "Dredge Split-Screen Co-op",
-	"Author": "local",
-	"ModGUID": "local.DredgeSplitScreen",
+	"Name": "DREDGE Split-Screen Co-op",
+	"Author": "ZoZeck",
+	"ModGUID": "ZoZeck.DredgeSplitScreenCoop",
 	"Version": "0.1.0",
 	"ModAssembly": "DredgeSplitScreen.dll",
 	"MinWinchVersion": "0.6.2",

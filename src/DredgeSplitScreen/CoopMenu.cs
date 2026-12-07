@@ -126,6 +126,7 @@ namespace DredgeSplitScreen
                 if (wrapper != null) wrapper.SetCanBeClicked(true);
                 CoopButton = copy;
                 WinchCore.Log.Info("[SplitScreen] menu: coop button added");
+                CoopTrace.LogEnvironment();
             }
             catch (Exception e) { WinchCore.Log.Error($"[SplitScreen] menu: coop button failed: {e}"); }
         }

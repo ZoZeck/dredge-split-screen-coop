@@ -861,6 +861,44 @@ namespace DredgeSplitScreen
         }
 
         /// <summary>
+        /// Путь ввода P2 полями для записи CoopTrace — то же, что DiagnoseP2
+        /// (раньше эта строка писалась в журнал на каждое движение стика P2).
+        /// </summary>
+        public static IEnumerable<KeyValuePair<string, string>> TraceP2()
+        {
+            var r = new List<KeyValuePair<string, string>>();
+            if (!IsActive) return r;
+            try
+            {
+                var gm = GameManager.Instance;
+                var controller = Secondary.Controller;
+                var action = MoveActionField.GetValue(controller) as DredgePlayerActionTwoAxis;
+                var rb = controller.GetComponent<Rigidbody>();
+                string V(Vector2 v) => v.x.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture) + "," +
+                                       v.y.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture);
+                void F(string k, string v) => r.Add(new KeyValuePair<string, string>(k, v));
+                F("p2raw", V(CoopInput.Player2Bindings.Move.Value));
+                F("p2act", V(action?.Value ?? Vector2.zero));
+                F("p2mgr", V(action == null ? Vector2.zero : gm.Input.GetValue(action)));
+                F("p2layer", action == null ? "null" : ActionLayerField.GetValue(action).ToString());
+                F("layer", gm.Input.GetActiveActionLayer().ToString());
+                F("play", gm.IsPlaying ? "1" : "0");
+                F("alive2", Secondary.IsAlive ? "1" : "0");
+                F("move2", controller.IsMovementAllowed ? "1" : "0");
+                F("mag2", controller.InputMagnitude.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture));
+                F("kin2", rb == null ? "?" : rb.isKinematic ? "1" : "0");
+            }
+            catch (Exception e)
+            {
+                r.Add(new KeyValuePair<string, string>("p2err", e.Message.Replace(' ', '_')));
+            }
+            return r;
+        }
+
+        private static readonly System.Reflection.FieldInfo MoveActionField = AccessTools.Field(typeof(PlayerController), "moveAction");
+        private static readonly System.Reflection.FieldInfo ActionLayerField = AccessTools.Field(typeof(DredgePlayerActionBase), "actionLayer");
+
+        /// <summary>
         /// Самопроверка этапа 3: что отдают синглтоны в каждом контексте, и что
         /// клон запомнил о себе в Awake. Вызывается из нашего кода, поэтому
         /// доказывает только работу патча геттера; работу из игрового кода

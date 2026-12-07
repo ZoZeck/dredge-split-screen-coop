@@ -11,13 +11,13 @@ namespace DredgeSplitScreen
     /// </summary>
     public class Loader
     {
-        public const string Guid = "local.DredgeSplitScreen";
+        public const string Guid = "ZoZeck.DredgeSplitScreenCoop";
 
         internal static Harmony HarmonyInstance;
 
         public static void Initialize()
         {
-            WinchCore.Log.Info("[SplitScreen] Initialize() called by Winch");
+            WinchCore.Log.Info("[SplitScreen] " + CoopTrace.StartLine());
 
             try
             {
@@ -38,9 +38,12 @@ namespace DredgeSplitScreen
                 return;
             }
 
+            CoopTrace.Open();
             CoopSaves.Init();
+#if COOPTEST
             CoopTest.Init();
             CoopAutorun.Init();
+#endif
 
             var go = new GameObject("DredgeSplitScreen");
             go.AddComponent<SplitScreenBehaviour>();

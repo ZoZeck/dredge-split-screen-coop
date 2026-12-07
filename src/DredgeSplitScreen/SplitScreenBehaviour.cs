@@ -14,12 +14,12 @@ namespace DredgeSplitScreen
     public class SplitScreenBehaviour : MonoBehaviour
     {
         private const float LogIntervalSec = 0.5f;
-        private const float Deadzone = 0.15f;
 
         private int _lastDeviceCount = -1;
         private float _nextLogTime;
         private bool _loggedSetupFailure;
 
+#if COOPTEST
         private static float _dumpAt = -1f;
         private static string _dumpReason;
 
@@ -30,16 +30,22 @@ namespace DredgeSplitScreen
             _dumpReason = reason;
         }
 
+#endif
+
         private void Awake()
         {
             WinchCore.Log.Info("[SplitScreen] SplitScreenBehaviour.Awake()");
         }
+
+        // Выход из игры: Application.quitting в DREDGE не приходит — запись закрывается здесь.
+        private void OnApplicationQuit() => CoopTrace.Close();
 
         private void OnDestroy()
         {
             CoopInput.Teardown();
         }
 
+#if COOPTEST
         private bool _showFps;
         private float _fpsAccum, _fpsWorst, _fpsShown, _fpsWorstShown;
         private int _fpsFrames;
@@ -60,6 +66,8 @@ namespace DredgeSplitScreen
             if (!_showFps) return;
             GUI.Label(new Rect(10, 10, 400, 30), $"FPS {_fpsShown:F0}  (худший кадр {_fpsWorstShown:F0} мс)");
         }
+
+#endif
 
         private float _padHintAt = -1f;
 
@@ -129,6 +137,8 @@ namespace DredgeSplitScreen
 
         private void Update()
         {
+#if COOPTEST
+            // Отладочные клавиши — только в тестовой сборке (-c Test).
             // F8  — сравнить две лодки по всем множителям тяги и состоянию ригов.
             // F9  — снять дамп сцены вручную.
             // F10 — включить co-op (вторая лодка + разделённый экран).
@@ -163,6 +173,7 @@ namespace DredgeSplitScreen
                 SceneDump.Dump(_dumpReason);
             }
 
+#endif
             CoopAutoStart();
             CoopBoat.Tick();
             CoopSaveBanner.Tick();
@@ -170,13 +181,18 @@ namespace DredgeSplitScreen
             CoopOwnership.Tick();
             CoopDockRefresh.Tick();
             CoopSolo.Tick();
+#if COOPTEST
             CoopAutorun.Tick();
+#endif
             CoopPause.Tick();
             if (CoopBoat.IsActive) CoopBoatCollision.Tick();
             CoopSleep.Tick();
+#if COOPTEST
             CoopTest.Tick();
+#endif
             TrackDevices();
             LogContextPeriodically();
+            CoopTrace.Tick();
 
             if (!CoopInput.IsReady)
             {
@@ -190,7 +206,7 @@ namespace DredgeSplitScreen
         private float _nextContextLog;
 
         /// <summary>
-        /// Раз в 10 секунд, пока co-op активен, — счётчики контекста. По ним
+        /// Раз в 10 секунд, пока co-op активен, — счётчики контекста (в CoopTrace). По ним
         /// видно, срабатывает ли подмена синглтонов из игрового кода и не
         /// протекает ли стек областей (depth должен быть 0 между кадрами).
         /// </summary>
@@ -198,7 +214,7 @@ namespace DredgeSplitScreen
         {
             if (!CoopBoat.IsActive || Time.unscaledTime < _nextContextLog) return;
             _nextContextLog = Time.unscaledTime + 10f;
-            WinchCore.Log.Info("[SplitScreen] context: " + CoopContext.Stats.Snapshot() + " | " + CoopEvents.Snapshot());
+            CoopTrace.Note("context", CoopContext.Stats.Snapshot() + " | " + CoopEvents.Snapshot());
         }
 
         private void TrackDevices()
@@ -242,30 +258,21 @@ namespace DredgeSplitScreen
             }
         }
 
+        /// <summary>
+        /// Оба стика отклонены почти до упора — момент, когда две лодки сравнимы
+        /// напрямую: множители тяги и риги — в запись CoopTrace (повторы схлопываются).
+        /// Стики и путь ввода P2 пишет сам CoopTrace раз в 0,25 с.
+        /// </summary>
         private void LogSticks()
         {
-            if (Time.unscaledTime < _nextLogTime) return;
-
+            if (Time.unscaledTime < _nextLogTime || !CoopBoat.IsActive) return;
+            _nextLogTime = Time.unscaledTime + LogIntervalSec;
             Vector2 p1 = CoopInput.GetP1Move();
             Vector2 p2 = CoopInput.GetP2Move();
-            if (p1.magnitude < Deadzone && p2.magnitude < Deadzone) return;
-
-            _nextLogTime = Time.unscaledTime + LogIntervalSec;
-            WinchCore.Log.Info($"[SplitScreen] move  P1=({p1.x:F2},{p1.y:F2})  P2=({p2.x:F2},{p2.y:F2})");
-
-            if (!CoopBoat.IsActive) return;
-
-            // Когда второй игрок шевелит стиком — показываем весь путь ввода,
-            // от стика до скорости Rigidbody.
-            if (p2.magnitude >= Deadzone)
-                WinchCore.Log.Info($"[SplitScreen] P2 path: {CoopBoat.DiagnoseP2()}");
-
-            // Оба стика отклонены примерно одинаково — момент, когда две лодки
-            // сравнимы напрямую. Именно это показывает, чем отличается тяга.
             if (p1.magnitude >= 0.9f && p2.magnitude >= 0.9f)
             {
-                WinchCore.Log.Info($"[SplitScreen] both sticks: {CoopBoat.CompareBoats()}");
-                WinchCore.Log.Info($"[SplitScreen] both sticks rigs: {CoopBoat.DescribeRigs()}");
+                CoopTrace.Note("sticks", CoopBoat.CompareBoats());
+                CoopTrace.Note("rigs", CoopBoat.DescribeRigs());
             }
         }
     }
