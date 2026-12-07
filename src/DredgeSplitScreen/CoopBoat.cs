@@ -199,6 +199,8 @@ namespace DredgeSplitScreen
 
                 // Окна каюты (карта, журнал…) — свои у каждого, в своей половине, без паузы.
                 CoopPopups.Setup();
+                // Быстрые действия крестовиной (карта, журнал…) — свои у P2.
+                CoopShortcuts.Setup();
                 CoopHits.Install();
                 CoopWorldEvents.Setup();
                 CoopBoundary.Setup();
@@ -676,6 +678,7 @@ namespace DredgeSplitScreen
             CoopPrompts.Teardown();
             CoopTooltip.Teardown();
             CoopFocus.Teardown();
+            CoopShortcuts.Teardown();
             CoopPopups.Teardown();
             CoopEnvironment.Teardown();
             CoopPause.Reset();
