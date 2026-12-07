@@ -73,6 +73,20 @@ namespace DredgeSplitScreen
 
             RetargetPersistentListeners(P2Runner, p2View.gameObject);
 
+            // «Узел пройден» (SaveData.visitedNodes + событие NodeVisited, по ним
+            // идут условия сюжета): окно P2 подписывается в своём Awake на
+            // GameManager.DialogueRunner, а будится раньше, чем создан движок P2, —
+            // и слушало движок P1. Узлы разговоров P2 не записывались, сюжет не
+            // видел, что P2 продал рыбу (замечание 22, 2026-12-07).
+            var onComplete = AccessTools.Method(typeof(DredgeDialogueView), "OnNodeComplete", new[] { typeof(string) });
+            if (onComplete != null)
+            {
+                var call = (UnityEngine.Events.UnityAction<string>)Delegate.CreateDelegate(typeof(UnityEngine.Events.UnityAction<string>), p2View, onComplete);
+                P1Runner.onNodeComplete.RemoveListener(call);
+                P2Runner.onNodeComplete.AddListener(call);
+            }
+            else WinchCore.Log.Warn("[SplitScreen] dialogue: DredgeDialogueView.OnNodeComplete not found");
+
             CoopFields.AddField<GameManager, DredgeDialogueRunner>("DialogueRunner",
                 () => GameManager.Instance, "<DialogueRunner>k__BackingField", () => P2Runner);
 

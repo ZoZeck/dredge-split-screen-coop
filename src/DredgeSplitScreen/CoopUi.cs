@@ -376,6 +376,46 @@ namespace DredgeSplitScreen
             return new Half { Canvas = canvas, Container = rt, Children = children };
         }
 
+        // ============================================================ верхняя панель P2
+
+        private static float _topCheckAt = -1f;
+        private static readonly AccessTools.FieldRef<UIController, CanvasGroup> TopGroup =
+            AccessTools.FieldRefAccess<UIController, CanvasGroup>("topUICanvasGroup");
+
+        /// <summary>
+        /// Компас и глаз паники (верхняя панель) прячутся и показываются событием.
+        /// Если кооп собрался, пока у P1 панель была спрятана (вступление новой
+        /// игры), копия P2 так и оставалась пустой (замечание 19, 2026-12-07).
+        /// Через секунду после старта: у P1 панель видна, у P2 нет, и у P2 не
+        /// открыто окно — показать и у P2.
+        /// </summary>
+        /// <summary>Верхняя панель (компас, глаз паники) игрока видна.</summary>
+        public static bool TopVisible(Seat seat)
+        {
+            var ui = seat == Seat.P2 ? P2Ui : CoopSingletons.RawUi;
+            var g = ui == null ? null : TopGroup(ui);
+            return g != null && g.gameObject.activeInHierarchy && g.alpha > 0.5f;
+        }
+
+        public static void Tick()
+        {
+            if (!CoopBoat.IsActive || P2Ui == null) { _topCheckAt = -1f; return; }
+            if (_topCheckAt < 0f) { _topCheckAt = Time.unscaledTime + 1f; return; }
+            if (_topCheckAt == float.MaxValue || Time.unscaledTime < _topCheckAt) return;
+            _topCheckAt = float.MaxValue;
+            try
+            {
+                var p1 = TopGroup(CoopSingletons.RawUi); var p2 = TopGroup(P2Ui);
+                if (p1 == null || p2 == null || p1.alpha < 0.5f || p2.alpha > 0.5f) return;
+                ActionLayer layer;
+                using (CoopContext.As(Seat.P2)) layer = GameManager.Instance.Input.GetActiveActionLayer();
+                if (layer != ActionLayer.BASE && layer != ActionLayer.DOCKED) return;
+                using (CoopContext.As(Seat.P2)) AccessTools.Method(typeof(UIController), "OnTopUIToggleRequested").Invoke(P2Ui, new object[] { true });
+                WinchCore.Log.Info("[SplitScreen] ui: P2 top panel (compass, panic eye) was hidden at start — shown");
+            }
+            catch (Exception e) { WinchCore.Log.Warn($"[SplitScreen] ui: top panel check failed: {e.Message}"); }
+        }
+
         // ============================================================ teardown
 
         public static void Teardown()

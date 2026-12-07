@@ -1,0 +1,81 @@
+# Новая кооп-игра: кооп включается после ролика и вступительного разговора, а не посреди;
+# у P2 компас и глаз паники (замечание 19), камера причала (замечания 20, 21). 2026-12-07.
+waitfor title 120
+wait 2
+click ButtonContainer/Coop
+wait 3
+click SaveSlotWindow/Container/Panel/SlotList/SaveSlot/LoadOrNewButton
+wait 30
+# ролик вступления: кооп ещё не включён
+expect coopoff
+wait 15
+press p1 A
+wait 1.5
+press p1 A
+wait 1.5
+press p1 A
+wait 1.5
+press p1 A
+wait 1.5
+# идёт вступительный разговор — кооп всё ещё ждёт
+expect coopoff
+press p1 A
+wait 1.5
+press p1 A
+wait 1.5
+press p1 A
+wait 1.5
+press p1 A
+wait 1.5
+press p1 A
+wait 1.5
+press p1 A
+wait 1.5
+press p1 A
+wait 1.5
+press p1 A
+wait 1.5
+press p1 A
+wait 1.5
+press p1 A
+wait 1.5
+press p1 A
+wait 1.5
+press p1 A
+wait 1.5
+press p1 A
+wait 1.5
+press p1 A
+wait 1.5
+press p1 A
+wait 1.5
+press p1 A
+wait 1.5
+press p1 A
+wait 1.5
+press p1 A
+wait 1.5
+press p1 A
+wait 1.5
+press p1 A
+wait 1.5
+press p1 A
+wait 1.5
+press p1 A
+wait 1.5
+press p1 A
+wait 1.5
+press p1 A
+wait 1.5
+press p1 A
+wait 1.5
+press p1 A
+wait 1.5
+expect coopon 60
+wait 3
+vcams
+shot 33-new-game
+expect p2docked
+expect p2dockcam 5
+expect p1topui 3
+expect p2topui 3

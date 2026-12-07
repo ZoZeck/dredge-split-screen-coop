@@ -550,6 +550,14 @@ namespace DredgeSplitScreen
                     WritesOn = a.Length > 1 && a[1] == "on" && CoopSaves.TestRoot != null;
                     WinchCore.Log.Info($"[SplitScreen] TEST savewrites {(WritesOn ? "on" : "off")}");
                     break;
+                case "vcams":
+                    WinchCore.Log.Info($"[SplitScreen] TEST vcams P1={ActiveVcam(CoopBoat.Cam1 != null ? CoopBoat.Cam1 : Camera.main)?.name} P2={ActiveVcam(CoopBoat.Cam2)?.name}");
+                    break;
+                case "unvisit":
+                    // unvisit <узел>: убрать узел разговора из пройденных (чтобы проверить, что он запишется снова)
+                    GameManager.Instance.SaveData.visitedNodes.Remove(a[1]);
+                    WinchCore.Log.Info($"[SplitScreen] TEST unvisit {a[1]}");
+                    break;
                 case "findtype":
                     {
                         // findtype <тип>: все объекты этого типа (и неактивные) с путями
@@ -1199,6 +1207,14 @@ namespace DredgeSplitScreen
             float timeout = a.Length > 2 ? F(a[2]) : defaultTimeout;
             var gm = GameManager.Instance;
             Func<bool> c;
+            // visited:<узел> — узел разговора записан в пройденные (регистр имени важен)
+            if (what.StartsWith("visited:"))
+            {
+                var node = a[1].Substring("visited:".Length);
+                what = a[1];
+                c = () => GameManager.Instance.SaveData.visitedNodes.Contains(node);
+            }
+            else
             switch (what)
             {
                 case "game": c = () => GameManager.Instance != null && GameManager.Instance.Player != null && GameManager.Instance.IsPlaying && CoopInput.IsReady; break;
@@ -1275,6 +1291,9 @@ namespace DredgeSplitScreen
                 case "bannernone": c = () => CoopSaveBanner.Shown == ""; break;
                 case "coopsaves": c = () => CoopSaves.IsCoop; break;
                 case "singlesaves": c = () => !CoopSaves.IsCoop; break;
+                case "p2dockcam": c = () => { var v = ActiveVcam(CoopBoat.Cam2); return v != null && v.name.IndexOf("Dock", StringComparison.OrdinalIgnoreCase) >= 0; }; break;
+                case "p1topui": c = () => CoopUi.TopVisible(Seat.P1); break;
+                case "p2topui": c = () => CoopUi.TopVisible(Seat.P2); break;
                 case "p1camhome": c = () => Vector3.Distance(CoopBoat.Cam1.transform.position, CoopBoat.Primary.transform.position) < 30f; break;
                 case "p2camhome": c = () => Vector3.Distance(CoopBoat.Cam2.transform.position, CoopBoat.Secondary.transform.position) < 30f; break;
                 case "boatsapart": c = () => { var d = CoopBoat.Primary.transform.position - CoopBoat.Secondary.transform.position; d.y = 0f; return d.magnitude >= CoopTeleport.MinGap - 1f; }; break;

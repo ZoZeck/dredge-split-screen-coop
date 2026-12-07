@@ -1,3 +1,5 @@
+using System;
+using Object = UnityEngine.Object;
 using System.Text;
 using InControl;
 using UnityEngine;
@@ -62,14 +64,56 @@ namespace DredgeSplitScreen
         private float _padHintAt = -1f;
 
         /// <summary>Кооп-сохранение «вдвоём» — кооп включается сам, без F10.</summary>
+        private float _readySince = -1f;
+
+        private static readonly HarmonyLib.AccessTools.FieldRef<DockUI, bool> DockShowPending =
+            HarmonyLib.AccessTools.FieldRefAccess<DockUI, bool>("isShowPending");
+        private static readonly HarmonyLib.AccessTools.FieldRef<DockUI, System.Collections.Generic.List<GameObject>> DockButtons =
+            HarmonyLib.AccessTools.FieldRefAccess<DockUI, System.Collections.Generic.List<GameObject>>("destinationButtonObjects");
+
+        /// <summary>Игра «устоялась»: ролик и вступительный разговор закончились, у причала видны кнопки.</summary>
+        private static float _playingSince = -1f;
+
+        private static bool CoopStartReady(GameManager gm)
+        {
+            if (_playingSince < 0f) _playingSince = Time.unscaledTime;
+            try
+            {
+                if (gm.SaveData != null && !gm.SaveData.GetBoolVariable("played-intro-cinematic", false)) return false;
+                var intro = Object.FindObjectOfType<IntroCinematicLogic>();
+                var director = intro != null ? HarmonyLib.AccessTools.Field(typeof(IntroCinematicLogic), "director").GetValue(intro) as UnityEngine.Playables.PlayableDirector : null;
+                if (director != null && director.state == UnityEngine.Playables.PlayState.Playing) return false;
+                var brain = Camera.main != null ? Camera.main.GetComponent<Cinemachine.CinemachineBrain>() : null;
+                if (brain != null && brain.IsBlending) return false;
+                var runner = gm.DialogueRunner;
+                if (runner != null && runner.IsDialogueRunning) return false;
+                // У причала без пунктов кнопок не будет — тогда ждём не дольше 8 с.
+                if (gm.Player.IsDocked && Time.unscaledTime - _playingSince < 8f)
+                {
+                    var dock = Object.FindObjectOfType<DockUI>();
+                    if (dock != null && (DockShowPending(dock) || DockButtons(dock) == null || DockButtons(dock).Count == 0)) return false;
+                }
+                return true;
+            }
+            catch (Exception e)
+            {
+                WinchCore.Log.Warn($"[SplitScreen] coop start check failed: {e.Message}");
+                return true;
+            }
+        }
+
         private void CoopAutoStart()
         {
             if (!CoopSaves.IsCoop || CoopSession.Current != CoopSession.Players.Both || CoopSession.AutoStarted || CoopBoat.IsActive) return;
             var gm = GameManager.Instance;
-            if (gm == null || gm.Player == null || !gm.IsPlaying) return;
-            // Новая игра начинается со вступительного разговора — кооп после него.
-            var runner = gm.DialogueRunner;
-            if (runner != null && runner.IsDialogueRunning) return;
+            if (gm == null || gm.Player == null || !gm.IsPlaying) { _playingSince = -1f; return; }
+            // Новая игра: ролик, затем вступительный разговор причала. Кооп — только
+            // когда всё это позади и стоит полсекунды подряд: собранный посреди
+            // вступления кооп копировал P2 скрытые компас и глаз паники и запускал
+            // вступление и у P2 (замечания 19, 21, 2026-12-07).
+            if (!CoopStartReady(gm)) { _readySince = -1f; return; }
+            if (_readySince < 0f) _readySince = Time.unscaledTime;
+            if (Time.unscaledTime - _readySince < 0.5f) return;
             if (!CoopInput.IsReady)
             {
                 if (Time.unscaledTime > _padHintAt && GameEvents.Instance != null)
@@ -122,6 +166,7 @@ namespace DredgeSplitScreen
             CoopAutoStart();
             CoopBoat.Tick();
             CoopSaveBanner.Tick();
+            CoopUi.Tick();
             CoopSolo.Tick();
             CoopAutorun.Tick();
             CoopPause.Tick();
