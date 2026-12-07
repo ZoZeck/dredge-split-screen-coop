@@ -12,7 +12,7 @@ OUT=local/release; DIR="$OUT/$GUID"
 rm -rf "$OUT"; mkdir -p "$DIR"
 dotnet build src/DredgeSplitScreen -c Release -o "$OUT/build" -v q --nologo >/dev/null
 cp "$OUT/build/DredgeSplitScreen.dll" "$OUT/build/mod_meta.json" "$DIR/"
-cp LICENSE README.md "$DIR/"
+cp LICENSE README.md README_RU.md "$DIR/"
 # проверка: тестовый код в сборку для игроков не попал
 for w in CoopTest VirtualGamepad UiDump SceneDump CoopAutorun; do
   if grep -q -a "$w" "$DIR/DredgeSplitScreen.dll"; then echo "FAIL: в сборке для игроков есть $w"; exit 1; fi
