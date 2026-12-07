@@ -550,6 +550,17 @@ namespace DredgeSplitScreen
                     WritesOn = a.Length > 1 && a[1] == "on" && CoopSaves.TestRoot != null;
                     WinchCore.Log.Info($"[SplitScreen] TEST savewrites {(WritesOn ? "on" : "off")}");
                     break;
+                case "findtype":
+                    {
+                        // findtype <тип>: все объекты этого типа (и неактивные) с путями
+                        var ft = AccessTools.TypeByName(a[1]);
+                        var sb2 = new StringBuilder();
+                        if (ft != null)
+                            foreach (var o in Object.FindObjectsOfType(ft, true))
+                                if (o is Component fc) sb2.Append($" ||{PathOf(fc.transform)} act={fc.gameObject.activeInHierarchy} owner={CoopContext.OwnerOf(fc)}");
+                        WinchCore.Log.Info($"[SplitScreen] TEST FINDTYPE {a[1]}:{sb2}");
+                    }
+                    break;
                 case "objinfo":
                     {
                         // objinfo <часть пути>: компоненты объектов и постоянные подписчики их UnityEvent
@@ -1002,15 +1013,20 @@ namespace DredgeSplitScreen
                     break;
                 case "clicktext":
                     {
-                        // clicktext <часть надписи>: нажать кнопку, на которой есть такая надпись
-                        string q = string.Join(" ", a.Skip(1));
+                        // clicktext [p1|p2] <часть надписи>: нажать кнопку с такой надписью (p1/p2 — только в интерфейсе игрока)
+                        Seat? only = a.Length > 2 && (a[1] == "p1" || a[1] == "p2") ? (a[1] == "p2" ? Seat.P2 : Seat.P1) : (Seat?)null;
+                        string q = string.Join(" ", a.Skip(only.HasValue ? 2 : 1));
                         var tx = Object.FindObjectsOfType<TMPro.TMP_Text>()
-                            .FirstOrDefault(t => t.isActiveAndEnabled && t.text != null && t.text.IndexOf(q, StringComparison.OrdinalIgnoreCase) >= 0 && t.GetComponentInParent<UnityEngine.UI.Selectable>() != null);
+                            .FirstOrDefault(t => t.isActiveAndEnabled && t.text != null && t.text.IndexOf(q, StringComparison.OrdinalIgnoreCase) >= 0 && t.GetComponentInParent<UnityEngine.UI.Selectable>() != null
+                                                 && (!only.HasValue || (CoopContext.OwnerOf(t) ?? Seat.P1) == only.Value));
                         var sel = tx == null ? null : tx.GetComponentInParent<UnityEngine.UI.Selectable>();
                         if (sel == null) { WinchCore.Log.Warn($"[SplitScreen] TEST clicktext: no button \"{q}\""); break; }
-                        var es = EventSystem.current;
-                        es?.SetSelectedGameObject(sel.gameObject);
-                        ExecuteEvents.Execute(sel.gameObject, new BaseEventData(es), ExecuteEvents.submitHandler);
+                        using (CoopContext.As(only ?? CoopContext.OwnerOf(sel) ?? Seat.P1))
+                        {
+                            var es = EventSystem.current;
+                            es?.SetSelectedGameObject(sel.gameObject);
+                            ExecuteEvents.Execute(sel.gameObject, new BaseEventData(es), ExecuteEvents.submitHandler);
+                        }
                         WinchCore.Log.Info($"[SplitScreen] TEST clicktext \"{q}\" -> {PathOf(sel.transform)}");
                     }
                     break;
@@ -1202,9 +1218,13 @@ namespace DredgeSplitScreen
                 case "p1map": c = () => Expect.MapShowing(Seat.P1); break;
                 case "p2map": c = () => Expect.MapShowing(Seat.P2); break;
                 case "p1research": c = () => Expect.PopupInHalf<ResearchWindow>(Seat.P1); break;
+                case "p1noresearch": c = () => !Object.FindObjectsOfType<ResearchWindow>(true).Any(w => (CoopContext.OwnerOf(w) ?? Seat.P1) == Seat.P1 && w.IsShowing); break;
+                case "p2noresearch": c = () => !Object.FindObjectsOfType<ResearchWindow>(true).Any(w => CoopContext.OwnerOf(w) == Seat.P2 && w.IsShowing); break;
                 case "p2research": c = () => Expect.PopupInHalf<ResearchWindow>(Seat.P2); break;
                 case "p1upgrade": c = () => Expect.PopupInHalf<UpgradeWindow>(Seat.P1); break;
                 case "p2upgrade": c = () => Expect.PopupInHalf<UpgradeWindow>(Seat.P2); break;
+                case "p1noupgrade": c = () => !Object.FindObjectsOfType<UpgradeWindow>(true).Any(w => (CoopContext.OwnerOf(w) ?? Seat.P1) == Seat.P1 && w.IsShowing); break;
+                case "p2noupgrade": c = () => !Object.FindObjectsOfType<UpgradeWindow>(true).Any(w => CoopContext.OwnerOf(w) == Seat.P2 && w.IsShowing); break;
                 case "p1nomap": c = () => !Expect.MapShowing(Seat.P1); break;
                 case "p1mapscrim": c = () => Expect.MapScrimCoversHalf(Seat.P1); break;
                 case "p2mapscrim": c = () => Expect.MapScrimCoversHalf(Seat.P2); break;

@@ -125,8 +125,20 @@ namespace DredgeSplitScreen
         [HarmonyPatch(typeof(TooltipUI), "LateUpdate")]
         private static class LateUpdatePatch
         {
-            private static void Prefix(TooltipUI __instance) { _inLateUpdate++; _current = __instance; }
-            private static Exception Finalizer(Exception __exception) { _inLateUpdate--; _current = null; return __exception; }
+            // От имени владельца окна подсказки: у подсказки кнопки (узел улучшения,
+            // исследования) «курсор» — рамка выбора GameManager.UIFocusObject, а она
+            // подменяется по местам. Вне области окно P2 цеплялось к рамке P1 и
+            // вставало в половине P1 (замечание 16, 2026-12-07).
+            private static void Prefix(TooltipUI __instance)
+            {
+                _inLateUpdate++; _current = __instance;
+                CoopContext.Enter(CoopBoat.IsActive ? CoopContext.OwnerOf(__instance) : null);
+            }
+            private static Exception Finalizer(Exception __exception)
+            {
+                CoopContext.Exit();
+                _inLateUpdate--; _current = null; return __exception;
+            }
 
             /// <summary>
             /// Сторона подсказки. Игра ставит её справа от ячейки, если курсор

@@ -1,0 +1,25 @@
+# Окно P2 закрывается, даже если P1 тем временем открыл и закрыл своё (замечание 15, 2026-12-07);
+# подсказка узла в окне P2 — в половине P2 (замечание 16).
+continue
+waitfor game 120
+wait 3
+coop
+wait 4
+click CoopHalf_P2/DockUI/DestinationButtonContainer/BoatActionsDestinationUI(Clone)/SubDestinationContainer/BoatActionSubDestinationButton (2)
+wait 3
+expect p2research 3
+press p2 RIGHT
+wait 1.2
+expect p2tooltip 3
+shot 30-p2-tooltip
+click CoopHalf_P1/DockUI/DestinationButtonContainer/BoatActionsDestinationUI(Clone)/SubDestinationContainer/BoatActionSubDestinationButton (2)
+wait 3
+expect p1research 3
+press p1 B
+wait 2
+expect p1noresearch 3
+expect p2research
+press p2 B
+wait 2
+expect p2noresearch 3
+shot 30-p2-closed

@@ -233,8 +233,11 @@ namespace DredgeSplitScreen
                         if (!typeof(System.Collections.IEnumerator).IsAssignableFrom(nt)) continue;
                         var thisField = nt.GetField("<>4__this", BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic);
                         var move = nt.GetMethod("MoveNext", BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic);
-                        if (thisField == null || move == null || nt.ContainsGenericParameters || !Patched.Add(move)) continue;
-                        CoroutineThis[nt] = thisField;
+                        if (move == null || nt.ContainsGenericParameters || !Patched.Add(move)) continue;
+                        // Корутина без обращения к this (UIController.RemoveWindow и т.п.):
+                        // владельца нет в полях — он запоминается при запуске (StartCoroutine).
+                        if (thisField != null) CoroutineThis[nt] = thisField;
+                        else { NoThisCoroutines.Add(nt); PatchStartCoroutine(); }
                         try { Loader.HarmonyInstance.Patch(move, prefix: coPrefix, finalizer: finalizer); coroutines++; }
                         catch (Exception e) { WinchCore.Log.Warn($"[SplitScreen] context: coroutine {nt.Name} not patched: {e.Message}"); }
                     }
@@ -268,10 +271,47 @@ namespace DredgeSplitScreen
         private static void CoroutinePrefix(object __instance)
         {
             Seat? seat = null;
-            if (CoopBoat.IsActive && __instance != null &&
-                CoroutineThis.TryGetValue(__instance.GetType(), out var f) && f.GetValue(__instance) is Component c)
-                seat = CoopContext.OwnerOf(c);
+            if (CoopBoat.IsActive && __instance != null)
+            {
+                if (CoroutineThis.TryGetValue(__instance.GetType(), out var f) && f.GetValue(__instance) is Component c)
+                    seat = CoopContext.OwnerOf(c);
+                else if (StartedBy.TryGetValue(__instance, out var box))
+                    seat = box.Seat;
+            }
             CoopContext.Enter(seat);
+        }
+
+        // ------------------------------------------------ корутины без this
+
+        private sealed class SeatBox { public Seat? Seat; }
+        private static readonly HashSet<Type> NoThisCoroutines = new HashSet<Type>();
+        private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<object, SeatBox> StartedBy =
+            new System.Runtime.CompilerServices.ConditionalWeakTable<object, SeatBox>();
+        private static bool _startPatched;
+
+        /// <summary>
+        /// Владелец корутины без поля this — компонент, который её запустил (или
+        /// явная область в момент запуска). Без этого UIController.RemoveWindow
+        /// окна P1 поднимал «окно закрыто» ничьим — событие доходило до P2 и
+        /// сбрасывало его слой ввода: окно улучшений P2 переставало закрываться
+        /// (замечание 15, 2026-12-07).
+        /// </summary>
+        private static void PatchStartCoroutine()
+        {
+            if (_startPatched) return;
+            _startPatched = true;
+            var m = AccessTools.Method(typeof(MonoBehaviour), nameof(MonoBehaviour.StartCoroutine), new[] { typeof(System.Collections.IEnumerator) });
+            if (m == null) { WinchCore.Log.Warn("[SplitScreen] context: StartCoroutine not found"); return; }
+            Loader.HarmonyInstance.Patch(m, prefix: new HarmonyMethod(typeof(CoopOwnership), nameof(StartCoroutinePrefix)));
+        }
+
+        private static void StartCoroutinePrefix(MonoBehaviour __instance, System.Collections.IEnumerator routine)
+        {
+            if (!CoopBoat.IsActive || routine == null || !NoThisCoroutines.Contains(routine.GetType())) return;
+            Seat? seat = __instance != null ? CoopContext.OwnerOf(__instance) : null;
+            if (seat == null && CoopContext.IsExplicit) seat = CoopContext.Current;
+            StartedBy.Remove(routine);
+            StartedBy.Add(routine, new SeatBox { Seat = seat });
         }
 
         // ------------------------------------------------------------ DOTween
