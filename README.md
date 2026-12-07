@@ -6,9 +6,11 @@
 
 Beta · Windows · Winch mod · [Русская версия](README_RU.md)
 
-![Two boats in Greater Marrow, one screen split in half](docs/images/sea.jpg)
+![DREDGE Split-Screen Co-op: two boats at sunset by the Greater Marrow lighthouse](docs/images/hero.jpg)
 
 </div>
+
+<p align="center"><img src="docs/images/trailer.webp" alt="Trailer: two players in different parts of the map at the same time" width="960"></p>
 
 ## Features
 

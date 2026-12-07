@@ -6,9 +6,11 @@
 
 Бета · Windows · мод для Winch · [English version](README.md)
 
-![Две лодки в Большой Соли, экран поделён пополам](docs/images/sea.jpg)
+![DREDGE Split-Screen Co-op: две лодки на закате у маяка Большой Соли](docs/images/hero.jpg)
 
 </div>
+
+<p align="center"><img src="docs/images/trailer.webp" alt="Трейлер: два игрока в разных частях карты одновременно" width="960"></p>
 
 ## Возможности
 
