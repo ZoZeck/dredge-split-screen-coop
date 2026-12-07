@@ -80,7 +80,7 @@ namespace DredgeSplitScreen
         {
             CoopBoatData.Boat other = IsSoloP2 ? CoopBoatData.Parked1 : CoopBoatData.PeekBoat2(CoopSaves.ActiveSlot());
             if (other == null || other.DockId == null) { WinchCore.Log.Info("[SplitScreen] solo: no partner boat to park (never played together)"); return; }
-            DockPOI poi = Object.FindObjectsOfType<DockPOI>().FirstOrDefault(d => d.dock != null && d.dock.Data != null && d.dock.Data.Id == other.DockId);
+            DockPOI poi = Object.FindObjectsOfType<DockPOI>(true).FirstOrDefault(d => d.dock != null && d.dock.Data != null && d.dock.Data.Id == other.DockId);   // и выключенные: дальний причал выключен отсечением (как в замечании 41)
             if (poi == null || poi.dockSlots == null || poi.dockSlots.Length == 0) { WinchCore.Log.Warn($"[SplitScreen] solo: partner dock {other.DockId} not found"); return; }
             var slotT = poi.dockSlots[Mathf.Clamp(other.DockSlot, 0, poi.dockSlots.Length - 1)];
 

@@ -210,6 +210,38 @@ namespace DredgeSplitScreen
         public static string P2FileName(int slot) => $"dredge-save{slot}-p2.bin";
 
         /// <summary>
+        /// Версия формата файла лодки 2. Файл — массив: [0] версия, [1] трюм, [2] трал,
+        /// [3] улучшения, [4] переменные лодки; с версии 2 — [5] причал, [6] место.
+        /// Правило на будущее: новые поля только дописываются в конец, смысл старых
+        /// не меняется — тогда любая версия мода читает то, что знает.
+        /// </summary>
+        public const int P2FormatVersion = 2;
+
+        public enum P2File { Ok, Newer, Unreadable }
+
+        /// <summary>
+        /// Можно ли читать файл лодки 2 с такой версией и числом полей. Файл новее мода
+        /// (игрок откатил мод) читается: поля, которых этот мод не знает, пропускаются.
+        /// </summary>
+        public static P2File P2FileStatus(object version, int fields)
+        {
+            if (!(version is int v) || v < 1 || fields < 5) return P2File.Unreadable;
+            if (v >= 2 && fields < 7) return P2File.Unreadable;
+            return v > P2FormatVersion ? P2File.Newer : P2File.Ok;
+        }
+
+        /// <summary>Есть ли в файле причал и место лодки 2 (с версии 2).</summary>
+        public static bool P2FileHasDock(object version, int fields) => version is int v && v >= 2 && fields >= 7;
+
+        /// <summary>
+        /// Копия файла лодки 2 рядом с ним (why: unreadable — не прочитался, лодку создадим
+        /// заново; newer — от более новой версии мода): следующее сохранение перепишет файл,
+        /// а данные лодки не должны пропасть.
+        /// </summary>
+        public static string P2KeptCopyName(string p2File, string why, string stamp) =>
+            p2File.EndsWith("-p2.bin") ? p2File.Substring(0, p2File.Length - 4) + $".{why}-{stamp}.bin" : p2File + $".{why}-{stamp}";
+
+        /// <summary>
         /// Можно ли писать кооп-сохранение: вдвоём — только когда обе лодки у
         /// причала; пока второй лодки нет (игра одному) — когда своя у причала.
         /// </summary>

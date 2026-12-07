@@ -1,0 +1,53 @@
+# Лодка 2 ночевала у другого, далёкого причала — после загрузки она там же (игровой тест 2026-12-07:
+# P2 в Малой Соли, P1 в Большой; после загрузки P2 оказался в Большой Соли — причал вдали выключен отсечением, мод его не находил).
+waitfor title 120
+wait 2
+click ButtonContainer/Coop
+wait 3
+savewrites on
+clicktext Из одиночной
+wait 2
+clicktext день 3
+wait 2
+clicktext Копия лодки 1
+wait 2
+click SaveSlotWindow/Container/Panel/SlotList/SaveSlot/LoadOrNewButton
+wait 2
+clicktext Вдвоём
+waitfor game 180
+wait 5
+expect coopon 40
+wait 2
+hold p2 B
+wait 2
+release p2 B
+waitfor p2undocked 12
+wait 2
+# P2 у причала Малой Соли (139, 6): ближе к нему переносом, дальше — как игрок, удержанием A
+moveto p2 139 8
+wait 3
+hold p2 A
+wait 4
+release p2 A
+waitfor p2dockat-little-marrow 10
+expect bannersaved 8
+wait 2
+press p1 START
+wait 2
+click QuitButton
+wait 2
+clicktext Подтвердить
+wait 2
+waitfor title 60
+wait 2
+click ButtonContainer/Coop
+wait 3
+click SaveSlotWindow/Container/Panel/SlotList/SaveSlot/LoadOrNewButton
+wait 2
+clicktext Вдвоём
+waitfor game 180
+wait 5
+expect coopon 40
+expect p2dockat-little-marrow 10
+expect p1dockat-greater-marrow 5
+shot 45-p2-little-marrow

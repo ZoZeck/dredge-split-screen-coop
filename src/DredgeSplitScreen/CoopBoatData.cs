@@ -45,7 +45,7 @@ namespace DredgeSplitScreen
     /// </summary>
     internal static class CoopBoatData
     {
-        private const int FormatVersion = 2;   // 2: + причал и место лодки P2
+        private const int FormatVersion = CoopRules.P2FormatVersion;   // 2: + причал и место лодки P2
 
         /// <summary>Причал и место P2 из файла (null — файла не было: P2 встаёт рядом с P1).</summary>
         public static string SavedDockId { get; private set; }
@@ -332,6 +332,19 @@ namespace DredgeSplitScreen
             }
         }
 
+        /// <summary>Копия файла лодки 2 рядом с ним; null — не вышло.</summary>
+        private static string KeepCopy(string path, string why)
+        {
+            try
+            {
+                string name = CoopRules.P2KeptCopyName(Path.GetFileName(path), why, DateTime.Now.ToString("yyyyMMdd-HHmmss"));
+                string copy = Path.Combine(Path.GetDirectoryName(path) ?? "", name);
+                File.Copy(path, copy, false);
+                return name;
+            }
+            catch (Exception e) { WinchCore.Log.Warn($"[SplitScreen] boat data: cannot keep a copy of {Path.GetFileName(path)}: {e.Message}"); return null; }
+        }
+
         private static bool TryLoad(string path)
         {
             try
@@ -340,9 +353,18 @@ namespace DredgeSplitScreen
                 using (var fs = File.OpenRead(path))
                     payload = (object[])new BinaryFormatter().Deserialize(fs);
 
-                if (payload.Length < 5 || !(payload[0] is int ver) || ver < 1 || ver > FormatVersion)
-                    throw new Exception("unknown format");
-                if (ver >= 2 && payload.Length >= 7)
+                var status = CoopRules.P2FileStatus(payload.Length > 0 ? payload[0] : null, payload.Length);
+                if (status == CoopRules.P2File.Unreadable)
+                    throw new Exception($"unknown format (version {(payload.Length > 0 ? payload[0] : "none")}, {payload.Length} fields)");
+                if (status == CoopRules.P2File.Newer)
+                {
+                    // Мод откатили: файл записан более новой версией. Читаем известные поля;
+                    // следующее сохранение запишет файл в этом формате без новых полей —
+                    // поэтому сперва копия файла как есть.
+                    KeepCopy(path, "newer");
+                    WinchCore.Log.Warn($"[SplitScreen] boat data: {Path.GetFileName(path)} is from a newer mod version ({payload[0]} > {FormatVersion}); reading known fields, copy kept");
+                }
+                if (CoopRules.P2FileHasDock(payload[0], payload.Length))
                 {
                     SavedDockId = payload[5] as string;
                     SavedDockSlot = payload[6] is int sl ? sl : -1;
@@ -364,7 +386,10 @@ namespace DredgeSplitScreen
             }
             catch (Exception e)
             {
-                WinchCore.Log.Error($"[SplitScreen] boat data: load of {Path.GetFileName(path)} failed, recreating from P1: {e.Message}");
+                // Лодку создадим заново, а следующее сохранение перепишет файл: сперва копия,
+                // чтобы трюм и улучшения лодки 2 не пропали.
+                string kept = KeepCopy(path, "unreadable");
+                WinchCore.Log.Error($"[SplitScreen] boat data: load of {Path.GetFileName(path)} failed, recreating from P1 (file kept as {kept ?? "-"}): {e.Message}");
                 Clear();
                 return false;
             }
@@ -670,8 +695,10 @@ namespace DredgeSplitScreen
                 object[] payload;
                 using (var fs = File.OpenRead(path))
                     payload = (object[])new BinaryFormatter().Deserialize(fs);
-                if (payload.Length < 7) return null;
-                return new Boat { Vars = payload[4] as Dictionary<string, object>, DockId = payload[5] as string, DockSlot = payload[6] is int sl ? sl : 0 };
+                if (CoopRules.P2FileStatus(payload.Length > 0 ? payload[0] : null, payload.Length) == CoopRules.P2File.Unreadable) return null;
+                // версия 1 — без причала: лодка 2 стоит у причала лодки 1 (как при загрузке)
+                bool dock = CoopRules.P2FileHasDock(payload[0], payload.Length);
+                return new Boat { Vars = payload[4] as Dictionary<string, object>, DockId = dock ? payload[5] as string : null, DockSlot = dock && payload[6] is int sl ? sl : 0 };
             }
             catch (Exception e) { WinchCore.Log.Warn($"[SplitScreen] solo: cannot read boat 2: {e.Message}"); return null; }
         }

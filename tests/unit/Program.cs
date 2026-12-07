@@ -200,6 +200,22 @@ namespace DredgeSplitScreen
             Eq("dredge-save2-p2.bin", CoopRules.P2FileName(2), "вторая лодка рядом со слотом");
         }
 
+        [Test] static void Saves_P2FileVersions()
+        {
+            Eq(CoopRules.P2File.Ok, CoopRules.P2FileStatus(1, 5), "версия 1 (без причала) — читается");
+            False(CoopRules.P2FileHasDock(1, 5), "в версии 1 причала нет");
+            Eq(CoopRules.P2File.Ok, CoopRules.P2FileStatus(2, 7), "версия 2 — читается");
+            True(CoopRules.P2FileHasDock(2, 7), "в версии 2 есть причал");
+            Eq(CoopRules.P2File.Newer, CoopRules.P2FileStatus(3, 9), "файл новее мода — читается, лишние поля пропускаются");
+            True(CoopRules.P2FileHasDock(3, 9), "у новее — причал на старом месте");
+            Eq(CoopRules.P2File.Unreadable, CoopRules.P2FileStatus("2", 7), "версия не число — нечитаем");
+            Eq(CoopRules.P2File.Unreadable, CoopRules.P2FileStatus(0, 7), "версия 0 — нечитаем");
+            Eq(CoopRules.P2File.Unreadable, CoopRules.P2FileStatus(1, 3), "меньше пяти полей — нечитаем");
+            Eq(CoopRules.P2File.Unreadable, CoopRules.P2FileStatus(2, 5), "версия 2 без причала — нечитаем");
+            Eq("dredge-save1-p2.unreadable-20261208-013000.bin", CoopRules.P2KeptCopyName("dredge-save1-p2.bin", "unreadable", "20261208-013000"), "копия нечитаемого файла рядом");
+            Eq("dredge-save3-p2.newer-20261208-013000.bin", CoopRules.P2KeptCopyName("dredge-save3-p2.bin", "newer", "20261208-013000"), "копия файла от новой версии");
+        }
+
         [Test] static void Saves_OnlyWhenBothDocked()
         {
             True(CoopRules.CoopSaveAllowed(true, true, true), "оба у причала — пишем");

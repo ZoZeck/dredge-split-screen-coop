@@ -35,7 +35,7 @@ namespace DredgeSplitScreen
             if (!p1.IsDocked || p1.CurrentDock == null) return;
 
             DockPOI poi = null;
-            foreach (var d in Object.FindObjectsOfType<DockPOI>())
+            foreach (var d in Object.FindObjectsOfType<DockPOI>(true))
                 if (d.dock == p1.CurrentDock) { poi = d; break; }
             if (poi == null || poi.dockSlots == null || poi.dockSlots.Length == 0)
             {
@@ -70,8 +70,10 @@ namespace DredgeSplitScreen
         /// <summary>Поставить лодку 2 к сохранённому причалу (место занято лодкой 1 — ближайшее свободное).</summary>
         private static bool TryDockAt(Player p1, Player p2, string dockId, int wantSlot)
         {
+            // и среди выключенных: причал далеко от P1 выключен отсечением мира (игровой тест
+            // 2026-12-07: P2 ночевал в Малой Соли, после загрузки оказался в Большой Соли)
             DockPOI poi = null;
-            foreach (var d in Object.FindObjectsOfType<DockPOI>())
+            foreach (var d in Object.FindObjectsOfType<DockPOI>(true))
                 if (d.dock != null && d.dock.Data != null && d.dock.Data.Id == dockId) { poi = d; break; }
             if (poi == null || poi.dockSlots == null || poi.dockSlots.Length == 0)
             {
