@@ -227,6 +227,8 @@ namespace DredgeSplitScreen
             TalkStep(1, now);
             FisherStep(0, now);
             FisherStep(1, now);
+            CamTrackStep(0);
+            CamTrackStep(1);
             PickerStep(0, now);
             PickerStep(1, now);
             PollLive(now);
@@ -373,6 +375,19 @@ namespace DredgeSplitScreen
                     break;
                 case "autofish": _autoFish[a[1] == "p2" ? 1 : 0] = a.Length < 3 || a[2] != "off"; break;
                 case "shot": Shot(a.Length > 1 ? a[1] : "shot"); break;
+                case "record":
+                    {
+                        // record <имя> <сек> [кадров/с] [ширина]: кадры экрана (с интерфейсом) в Logs/rec/<имя>/ — для GIF
+                        var dir = Path.Combine(Application.dataPath, "..", "Logs", "rec", a[1]);
+                        if (Directory.Exists(dir)) Directory.Delete(dir, true);
+                        Directory.CreateDirectory(dir);
+                        var rec = new GameObject("CoopTestRecorder").AddComponent<FrameRecorder>();
+                        rec.Dir = dir; rec.Seconds = F(a[2]);
+                        rec.Fps = a.Length > 3 ? F(a[3]) : 12f;
+                        rec.Width = a.Length > 4 ? int.Parse(a[4]) : 960;
+                        WinchCore.Log.Info($"[SplitScreen] TEST record {a[1]}: {rec.Seconds:F0} s at {rec.Fps:F0} fps, width {rec.Width}");
+                    }
+                    break;
                 case "resolution":
                     {
                         // resolution W H [full]: окно W×H (или во весь экран без рамки) — проверка раскладки
@@ -792,6 +807,16 @@ namespace DredgeSplitScreen
                         WinchCore.Log.Info($"[SplitScreen] TEST go {a[1]} -> {nav.Label}, {Vector3.Distance(nav.Target, nav.Boat.transform.position):F0} m");
                     }
                     break;
+                case "camtrack":
+                    {
+                        // camtrack p1 on|off [усиление]: правый стик сам поворачивает камеру игрока на лодку напарника
+                        int ci = a[1] == "p2" ? 1 : 0;
+                        CamTrack[ci] = a[2] == "on";
+                        CamGain[ci] = a.Length > 3 ? F(a[3]) : 1f;
+                        if (!CamTrack[ci]) { var pd = Pad(a[1]); if (pd != null) pd.StickR = Vector2.zero; }
+                        WinchCore.Log.Info($"[SplitScreen] TEST camtrack {a[1]} {a[2]}");
+                    }
+                    break;
                 case "uiselect":
                 case "uifocus":
                     {
@@ -1068,6 +1093,42 @@ namespace DredgeSplitScreen
                         // moveto p2 80 -100: перенести лодку игрока в точку (x, z) мгновенно
                         var me = a[1] == "p2" ? CoopBoat.Secondary : CoopBoat.Primary;
                         MoveBoat(me, new Vector3(F(a[2]), me.transform.position.y, F(a[3])));
+                    }
+                    break;
+                case "pose":
+                    {
+                        // pose p2 x z курс: лодку в точку (x, z) носом по курсу (градусы, 0 — на север, +z)
+                        var me = a[1] == "p2" ? CoopBoat.Secondary : CoopBoat.Primary;
+                        MoveBoat(me, new Vector3(F(a[2]), me.transform.position.y, F(a[3])));
+                        var rot = Quaternion.Euler(0f, F(a[4]), 0f);
+                        var rb = me.GetComponentInChildren<Rigidbody>();
+                        if (rb != null) { rb.rotation = rot; rb.angularVelocity = Vector3.zero; }
+                        me.transform.rotation = rot;
+                    }
+                    break;
+                case "heroshot":
+                    {
+                        // heroshot <имя> W H cx cy cz tx ty tz fov: кадр мира камерой P1 из точки c на точку t, без интерфейса
+                        var cam = CoopBoat.Cam1;
+                        int w = int.Parse(a[2]), h = int.Parse(a[3]);
+                        var c = new Vector3(F(a[4]), F(a[5]), F(a[6])); var t = new Vector3(F(a[7]), F(a[8]), F(a[9]));
+                        var rt = new RenderTexture(w, h, 24, RenderTextureFormat.ARGB32);
+                        var prevT = cam.targetTexture; var prevR = cam.rect; var prevF = cam.fieldOfView;
+                        var prevP = cam.transform.position; var prevQ = cam.transform.rotation;
+                        cam.transform.position = c; cam.transform.LookAt(t);
+                        cam.fieldOfView = F(a[10]);
+                        cam.targetTexture = rt; cam.rect = new Rect(0, 0, 1, 1);
+                        cam.Render();
+                        var prevA = RenderTexture.active; RenderTexture.active = rt;
+                        var tex = new Texture2D(w, h, TextureFormat.RGB24, false);
+                        tex.ReadPixels(new Rect(0, 0, w, h), 0, 0); tex.Apply();
+                        RenderTexture.active = prevA;
+                        cam.targetTexture = prevT; cam.rect = prevR; cam.fieldOfView = prevF;
+                        cam.transform.SetPositionAndRotation(prevP, prevQ);
+                        var file = Path.Combine(_shotsDir, $"{++_shotN:D2}-hero-{a[1]}.png");
+                        File.WriteAllBytes(file, tex.EncodeToPNG());
+                        Object.Destroy(tex); rt.Release();
+                        WinchCore.Log.Info($"[SplitScreen] TEST heroshot {Path.GetFileName(file)}");
                     }
                     break;
                 case "spawnmarrow":
@@ -2736,6 +2797,23 @@ namespace DredgeSplitScreen
             return best;
         }
 
+        private static readonly bool[] CamTrack = new bool[2];
+        private static readonly float[] CamGain = { 1f, 1f };
+
+        /// <summary>Слежение камерой: правый стик держит лодку напарника в центре кадра игрока.</summary>
+        private static void CamTrackStep(int i)
+        {
+            if (!CamTrack[i]) return;
+            var cam = i == 1 ? CoopBoat.Cam2 : CoopBoat.Cam1;
+            var mate = i == 1 ? CoopBoat.Primary : CoopBoat.Secondary;
+            var pad = Pad(i == 1 ? "p2" : "p1");
+            if (cam == null || mate == null || pad == null) return;
+            var fwd = cam.transform.forward; fwd.y = 0f;
+            var to = mate.transform.position - cam.transform.position; to.y = 0f;
+            float ang = Vector3.SignedAngle(fwd, to, Vector3.up);   // + — напарник правее
+            pad.StickR = new Vector2(Mathf.Clamp(ang / 20f * CamGain[i], -1f, 1f), 0f);
+        }
+
         private static void Tap(int i, InputControlType c)
         {
             var who = i == 1 ? "p2" : "p1";
@@ -3034,6 +3112,39 @@ namespace DredgeSplitScreen
             if (!(f?.GetValue(sm) is ISaveStrategy cur) || cur is NullWriteSaveStrategy) return;
             f.SetValue(sm, new NullWriteSaveStrategy(cur));
             WinchCore.Log.Info($"[SplitScreen] TEST: save strategy wrapped ({cur.GetType().Name}) — nothing will be written");
+        }
+    }
+
+    /// <summary>Запись кадров экрана (с интерфейсом) в JPG с отметками времени — для GIF в README.</summary>
+    internal sealed class FrameRecorder : MonoBehaviour
+    {
+        public string Dir; public float Seconds, Fps; public int Width;
+        private System.Collections.IEnumerator Start()
+        {
+            float start = Time.unscaledTime, next = start;
+            int n = 0;
+            var times = new System.Text.StringBuilder();
+            while (Time.unscaledTime - start < Seconds)
+            {
+                yield return new WaitForEndOfFrame();
+                if (Time.unscaledTime < next) continue;
+                next += 1f / Fps;
+                var full = ScreenCapture.CaptureScreenshotAsTexture();
+                int h = Mathf.RoundToInt(Width * (float)full.height / full.width);
+                // снимок уже в гамме экрана: уменьшать без пересчёта цвета, иначе кадр светлеет
+                var rt = RenderTexture.GetTemporary(Width, h, 0, RenderTextureFormat.ARGB32, RenderTextureReadWrite.Linear);
+                Graphics.Blit(full, rt);
+                var prev = RenderTexture.active; RenderTexture.active = rt;
+                var small = new Texture2D(Width, h, TextureFormat.RGB24, false);
+                small.ReadPixels(new Rect(0, 0, Width, h), 0, 0); small.Apply();
+                RenderTexture.active = prev; RenderTexture.ReleaseTemporary(rt);
+                System.IO.File.WriteAllBytes(System.IO.Path.Combine(Dir, $"f{++n:D4}.jpg"), small.EncodeToJPG(90));
+                times.AppendLine($"f{n:D4}.jpg {(Time.unscaledTime - start):F3}");
+                Destroy(full); Destroy(small);
+            }
+            System.IO.File.WriteAllText(System.IO.Path.Combine(Dir, "times.txt"), times.ToString());
+            WinchCore.Log.Info($"[SplitScreen] TEST record done: {n} frames -> {Dir}");
+            Destroy(gameObject);
         }
     }
 
