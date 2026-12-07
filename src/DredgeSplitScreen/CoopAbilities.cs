@@ -40,6 +40,7 @@ namespace DredgeSplitScreen
     /// Выбор умения разводится патчами в Patches.cs: событие выбора
     /// обрабатывает только тот менеджер, панель и умение, чей игрок его поднял.
     /// </summary>
+    [HarmonyPatch]
     internal static class CoopAbilities
     {
         public static PlayerAbilityManager P1Manager { get; private set; }
@@ -406,6 +407,31 @@ namespace DredgeSplitScreen
             for (; t != null; t = t.parent) parts.Add(t.name);
             parts.Reverse();
             return string.Join("/", parts.ToArray());
+        }
+
+        // ------------------------------------------------ дым трубы «ускорения»
+
+        private static readonly AccessTools.FieldRef<BoostAbility, ParticleSystem.EmissionModule> ChimneyEmission =
+            AccessTools.FieldRefAccess<BoostAbility, ParticleSystem.EmissionModule>("chimneyEmission");
+
+        /// <summary>
+        /// «Ускорение» запоминает дым трубы через GameManager.Player — то есть лодку
+        /// того, в чьём контексте пришло событие смены модели. У лодки P1 оно могло
+        /// схватить трубу лодки P2: дым ускорения P1 шёл из трубы P2, а после
+        /// разборки коопа (гибель, выход) Update падал каждый кадр на трубе
+        /// удалённой лодки (игровой тест 2026-12-07, экран гибели). Труба — всегда
+        /// лодки владельца способности.
+        /// </summary>
+        [HarmonyPostfix, HarmonyPatch(typeof(BoostAbility), "OnBoatModelChanged")]
+        private static void BoostChimneyPostfix(BoostAbility __instance)
+        {
+            try
+            {
+                var boat = __instance == null ? null : __instance.GetComponentInParent<Player>();
+                if (boat == null || boat.BoatModelProxy == null || boat.BoatModelProxy.ChimneySmoke == null) return;
+                ChimneyEmission(__instance) = boat.BoatModelProxy.ChimneySmoke.emission;
+            }
+            catch (Exception e) { WinchCore.Log.Warn($"[SplitScreen] boost chimney: {e.Message}"); }
         }
     }
 }

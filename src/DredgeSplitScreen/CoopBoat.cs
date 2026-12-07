@@ -201,6 +201,8 @@ namespace DredgeSplitScreen
                 CoopPopups.Setup();
                 // Быстрые действия крестовиной (карта, журнал…) — свои у P2.
                 CoopShortcuts.Setup();
+                // Значок над местом действия — свой у каждого, видит только своя камера.
+                CoopInteractPoint.Setup();
                 CoopHits.Install();
                 CoopWorldEvents.Setup();
                 CoopBoundary.Setup();
@@ -648,6 +650,9 @@ namespace DredgeSplitScreen
             UnsubscribeGameEnd();
             _onGameEnd = () =>
             {
+                // гибель → «Загрузить последнее сохранение» грузит игру сразу, без меню:
+                // кооп должен собраться снова (замечание 36, игровой тест 2026-12-07)
+                CoopSession.AutoStarted = false;
                 if (!HasState) return;
                 WinchCore.Log.Info("[SplitScreen] game ending — tearing co-op down");
                 Teardown();
@@ -678,6 +683,7 @@ namespace DredgeSplitScreen
             CoopPrompts.Teardown();
             CoopTooltip.Teardown();
             CoopFocus.Teardown();
+            CoopInteractPoint.Teardown();
             CoopShortcuts.Teardown();
             CoopPopups.Teardown();
             CoopEnvironment.Teardown();

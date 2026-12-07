@@ -116,6 +116,35 @@ namespace DredgeSplitScreen
             _p2Canvas = null; P1 = null; P2 = null;
         }
 
+        /// <summary>
+        /// Игра в начале каждого запроса подсказки обнуляет область (tooltipShowArea =
+        /// null — «весь экран»); подсказки предметов сетки потом задают свою область,
+        /// а подсказки узлов улучшений и исследований — нет. Подсказка такого узла у P2
+        /// выбирала сторону по середине экрана и заезжала в половину P1 (игровой тест
+        /// 2026-12-07). Пустую область после запроса заменяем половиной игрока.
+        /// </summary>
+        [HarmonyPatch(typeof(TooltipUI), "OnUITooltipRequested")]
+        private static class RequestPatch
+        {
+            private static void Postfix(TooltipUI __instance)
+            {
+                if (__instance == null || ShowArea(__instance) != null) return;
+                foreach (var h in Halves)
+                    if (h.Ui == __instance && h.Container != null)
+                    {
+                        // углы области игра считает в RefreshTooltipContent — он уже прошёл
+                        // с пустой областью, и без пересчёта рамка зажималась в x=0..0
+                        ShowArea(__instance) = h.Container;
+                        var corners = GameCorners(__instance);
+                        if (corners != null && corners.Length >= 4) h.Container.GetWorldCorners(corners);
+                        return;
+                    }
+            }
+        }
+
+        private static readonly AccessTools.FieldRef<TooltipUI, Vector3[]> GameCorners =
+            AccessTools.FieldRefAccess<TooltipUI, Vector3[]>("worldCorners");
+
         // ------------------------------------------------ масштаб в LateUpdate
 
         [ThreadStatic] private static int _inLateUpdate;
@@ -173,14 +202,18 @@ namespace DredgeSplitScreen
         public static float SideSplitWidth()
         {
             var ui = _current;
-            if (Halves.Count == 0 || ui == null) return Screen.width;
+            if (Halves.Count == 0 || ui == null) { LastSplit = -1f; return Screen.width; }
             var area = ShowArea(ui);
-            if (area == null) return Screen.width;
+            if (area == null) { LastSplit = -2f; return Screen.width; }
             area.GetWorldCorners(Corners);
-            return CoopRules.TooltipSplitWidth(Corners[0].x, Corners[2].x);   // 2 * центр
+            LastSplit = CoopRules.TooltipSplitWidth(Corners[0].x, Corners[2].x);   // 2 * центр
+            return LastSplit;
         }
 
         private static readonly Vector3[] Corners = new Vector3[4];
+
+        /// <summary>Последняя «ширина» для выбора стороны (диагностика теста; −1 — окно не определено, −2 — нет области).</summary>
+        public static float LastSplit;
 
         [HarmonyPatch(typeof(GameManager), "get_ScaleFactor")]
         private static class ScaleFactorPatch

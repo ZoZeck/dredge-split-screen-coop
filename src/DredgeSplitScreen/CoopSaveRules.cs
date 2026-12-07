@@ -86,8 +86,19 @@ namespace DredgeSplitScreen
         /// Сцена всё равно выгружается — ошибка в эти кадры не нужна.
         /// </summary>
         [HarmonyFinalizer, HarmonyPatch(typeof(BoostAbility), "Update")]
-        private static Exception BoostUpdateFinalizer(Exception __exception) =>
-            __exception != null && Time.frameCount - _leavingFrame < 120 ? null : __exception;
+        private static Exception BoostUpdateFinalizer(BoostAbility __instance, Exception __exception)
+        {
+            if (__exception == null) return null;
+            if (!_boostLogged)
+            {
+                _boostLogged = true;
+                var t = __instance == null ? null : __instance.transform; var path = "";
+                for (; t != null; t = t.parent) path = t.name + "/" + path;
+                WinchCore.Log.Warn($"[SplitScreen] boost update failed on {path} coop={CoopBoat.IsActive}");
+            }
+            return Time.frameCount - _leavingFrame < 120 ? null : __exception;
+        }
+        private static bool _boostLogged;
 
         // ------------------------------------------------------------ выход в меню
 

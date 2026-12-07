@@ -1,0 +1,27 @@
+# Гибель лодки P2 → «Загрузить последнее сохранение»: кооп собирается снова (замечание 36, игровой тест 2026-12-07).
+# Раньше флаг «кооп уже запущен» переживал конец игры, и после загрузки играл один P1.
+waitfor title 120
+wait 2
+click ButtonContainer/Coop
+wait 3
+clicktext Из одиночной
+wait 2
+clicktext день 3
+wait 2
+clicktext Копия лодки 1
+wait 2
+click SaveSlotWindow/Container/Panel/SlotList/SaveSlot/LoadOrNewButton
+wait 2
+clicktext Вдвоём
+waitfor game 180
+wait 5
+expect coopon 40
+terminal p2 player.die
+wait 8
+shot 41-game-over
+clicktext Загрузить последнее
+waitfor game 180
+wait 5
+expect coopon 60
+expect interactsplit 5
+shot 41-reloaded

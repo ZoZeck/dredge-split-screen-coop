@@ -168,6 +168,7 @@ namespace DredgeSplitScreen
             CoopSaveBanner.Tick();
             CoopUi.Tick();
             CoopOwnership.Tick();
+            CoopDockRefresh.Tick();
             CoopSolo.Tick();
             CoopAutorun.Tick();
             CoopPause.Tick();

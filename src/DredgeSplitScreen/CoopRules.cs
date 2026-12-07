@@ -292,6 +292,19 @@ namespace DredgeSplitScreen
         public static (float x, float y) TutorialOffsetInHalf(float px, float py, float halfScale) =>
             halfScale <= 0f ? (px, py) : (px / (2f * halfScale), py / halfScale);
 
+        /// <summary>
+        /// Можно ли перестроить экран причала игрока (замечания 31, 32): он у причала,
+        /// экран причала открыт и кроме него окон нет, нет разговора и показ не идёт.
+        /// </summary>
+        public static bool DockRebuildAllowed(bool docked, bool hasDock, bool onlyDockWindow, bool talking, bool showPending) =>
+            docked && hasDock && onlyDockWindow && !talking && !showPending;
+
+        /// <summary>
+        /// Центр половины игрока на общем полноэкранном холсте (баннеры игры), в единицах
+        /// холста от его центра: P1 — левая четверть, P2 — правая.
+        /// </summary>
+        public static float BannerX(int seat, float canvasWidth) => (seat == 1 ? 1f : -1f) * canvasWidth / 4f;
+
         /// <summary>На сколько сдвинуть отрезок [a0, a1], чтобы он целиком лёг в [h0 + pad, h1 − pad]; не влезает — 0.</summary>
         public static float ClampShift(float a0, float a1, float h0, float h1, float pad)
         {

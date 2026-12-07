@@ -138,6 +138,30 @@ namespace DredgeSplitScreen
             Eq(0f, CoopRules.ClampShift(0f, 1000f, 0f, 960f, 16f), "шире половины — не двигать");
         }
 
+        // ------------------------------------------------ баннеры игры (замечание 35)
+
+        [Test]
+        private static void Banner_InPlayersHalf()
+        {
+            // холст 1920 единиц: центр левой половины −480, правой +480; на стыке (0) — никогда
+            Eq(-480f, CoopRules.BannerX(0, 1920f), "P1 — центр левой половины");
+            Eq(480f, CoopRules.BannerX(1, 1920f), "P2 — центр правой половины");
+            True(CoopRules.BannerX(1, 2400f) > 0f && CoopRules.BannerX(0, 2400f) < 0f, "другая ширина холста — те же стороны");
+        }
+
+        // ------------------------------------------------ экран причала напарника (замечания 31, 32)
+
+        [Test]
+        private static void Dock_RebuildOnlyWhenIdleAtDock()
+        {
+            True(CoopRules.DockRebuildAllowed(true, true, true, false, false), "стоит у причала без окон — перестроить");
+            False(CoopRules.DockRebuildAllowed(false, true, true, false, false), "в море — нет");
+            False(CoopRules.DockRebuildAllowed(true, true, false, false, false), "открыто окно (магазин, трюм) — не сбивать");
+            False(CoopRules.DockRebuildAllowed(true, true, true, true, false), "идёт свой разговор — нет");
+            False(CoopRules.DockRebuildAllowed(true, true, true, false, true), "экран ещё показывается — нет");
+            False(CoopRules.DockRebuildAllowed(true, false, true, false, false), "причал не известен — нет");
+        }
+
         // ------------------------------------------------ старт коопа (замечания 19–21)
 
         [Test]
@@ -179,7 +203,7 @@ namespace DredgeSplitScreen
         {
             var rules = new[] { "EventRoute", "CoroutineSeat", "PlayerInputRuns", "OwnEventSystemRuns", "SharedUiPad",
                                 "TutorialOffsetInHalf", "ClampShift", "CoopStartReady", "TopPanelNeedsShow", "Boat2From",
-                                "CoopSaveAllowed", "NearestSeat", "TooltipSplitWidth", "TeleportNeedsShift", "CullBand" };
+                                "CoopSaveAllowed", "NearestSeat", "TooltipSplitWidth", "TeleportNeedsShift", "CullBand", "BannerX", "DockRebuildAllowed" };
             var called = new HashSet<string>();
             foreach (var t in AllModTypes())
                 foreach (var m in t.Methods.Where(x => x.HasBody && x.DeclaringType.Name != "CoopRules"))

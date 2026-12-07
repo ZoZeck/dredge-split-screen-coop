@@ -89,12 +89,12 @@ namespace DredgeSplitScreen
             var other = Other(me);
             if (!Docked(other))
             {
-                Notify(me, NotificationType.ERROR, "Чтобы поспать, второй игрок должен быть у причала. Ждём его.");
+                Notify(me, NotificationType.ERROR, "Чтобы поспать, второй игрок должен быть у причала. Ждём его. Передумали — удерживайте B.");
                 Notify(other, NotificationType.QUEST_UPDATED, "Напарник хочет спать: пришвартуйтесь у любого причала и выберите отдых.");
             }
             else
             {
-                Notify(me, NotificationType.QUEST_UPDATED, "Ждём, пока второй игрок выберет отдых.");
+                Notify(me, NotificationType.QUEST_UPDATED, "Ждём, пока второй игрок выберет отдых. Передумали — удерживайте B.");
                 Notify(other, NotificationType.QUEST_UPDATED, "Напарник хочет спать: выберите отдых у причала.");
             }
         }
