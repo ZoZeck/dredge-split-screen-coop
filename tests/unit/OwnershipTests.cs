@@ -179,7 +179,7 @@ namespace DredgeSplitScreen
         {
             var rules = new[] { "EventRoute", "CoroutineSeat", "PlayerInputRuns", "OwnEventSystemRuns", "SharedUiPad",
                                 "TutorialOffsetInHalf", "ClampShift", "CoopStartReady", "TopPanelNeedsShow", "Boat2From",
-                                "CoopSaveAllowed", "NearestSeat", "TooltipSplitWidth", "TeleportNeedsShift" };
+                                "CoopSaveAllowed", "NearestSeat", "TooltipSplitWidth", "TeleportNeedsShift", "CullBand" };
             var called = new HashSet<string>();
             foreach (var t in AllModTypes())
                 foreach (var m in t.Methods.Where(x => x.HasBody && x.DeclaringType.Name != "CoopRules"))

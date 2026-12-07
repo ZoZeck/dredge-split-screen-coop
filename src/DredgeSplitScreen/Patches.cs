@@ -61,8 +61,10 @@ namespace DredgeSplitScreen
     /// то есть из фрустума ОДНОЙ камеры — первой. В сплит-скрине это гасит мир
     /// второму игроку всякий раз, когда первый отвернулся.
     ///
-    /// Пока co-op активен, подменяем isVisible на true: остаётся дистанционное
-    /// отсечение, а дистанция считается от якоря между лодками (см. CoopCulling).
+    /// Пока co-op активен, isVisible — по фрустумам обеих камер, а пояс дальности
+    /// distanceIndex — от ближайшей лодки по исходным порогам игры
+    /// (CoopCulling.DistanceBand, CoopRules.CullBand): у каждой лодки мир вокруг
+    /// как в одиночной игре, сколько бы лодки ни разошлись.
     /// Обнулять targetCamera вместо этого НЕЛЬЗЯ — тогда IsVisible вернёт false
     /// для всего и мир погаснет целиком.
     ///
@@ -72,9 +74,11 @@ namespace DredgeSplitScreen
     [HarmonyPatch(typeof(CullingBrain), "ProcessCullable")]
     internal static class CullingBrainProcessCullablePatch
     {
-        private static void Prefix(Cullable __0, ref bool __1)
+        private static void Prefix(Cullable __0, ref bool __1, ref int __2)
         {
-            if (CoopCulling.ForceVisible) __1 = CoopCulling.IsVisibleToEither(__0, __1);
+            if (!CoopCulling.ForceVisible) return;
+            __1 = CoopCulling.IsVisibleToEither(__0, __1);
+            __2 = CoopCulling.DistanceBand(__0, __2);
         }
     }
 

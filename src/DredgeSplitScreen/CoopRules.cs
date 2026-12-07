@@ -319,6 +319,24 @@ namespace DredgeSplitScreen
         /// <summary>Показать верхнюю панель P2 (компас, глаз): у P1 видна, у P2 нет, и у P2 не открыто окно.</summary>
         public static bool TopPanelNeedsShow(bool p1Visible, bool p2Visible, bool p2WindowOpen) => p1Visible && !p2Visible && !p2WindowOpen;
 
+        // ------------------------------------------------ отсечение мира
+
+        /// <summary>
+        /// Пояс дальности объекта (как CullingGroup.GetDistance): номер первого
+        /// порога, до которого объект ближе; дальше всех — bounds.Length.
+        /// Дальность — от ближайшей лодки до поверхности сферы объекта: у каждой
+        /// лодки мир вокруг неё как в одиночной игре, сколько бы лодки ни разошлись
+        /// (раньше — от середины между лодками с запасом до 120 м: при разносе
+        /// ~800 м мир вокруг обеих лодок гас, замечание 29).
+        /// </summary>
+        public static int CullBand(float distToBoat1, float distToBoat2, float radius, IList<float> bounds)
+        {
+            float d = Math.Max(0f, Math.Min(distToBoat1, distToBoat2) - radius);
+            for (int i = 0; i < bounds.Count; i++)
+                if (d < bounds[i]) return i;
+            return bounds.Count;
+        }
+
         // ------------------------------------------------ лодка 2
 
         public enum Boat2Source { Saved = 0, CopyOfBoat1 = 1, NewBoat = 2 }

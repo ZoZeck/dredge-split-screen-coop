@@ -42,6 +42,11 @@ namespace DredgeSplitScreen
     /// Расширение корректно: любая лодка отстоит от якоря не более чем на
     /// separation/2, поэтому объект, попавший в пояс k от якоря, гарантированно
     /// не дальше пояса k от каждой из лодок.
+    ///
+    /// Но запас поясов ограничен (MaxExtra): лодки разошлись на ~800 м — и мир
+    /// вокруг обеих гас, вместе с точками лова (замечание 29). Поэтому решающий
+    /// пояс считается сам — от ближайшей лодки (DistanceBand); якорь и
+    /// расширенные пояса нужны только чтобы CullingGroup продолжала слать события.
     /// </summary>
     internal static class CoopCulling
     {
@@ -111,6 +116,27 @@ namespace DredgeSplitScreen
             {
                 return true;   // при сомнении лучше показать, чем погасить мир
             }
+        }
+
+        private static readonly AccessTools.FieldRef<Cullable, CullingGroupType> GroupType =
+            AccessTools.FieldRefAccess<Cullable, CullingGroupType>("cullingGroupType");
+        private static readonly AccessTools.FieldRef<CullingBrain, Dictionary<CullingGroupType, float[]>> Bounds =
+            AccessTools.FieldRefAccess<CullingBrain, Dictionary<CullingGroupType, float[]>>("boundingDistances");
+
+        /// <summary>Пояс дальности от ближайшей лодки по исходным порогам игры (CoopRules.CullBand).</summary>
+        public static int DistanceBand(Cullable cullable, int fallback)
+        {
+            if (!_active || cullable == null || CoopBoat.Primary == null || CoopBoat.Secondary == null) return fallback;
+            try
+            {
+                var brain = GameManager.Instance?.CullingBrain;
+                if (brain == null || !Bounds(brain).TryGetValue(GroupType(cullable), out var bounds) || bounds == null) return fallback;
+                Vector3 center = cullable.transform.position + Offset(cullable);
+                return CoopRules.CullBand(Vector3.Distance(center, CoopBoat.Primary.transform.position),
+                                          Vector3.Distance(center, CoopBoat.Secondary.transform.position),
+                                          Radius(cullable), bounds);
+            }
+            catch { return fallback; }
         }
 
         private static bool InFrustum(Plane[] planes, Vector3 center, float radius)
