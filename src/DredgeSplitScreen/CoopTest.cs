@@ -768,6 +768,44 @@ namespace DredgeSplitScreen
                         WinchCore.Log.Info($"[SplitScreen] TEST pois {a[1]}: " + string.Join(" | ", list));
                     }
                     break;
+                case "settings":
+                    {
+                        // settings p2 on|off: экран настроек от имени игрока (как кнопка настроек, без паузы)
+                        bool on = a.Length < 3 || a[2] != "off";
+                        using (CoopContext.As(a[1] == "p2" ? Seat.P2 : Seat.P1))
+                            ApplicationEvents.Instance.TriggerToggleSettings(on);
+                    }
+                    break;
+                case "monsters":
+                    // monsters: ночные рыбы — где, на кого нацелены, что видит датчик
+                    foreach (var mm in Object.FindObjectsOfType<MarrowMonster>())
+                    {
+                        var t = typeof(MarrowMonster);
+                        var pl = AccessTools.Field(t, "player").GetValue(mm) as Player;
+                        var sensor = AccessTools.Field(t, "sensor").GetValue(mm) as Component;
+                        string det = "-";
+                        string cfg = "";
+                        if (sensor != null)
+                        {
+                            try
+                            {
+                                var objs = AccessTools.Property(sensor.GetType(), "DetectedObjects")?.GetValue(sensor) as System.Collections.IEnumerable;
+                                if (objs != null) det = string.Join(",", objs.Cast<object>().Select(o => o is GameObject g ? PathOf(g.transform) : o?.ToString()));
+                                foreach (var fn in new[] { "SensorRange", "DetectsOnLayers", "DetectionMode", "TagFilter", "EnableTagFilter", "IgnoreList" })
+                                {
+                                    var f = AccessTools.Field(sensor.GetType(), fn);
+                                    var v = f?.GetValue(sensor);
+                                    if (v is LayerMask lm) v = "0x" + lm.value.ToString("X");
+                                    if (v is System.Collections.IEnumerable en && !(v is string)) v = string.Join("|", en.Cast<object>());
+                                    if (f != null) cfg += $" {fn}={v}";
+                                }
+                            }
+                            catch (Exception e) { det = e.Message; }
+                        }
+                        var p1 = CoopBoat.Primary; var p2 = CoopBoat.Secondary;
+                        WinchCore.Log.Info($"[SplitScreen] TEST MONSTER {mm.name} @({mm.transform.position.x:F0},{mm.transform.position.z:F0}) target={(pl == null ? "null" : pl == p2 ? "P2" : pl == p1 ? "P1" : pl.name)} dP1={(p1 == null ? -1 : Vector3.Distance(p1.transform.position, mm.transform.position)):F0} dP2={(p2 == null ? -1 : Vector3.Distance(p2.transform.position, mm.transform.position)):F0} seek={AccessTools.Field(t, "shouldSeekPlayer").GetValue(mm)} detects={AccessTools.Field(t, "detectsPlayer")?.GetValue(mm)} attacking={AccessTools.Field(t, "isAttacking").GetValue(mm)} sensorDetected=[{det}]{cfg}");
+                    }
+                    break;
                 case "interactdiag":
                     foreach (var seat in new[] { Seat.P1, Seat.P2 })
                     {
@@ -1430,6 +1468,8 @@ namespace DredgeSplitScreen
                 case "p2mapscrim": c = () => Expect.MapScrimCoversHalf(Seat.P2); break;
                 case "p1tooltip": c = () => Expect.TooltipShowing(CoopTooltip.P1); break;
                 case "p2tooltip": c = () => Expect.TooltipShowing(CoopTooltip.P2); break;
+                case "p1notooltip": c = () => !Expect.TooltipShowing(CoopTooltip.P1); break;
+                case "p2notooltip": c = () => !Expect.TooltipShowing(CoopTooltip.P2); break;
                 case "p1tooltipclear": c = () => Expect.TooltipClearOfCursor(CoopTooltip.P1); break;
                 case "p2tooltipclear": c = () => Expect.TooltipClearOfCursor(CoopTooltip.P2); break;
                 case "p1focus": c = () => Expect.FocusIn(CoopFocus.P1, "CoopHalf_P1"); break;
@@ -1526,6 +1566,8 @@ namespace DredgeSplitScreen
                 case "p1dsattached": c = () => { using (CoopContext.As(Seat.P1)) return GameManager.Instance.PlayerStats != null && GameManager.Instance.PlayerStats.AttachedMonsterCount > 0; }; break;
                 case "p2dsattached": c = () => CoopBoatData.P2Stats != null && CoopBoatData.P2Stats.AttachedMonsterCount > 0; break;
                 case "p2poiparticles": c = () => Expect.PoiParticles(CoopBoat.Secondary, LogOnce); break;
+                case "settingsshown": c = () => CoopPause.SettingsShown; break;
+                case "settingshidden": c = () => !CoopPause.SettingsShown; break;
                 case "interactsplit": c = () => Expect.InteractSplit(LogOnce); break;
                 case "bannerp2": c = () => CoopBanners.Last.StartsWith("P2"); break;
                 case "p1poiparticles": c = () => Expect.PoiParticles(CoopBoat.Primary, LogOnce); break;
@@ -2178,7 +2220,7 @@ namespace DredgeSplitScreen
         {
             var sb = new StringBuilder();
             var gm = GameManager.Instance;
-            try { sb.Append($"day={gm.Time.Day} time={gm.Time.Time:F3} funds={gm.SaveData.Funds:F2} paused={gm.IsPaused}"); } catch { }
+            try { sb.Append($"day={gm.Time.Day} time={gm.Time.Time:F3} funds={gm.SaveData.Funds:F2} paused={gm.IsPaused} phase={gm.SaveData.WorldPhase}"); } catch { }
             foreach (var seat in new[] { Seat.P1, Seat.P2 })
             {
                 var b = seat == Seat.P2 ? CoopBoat.Secondary : (CoopBoat.Primary ?? gm.Player);
@@ -2188,6 +2230,7 @@ namespace DredgeSplitScreen
                     sb.Append($"\n  {seat}: pos=({b.transform.position.x:F0},{b.transform.position.z:F0}) docked={b.IsDocked}{(b.IsDocked && b.CurrentDock != null ? " at " + b.CurrentDock.name : "")}");
                     try { sb.Append($" layer={gm.Input.GetActiveActionLayer()} windows=[{string.Join(",", gm.UI.ShowingWindowTypes)}]"); } catch { }
                     try { sb.Append($" moveAllowed={b.Controller.IsMovementAllowed}"); } catch { }
+                    try { sb.Append($" sanity={b.Sanity.CurrentSanity:F2}"); } catch { }
                     try { sb.Append($" dialogue={(gm.DialogueRunner != null && gm.DialogueRunner.IsDialogueRunning ? gm.DialogueRunner.CurrentNodeName : "-")}"); } catch { }
                     try
                     {

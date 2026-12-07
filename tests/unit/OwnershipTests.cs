@@ -119,6 +119,18 @@ namespace DredgeSplitScreen
             True(CoopRules.PlayerInputRuns(1, paused: false) && CoopRules.OwnEventSystemRuns(1, false, false), "без паузы P2 управляет");
         }
 
+        /// <summary>Подсказка общего меню (без хозяина) — у одной панели: того, кто ведёт меню (замечание 38).</summary>
+        [Test]
+        private static void Pause_MenuTooltipOnlyForDriver()
+        {
+            var R = CoopRules.Route.Skip;
+            Eq(R, CoopRules.EventRoute(1, true, null, sharedUi: true, sharedSeat: 0), "меню ведёт P1 — панель P2 подсказку не показывает");
+            Eq(CoopRules.Route.AsOwner, CoopRules.EventRoute(0, true, null, sharedUi: true, sharedSeat: 0), "панель P1 — показывает");
+            Eq(R, CoopRules.EventRoute(0, true, null, sharedUi: true, sharedSeat: 1), "меню ведёт P2 — панель P1 молчит");
+            Eq(CoopRules.Route.AsIs, CoopRules.EventRoute(1, true, 1, sharedUi: true, sharedSeat: 0), "своя подсказка P2 (явно от него) — как раньше");
+            Eq(CoopRules.Route.Skip, CoopRules.EventRoute(1, true, 0, sharedUi: true, sharedSeat: 0), "подсказка P1 у P2 не показывается — как раньше");
+        }
+
         // ------------------------------------------------ окно обучения (замечание 17)
 
         [Test]

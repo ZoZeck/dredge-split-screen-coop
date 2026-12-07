@@ -1,0 +1,22 @@
+# Удар монстра по P2 — уведомления («Корпус поврежден», «повреждено снаряжение») только у P2
+# (игровой тест 2026-12-07: обратные вызовы загрузки строки шли «ничьими», и часть уведомлений
+# об ударе ночной рыбы по P2 показывалась у P1). Удар — настоящий: датчик игрока и урон, как у рыбы.
+continue
+waitfor game 120
+wait 3
+coop
+wait 4
+hold p2 B
+wait 2
+release p2 B
+waitfor p2undocked 12
+wait 2
+notes
+hitprobe p2
+wait 4
+hitprobe p2
+wait 4
+expect p2notified
+expect p1quiet
+expect hitonlytarget
+shot 43-hit-p2

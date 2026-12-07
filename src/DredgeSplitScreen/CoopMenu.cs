@@ -4,6 +4,7 @@ using System.Linq;
 using HarmonyLib;
 using UnityEngine;
 using UnityEngine.Localization.Settings;
+using UnityEngine.UI;
 using Winch.Core;
 using Object = UnityEngine.Object;
 
@@ -220,6 +221,86 @@ namespace DredgeSplitScreen
                 WinchCore.Log.Info($"[SplitScreen] menu: who plays -> {r.id}");
                 done(r.id == 0 ? CoopSession.Players.Both : r.id == 1 ? CoopSession.Players.SoloP1 : r.id == 2 ? CoopSession.Players.SoloP2 : (CoopSession.Players?)null);
             });
+            try { LayoutWhoPlays(opts); }
+            catch (Exception e) { WinchCore.Log.Warn($"[SplitScreen] menu: who-plays layout failed: {e.Message}"); }
+        }
+
+        private static readonly AccessTools.FieldRef<PopupDialog, DialogOptions> DialogOpts =
+            AccessTools.FieldRefAccess<PopupDialog, DialogOptions>("dialogOptions");
+        private static readonly AccessTools.FieldRef<PopupDialog, Transform> ButtonContainer =
+            AccessTools.FieldRefAccess<PopupDialog, Transform>("buttonContainer");
+
+        /// <summary>
+        /// «Кто сегодня играет?» — вариант В (решение владельца 2026-12-07): четыре кнопки
+        /// в ряд не помещались и налезали друг на друга. Сверху крупная «Вдвоём», под ней
+        /// две «Один»; «Отмена» спрятана — её делает «Назад» (B), как и раньше.
+        /// </summary>
+        private static void LayoutWhoPlays(DialogOptions opts)
+        {
+            var dlg = Object.FindObjectsOfType<PopupDialog>().FirstOrDefault(d => DialogOpts(d).text == opts.text);
+            var box = dlg == null ? null : ButtonContainer(dlg) as RectTransform;
+            if (box == null || box.childCount < 4) { WinchCore.Log.Warn("[SplitScreen] menu: who-plays dialog not found"); return; }
+            var both = box.GetChild(0); var solo1 = box.GetChild(1); var solo2 = box.GetChild(2); var cancel = box.GetChild(3);
+
+            var h = box.GetComponent<UnityEngine.UI.HorizontalLayoutGroup>();
+            float spacing = h != null ? h.spacing : 20f;
+            if (h != null) Object.DestroyImmediate(h);
+            var v = box.gameObject.AddComponent<UnityEngine.UI.VerticalLayoutGroup>();
+            v.childAlignment = TextAnchor.LowerCenter;
+            v.spacing = 16f;
+            v.childControlWidth = true; v.childControlHeight = true;
+            v.childForceExpandWidth = false; v.childForceExpandHeight = false;
+
+            var row = new GameObject("CoopSoloRow", typeof(RectTransform));
+            row.transform.SetParent(box, false);
+            row.transform.SetSiblingIndex(1);
+            var rh = row.AddComponent<UnityEngine.UI.HorizontalLayoutGroup>();
+            rh.childAlignment = TextAnchor.MiddleCenter;
+            rh.spacing = Mathf.Max(spacing, 28f);
+            rh.childControlWidth = true; rh.childControlHeight = true;
+            rh.childForceExpandWidth = false; rh.childForceExpandHeight = false;
+            solo1.SetParent(row.transform, false);
+            solo2.SetParent(row.transform, false);
+
+            Size(both, 320f, 58f);
+            Size(solo1, 240f, 50f);
+            Size(solo2, 240f, 50f);
+            cancel.gameObject.SetActive(false);
+
+            // навигация: «Вдвоём» вниз — «Один: лодка 1»; ряд «Один» — влево/вправо и вверх
+            var sb = both.GetComponentInChildren<UnityEngine.UI.Selectable>(true);
+            var s1 = solo1.GetComponentInChildren<UnityEngine.UI.Selectable>(true);
+            var s2 = solo2.GetComponentInChildren<UnityEngine.UI.Selectable>(true);
+            if (sb != null && s1 != null && s2 != null)
+            {
+                Nav(sb, null, null, null, s1);
+                Nav(s1, null, s2, sb, null);
+                Nav(s2, s1, null, sb, null);
+            }
+            // ряд кнопок стал двухэтажным: полоса кнопок (прижата к низу окна, 100) и
+            // само окно (1000×500 по центру) — выше, иначе нижний ряд лежит на рамке
+            box.sizeDelta = new Vector2(box.sizeDelta.x, 150f);
+            v.padding = new RectOffset(0, 0, 4, 24);
+            if (box.parent is RectTransform frame) frame.sizeDelta += new Vector2(0f, 70f);
+            LayoutRebuilder.ForceRebuildLayoutImmediate(box);
+            WinchCore.Log.Info("[SplitScreen] menu: who-plays laid out (both on top, solo row below, cancel on B)");
+        }
+
+        private static void Size(Transform t, float w, float hgt)
+        {
+            var le = t.GetComponent<UnityEngine.UI.LayoutElement>() ?? t.gameObject.AddComponent<UnityEngine.UI.LayoutElement>();
+            le.preferredWidth = w; le.minWidth = w;
+            le.preferredHeight = hgt; le.minHeight = hgt;
+            le.flexibleWidth = 0f;
+        }
+
+        private static void Nav(UnityEngine.UI.Selectable s, UnityEngine.UI.Selectable left, UnityEngine.UI.Selectable right,
+                                UnityEngine.UI.Selectable up, UnityEngine.UI.Selectable down)
+        {
+            var n = s.navigation;
+            n.mode = UnityEngine.UI.Navigation.Mode.Explicit;
+            n.selectOnLeft = left; n.selectOnRight = right; n.selectOnUp = up; n.selectOnDown = down;
+            s.navigation = n;
         }
     }
 

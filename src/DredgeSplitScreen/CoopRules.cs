@@ -253,9 +253,12 @@ namespace DredgeSplitScreen
         /// Событие игрока, поднятое явно, другой игрок не слышит; всё остальное
         /// слышат все, а обработчик компонента игрока идёт от имени владельца.
         /// </summary>
-        public static Route EventRoute(int? owner, bool local, int? ctx)
+        public static Route EventRoute(int? owner, bool local, int? ctx, bool sharedUi = false, int sharedSeat = 0)
         {
             if (owner == null) return Route.AsIs;
+            // подсказка общего меню (настройки, пауза — у них нет хозяина): только у того,
+            // кто сейчас ведёт общее меню; раньше её показывали обе панели подсказок
+            if (ctx == null && sharedUi && owner != sharedSeat) return Route.Skip;
             if (ctx != null)
             {
                 if (local && owner != ctx) return Route.Skip;

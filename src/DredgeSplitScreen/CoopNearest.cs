@@ -109,6 +109,27 @@ namespace DredgeSplitScreen
             return seat;
         }
 
+        /// <summary>
+        /// Перед разборкой коопа (гибель, выход) — все монстры снова охотятся за лодкой
+        /// P1. Иначе монстр, нацеленный на P2, держал ссылку на удалённую лодку, и его
+        /// Update падал каждый кадр (игровой тест 2026-12-07, экран гибели).
+        /// </summary>
+        public static void BeforeTeardown()
+        {
+            if (CoopBoat.Primary == null) return;
+            int n = 0;
+            foreach (var name in TypeNames)
+            {
+                var t = AccessTools.TypeByName(name);
+                if (t == null) continue;
+                foreach (var o in Object.FindObjectsOfType(t))
+                    try { Retarget(o, Seat.P1); n++; }
+                    catch (Exception e) { WinchCore.Log.Warn($"[SplitScreen] nearest: retarget {name} on teardown: {e.Message}"); }
+            }
+            Target.Clear();
+            if (n > 0) WinchCore.Log.Info($"[SplitScreen] nearest: {n} monsters back on P1 before teardown");
+        }
+
         public static Seat? TargetOf(Component c) =>
             c != null && Target.TryGetValue(c.GetInstanceID(), out var s) ? s : (Seat?)null;
 

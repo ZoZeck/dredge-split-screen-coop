@@ -13,6 +13,12 @@ namespace DredgeSplitScreen
             "SaveData::SetUpgradeOwned -> OnUpgradesChanged",
             // Быстрый перенос в хранилище: действие ввода игрока.
             "StorageModeActionHandler::OnQuickTransferPressed -> OnItemQuickMoved",
+            "StorageModeActionHandler::OnQuickTransferPressed -> OnNotificationTriggered",
+            // «Продать всё» у торговца: действие ввода игрока — уведомление «продано» ему.
+            "SellModeActionHandler::OnSellAllPressed -> OnNotificationTriggered",
+            // Ошибка записи сохранения: пишет сохранение мод от имени P1 (оно общее) —
+            // уведомление об ошибке у P1.
+            "WindowsSaveStrategy::SaveData -> OnNotificationTriggered",
         };
     }
 }

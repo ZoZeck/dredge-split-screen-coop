@@ -1,0 +1,39 @@
+# Сон вдвоём: общий экран «Вы отдыхаете до рассвета…», остановить сон может любой — не важно, кто лёг первым
+# (решение владельца 2026-12-07).
+continue
+waitfor game 120
+wait 3
+coop
+wait 4
+expect p2startdocked
+talk p1 20
+talk p2 20
+waitfor p1window-DOCK 25
+waitfor p2window-DOCK 25
+wait 4
+# P1 лёг первым, P2 вторым — ночь идёт; P2 жмёт B — сон останавливается
+click CoopHalf_P1/DockUI/DestinationButtonContainer/BoatActionsDestinationUI(Clone)/SubDestinationContainer/BoatActionSubDestinationButton (1)
+wait 2
+click CoopHalf_P2/DockUI/DestinationButtonContainer/BoatActionsDestinationUI(Clone)/SubDestinationContainer/BoatActionSubDestinationButton (1)
+expect sleeping 4
+wait 1
+press p2 B
+expect notsleeping 3
+shot 42-p2-woke
+waitfor p1window-DOCK 15
+waitfor p2window-DOCK 15
+wait 4
+# снова оба легли (теперь P2 первым) — P1 жмёт B
+click CoopHalf_P2/DockUI/DestinationButtonContainer/BoatActionsDestinationUI(Clone)/SubDestinationContainer/BoatActionSubDestinationButton (1)
+wait 2
+click CoopHalf_P1/DockUI/DestinationButtonContainer/BoatActionsDestinationUI(Clone)/SubDestinationContainer/BoatActionSubDestinationButton (1)
+expect sleeping 4
+wait 1
+press p1 B
+expect notsleeping 3
+wait 3
+expect p1docked
+expect p2docked
+waitfor p1window-DOCK 15
+waitfor p2window-DOCK 15
+shot 42-p1-woke

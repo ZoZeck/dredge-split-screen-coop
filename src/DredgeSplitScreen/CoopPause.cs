@@ -93,6 +93,41 @@ namespace DredgeSplitScreen
         {
             PausedBy = null;
             _grantedForPause = false;
+            SettingsShown = false;
+            _grantedForSettings = false;
+        }
+
+        // ------------------------------------------------ экран настроек
+
+        /// <summary>
+        /// Открыт экран настроек (SettingsDialog) — общий, на весь экран. Открывается он
+        /// не только паузой: игра показывает его и без паузы (игровой тест 2026-12-07 —
+        /// две рамки выбора и две подсказки «Режим игры», листали оба). Пока он открыт,
+        /// своя система выбора P2 выключена, как на паузе; если открыл P2 — общее меню
+        /// ведёт его геймпад.
+        /// </summary>
+        public static bool SettingsShown { get; private set; }
+        private static bool _grantedForSettings;
+
+        [HarmonyPostfix, HarmonyPatch(typeof(SettingsDialog), "OnToggleSettings")]
+        private static void SettingsToggled(bool __0)
+        {
+            if (!CoopBoat.IsActive) { SettingsShown = false; return; }
+            if (__0 == SettingsShown) return;
+            SettingsShown = __0;
+            if (__0)
+            {
+                bool byP2 = CoopContext.IsExplicit && CoopContext.Current == Seat.P2;
+                WinchCore.Log.Info($"[SplitScreen] settings shown by {(byP2 ? "P2" : "P1")} (paused={GameManager.Instance.IsPaused})");
+                if (byP2 && !CoopInput.P2HasFocus) { CoopInput.GrantFocusToP2("settings"); _grantedForSettings = true; }
+            }
+            else
+            {
+                WinchCore.Log.Info("[SplitScreen] settings hidden");
+                if (_grantedForSettings && !PausedBy.HasValue) CoopInput.ReleaseFocus("settings closed");
+                _grantedForSettings = false;
+            }
+            CoopEventSystems.OnFocusChanged();
         }
     }
 }

@@ -11,7 +11,7 @@
 | Корутина или асинхронный метод с полем `this` | владелец компонента | `CoroutinePrefix` |
 | Корутина без `this` (`UIController.RemoveWindow`) | тот, кто её запустил (`StartCoroutine`), иначе область в момент запуска | `StartCoroutinePrefix`, правило `CoopRules.CoroutineSeat` |
 | Лямбда или замыкание с полем `this` компонента | владелец компонента | `ClosurePrefix` |
-| Замыкание компонента без `this` (`UIController.ShowNotification` → обратный вызов загрузки строки) | область, в которой замыкание создано | `ClosureCreated`/`ClosureCapturedPrefix` |
+| Замыкание без `this` любого класса, поднимающее событие игрока или показывающее уведомление (`UIController.ShowNotification`, `GridManager.PrepareItemNameForNotification` → обратный вызов загрузки строки) | область, в которой замыкание создано. Запоминается правкой метода-создателя сразу после `newobj`: пустой конструктор замыкания Mono встраивает, патч на нём не срабатывал | `CaptureAtCreation` (транспайлер) → `ClosureCreated`/`ClosureCapturedPrefix`; общие классы — `PatchGlobalClosures` |
 | Колбэк анимации DOTween | владелец цели анимации | `TweenPrefix` |
 | Действие ввода (нажатие) | игрок, чей геймпад | `ActionPrefix` |
 | Система выбора интерфейса (навигация, кнопки) | её игрок; общий интерфейс (пауза) — тот, у кого фокус | `CoopEventSystems` |

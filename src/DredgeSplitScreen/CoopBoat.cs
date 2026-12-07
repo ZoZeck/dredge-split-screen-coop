@@ -674,6 +674,7 @@ namespace DredgeSplitScreen
         public static void Teardown()
         {
             CoopSaveRules.MarkTeardown();
+            try { CoopNearest.BeforeTeardown(); } catch (Exception e) { WinchCore.Log.Warn($"[SplitScreen] nearest teardown: {e.Message}"); }
             UnsubscribeGameEnd();
             foreach (var kv in P1VcamLayers)
                 if (kv.Key != null) kv.Key.layer = kv.Value;

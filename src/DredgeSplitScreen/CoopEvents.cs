@@ -46,6 +46,13 @@ namespace DredgeSplitScreen
     /// </summary>
     internal static class CoopEvents
     {
+        /// <summary>
+        /// Подсказки: «ничей» запрос (общее меню без хозяина — настройки, пауза) показывает
+        /// только панель того, кто ведёт общее меню (игровой тест 2026-12-07: две подсказки
+        /// «Режим игры»).
+        /// </summary>
+        private static readonly HashSet<string> SharedUiEvents = new HashSet<string> { "OnUITooltipRequested", "OnUITooltipClearRequested" };
+
         /// <summary>События, которые принадлежат игроку, поднявшему их.</summary>
         private static readonly HashSet<string> LocalEvents = new HashSet<string>
         {
@@ -188,7 +195,8 @@ namespace DredgeSplitScreen
             if (!CoopBoat.IsActive) return 0;
             var owner = e.Target != null ? CoopContext.OwnerOf(e.Target) : e.PlainOwner;
             int? ctx = CoopContext.IsExplicit ? (int?)(int)CoopContext.Current : null;
-            switch (CoopRules.EventRoute(owner == null ? (int?)null : (int)owner.Value, e.Local, ctx))
+            switch (CoopRules.EventRoute(owner == null ? (int?)null : (int)owner.Value, e.Local, ctx,
+                                         SharedUiEvents.Contains(e.Event), CoopRules.SharedUiPad(CoopInput.P2HasFocus)))
             {
                 case CoopRules.Route.Skip: Skipped++; return -1;
                 case CoopRules.Route.AsIs: return 0;

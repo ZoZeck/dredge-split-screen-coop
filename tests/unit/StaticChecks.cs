@@ -231,6 +231,14 @@ namespace DredgeSplitScreen
                     foreach (var i in m.Body.Instructions)
                     {
                         if (!(i.Operand is MethodReference call)) continue;
+                        // показ уведомления: UIController поднимает OnNotificationTriggered позже, из
+                        // обратного вызова, в контексте, где его попросили (игровой тест 2026-12-07)
+                        if (call.DeclaringType.Name == "UIController" && call.Name.StartsWith("ShowNotification") && t.Name != "UIController")
+                        {
+                            if (local.Contains("OnNotificationTriggered"))
+                                sites.Add(new RaiseSite { Method = t.FullName + "::" + m.Name, Event = "OnNotificationTriggered", Cover = Classify(t, m) });
+                            continue;
+                        }
                         if (call.DeclaringType.Name != "GameEvents" && call.DeclaringType.Name != "ApplicationEvents") continue;
                         if (!triggers.TryGetValue(call.DeclaringType.Name + "::" + call.Name, out var evs)) continue;
                         foreach (var ev in evs.Where(local.Contains))
@@ -255,8 +263,9 @@ namespace DredgeSplitScreen
             if (nested && t.Name.StartsWith("<"))
             {
                 if (thisIsComponent) return RaiseCover.ClosureWithThis;
-                // замыкание компонента без this — в контексте, где создано (CoopOwnership.ClosureCreated)
-                if (t.Name.StartsWith("<>c__DisplayClass") && t.DeclaringType != null && IsMonoBehaviour(t.DeclaringType)) return RaiseCover.ClosureCaptured;
+                // замыкание без this (любого класса) — в контексте, где создано: мод правит
+                // методы-создатели (CoopOwnership.CaptureAtCreation, PatchGlobalClosures)
+                if (t.Name.StartsWith("<>c__DisplayClass")) return RaiseCover.ClosureCaptured;
                 return RaiseCover.Closure;
             }
             if (m.IsStatic) return RaiseCover.StaticMethod;

@@ -30,11 +30,18 @@ namespace DredgeSplitScreen
         public static readonly bool[] Wants = new bool[2];
         private static readonly float[] NextReminder = new float[2];
         private static Seat? _restSeat;
+        // ночь идёт от сна вдвоём (а не от другого ускорения времени)
+        private static bool _night;
+        private static readonly bool[] _wasDown = new bool[2];
+
+        /// <summary>Кто последним разбудил обоих (диагностика теста).</summary>
+        public static string WokenBy = "";
 
         public static void Reset()
         {
             Wants[0] = Wants[1] = false;
             _restSeat = null;
+            _night = false;
         }
 
         private static string PathOf(Transform t) => t == null ? "" : (t.parent == null ? t.name : PathOf(t.parent) + "/" + t.name);
@@ -76,6 +83,7 @@ namespace DredgeSplitScreen
             if (CoopRules.SleepRequest((int)me, Wants, Docked(me), Docked(other)))
             {
                 WinchCore.Log.Info($"[SplitScreen] sleep: both ready ({me} second) — night passes");
+                _night = true;
                 return true;
             }
             NextReminder[(int)me] = Time.unscaledTime + 10f;
@@ -112,12 +120,45 @@ namespace DredgeSplitScreen
         public static void Tick()
         {
             if (!CoopBoat.IsActive) return;
+            WakeTick();
             CoopRules.SleepTick(Wants, Docked(Seat.P1), Docked(Seat.P2));
             foreach (var s in new[] { Seat.P1, Seat.P2 })
             {
                 int i = (int)s;
                 if (!Wants[i]) continue;
                 if (Time.unscaledTime >= NextReminder[i]) { NextReminder[i] = Time.unscaledTime + 10f; Remind(s); }
+            }
+        }
+
+        /// <summary>
+        /// Экран сна вдвоём общий; «Проснуться» (B) игра слушает только на геймпаде
+        /// того, кто лёг вторым. Решение владельца 2026-12-07: сон останавливает
+        /// любой из двоих, не важно, кто лёг первым. Пока идёт ночь от сна вдвоём,
+        /// B слушается на обоих геймпадах.
+        /// </summary>
+        private static void WakeTick()
+        {
+            var gm = GameManager.Instance;
+            if (!_night || gm == null || gm.Time == null) return;
+            if (!gm.Time.IsTimePassingForcefully()) { _night = false; _wasDown[0] = _wasDown[1] = false; return; }
+            foreach (var seat in new[] { Seat.P1, Seat.P2 })
+            {
+                bool pressed;
+                using (CoopContext.As(seat))
+                {
+                    var a = gm.Input?.Controls?.GetPlayerAction(DredgeControlEnum.BACK);
+                    // будим по ОТПУСКАНИЮ B: по нажатию та же B доходила до «Отчалить» на
+                    // появившемся экране причала, и лодка уходила в море
+                    bool down = a != null && (a.IsPressed || a.WasPressed);
+                    pressed = !down && _wasDown[(int)seat];
+                    _wasDown[(int)seat] = down;
+                }
+                if (!pressed) continue;
+                _night = false;
+                WokenBy = seat.ToString();
+                WinchCore.Log.Info($"[SplitScreen] sleep: {seat} woke both up");
+                using (CoopContext.As(seat)) gm.Time.StopForcefullyPassingTime();
+                return;
             }
         }
     }

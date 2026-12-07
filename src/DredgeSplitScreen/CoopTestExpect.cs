@@ -289,6 +289,7 @@ namespace DredgeSplitScreen
     internal static class CoopTestNotes
     {
         public static readonly int[] Received = new int[2];
+        private static int _stacks = 12;
 
         private static void Postfix(NotificationsUI __instance, string __1)
         {
@@ -296,6 +297,10 @@ namespace DredgeSplitScreen
             var seat = CoopContext.OwnerOf(__instance) ?? Seat.P1;
             Received[seat == Seat.P2 ? 1 : 0]++;
             Winch.Core.WinchCore.Log.Info($"[SplitScreen] TEST NOTE -> {seat}: {__1}");
+            if (_stacks-- > 0)
+                Winch.Core.WinchCore.Log.Info("[SplitScreen] TEST NOTE stack: " + string.Join(" < ", System.Linq.Enumerable.Take(
+                    System.Linq.Enumerable.Select(new System.Diagnostics.StackTrace().GetFrames() ?? new System.Diagnostics.StackFrame[0],
+                        f => f.GetMethod() == null ? "?" : f.GetMethod().DeclaringType?.Name + "." + f.GetMethod().Name), 22)));
         }
     }
 }
@@ -356,6 +361,31 @@ namespace DredgeSplitScreen
             Closed = worst < 10f;
             Detail = $"seam column differs from its half by {worst:F1}";
             Winch.Core.WinchCore.Log.Info($"[SplitScreen] TEST SEAM {Detail}");
+        }
+    }
+}
+
+namespace DredgeSplitScreen
+{
+    /// <summary>Тест: кто и от чьего имени просит показать уведомление (отладка маршрута уведомлений).</summary>
+    [HarmonyLib.HarmonyPatch]
+    internal static class CoopTestNoteSource
+    {
+        private static System.Collections.Generic.IEnumerable<System.Reflection.MethodBase> TargetMethods()
+        {
+            foreach (var m in typeof(UIController).GetMethods(System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic))
+                if (m.Name.StartsWith("ShowNotification")) yield return m;
+        }
+
+        private static int _left = 30;
+
+        private static void Prefix(UIController __instance, System.Reflection.MethodBase __originalMethod, object[] __args)
+        {
+            if (!CoopTest.Active || _left-- <= 0) return;
+            var owner = CoopContext.OwnerOf(__instance);
+            Winch.Core.WinchCore.Log.Info($"[SplitScreen] TEST NOTESRC {__originalMethod.Name}({(__args.Length > 1 ? __args[1] : "")}) ui={owner} ctx={CoopContext.Current} explicit={CoopContext.IsExplicit} < " +
+                string.Join(" < ", System.Linq.Enumerable.Take(System.Linq.Enumerable.Select(new System.Diagnostics.StackTrace().GetFrames() ?? new System.Diagnostics.StackFrame[0],
+                    f => f.GetMethod() == null ? "?" : f.GetMethod().DeclaringType?.Name + "." + f.GetMethod().Name), 14)));
         }
     }
 }

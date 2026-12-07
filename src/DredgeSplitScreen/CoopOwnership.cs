@@ -182,9 +182,50 @@ namespace DredgeSplitScreen
                     if (t.Assembly != gameAssembly) continue;
                     if (SeenTypes.Add(t)) fresh.Add(t);
                 }
-            if (fresh.Count == 0) return (SeenTypes.Count, 0, 0);
+            int globalAdded = 0;
+            if (!_globalClosures) { _globalClosures = true; globalAdded = PatchGlobalClosures(); }
+            if (fresh.Count == 0) return (SeenTypes.Count, globalAdded, 0);
             var (added, failed) = PatchTypes(fresh);
-            return (SeenTypes.Count, added, failed);
+            return (SeenTypes.Count, added + globalAdded, failed);
+        }
+
+        private static bool _globalClosures;
+
+        /// <summary>
+        /// Замыкания общих объектов игры (GridManager, способности…), поднимающие события
+        /// игрока или показывающие уведомление, — в контексте, где их создали. Пример
+        /// (игровой тест 2026-12-07): удар ночной рыбы по P2 — GridManager готовит
+        /// «повреждено снаряжение» с загрузкой названия предмета, обратный вызов шёл
+        /// «ничьим», и уведомление о повреждении лодки P2 показывалось у P1.
+        /// Вызывается после типов игроков: их замыкания с полем this уже идут от
+        /// имени владельца компонента и здесь не трогаются.
+        /// </summary>
+        private static int PatchGlobalClosures()
+        {
+            var gameAssembly = typeof(Player).Assembly;
+            const BindingFlags FI = BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.DeclaredOnly;
+            var finalizer = new HarmonyMethod(typeof(CoopOwnership), nameof(ScopeFinalizer));
+            int n = 0;
+            Type[] types;
+            try { types = gameAssembly.GetTypes(); }
+            catch (ReflectionTypeLoadException e) { types = e.Types.Where(t => t != null).ToArray(); }
+            foreach (var nt in types)
+            {
+                if (!nt.IsNested || nt.ContainsGenericParameters || !nt.Name.StartsWith("<>c__DisplayClass")) continue;
+                List<MethodInfo> raisers;
+                try { raisers = nt.GetMethods(FI).Where(m => !m.IsAbstract && !m.IsGenericMethod && !Patched.Contains(m) && RaisesEvents(m)).ToList(); }
+                catch { continue; }
+                if (raisers.Count == 0) continue;
+                CaptureAtCreation(nt);
+                foreach (var m in raisers)
+                {
+                    if (!Patched.Add(m)) continue;
+                    try { Loader.HarmonyInstance.Patch(m, prefix: new HarmonyMethod(typeof(CoopOwnership), nameof(ClosureCapturedPrefix)), finalizer: finalizer); n++; }
+                    catch (Exception e) { WinchCore.Log.Warn($"[SplitScreen] context: global closure {nt.FullName}.{m.Name}: {e.Message}"); }
+                }
+            }
+            WinchCore.Log.Info($"[SplitScreen] context: {n} closure methods of shared objects patched (creation context)");
+            return n;
         }
 
         /// <summary>Новые типы на объектах игроков (кнопки и окна, созданные позже) — раз в 10 с.</summary>
@@ -321,10 +362,7 @@ namespace DredgeSplitScreen
                 if (!nt.Name.StartsWith("<>c__DisplayClass")) return;
                 var raisers = nt.GetMethods(FI).Where(m => !m.IsAbstract && !m.IsGenericMethod && RaisesEvents(m)).ToList();
                 if (raisers.Count == 0) return;
-                foreach (var ctor in nt.GetConstructors(BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic))
-                    if (Patched.Add(ctor))
-                        try { Loader.HarmonyInstance.Patch(ctor, postfix: new HarmonyMethod(typeof(CoopOwnership), nameof(ClosureCreated))); }
-                        catch (Exception e) { WinchCore.Log.Warn($"[SplitScreen] context: closure ctor {outer.Name}.{nt.Name}: {e.Message}"); }
+                CaptureAtCreation(nt);
                 foreach (var m in raisers)
                 {
                     if (!Patched.Add(m)) continue;
@@ -340,6 +378,63 @@ namespace DredgeSplitScreen
                 if (m.IsAbstract || m.IsGenericMethod || !Patched.Add(m)) continue;
                 try { Loader.HarmonyInstance.Patch(m, prefix: prefix, finalizer: finalizer); count++; }
                 catch (Exception e) { WinchCore.Log.Warn($"[SplitScreen] context: closure {outer.Name}.{nt.Name}.{m.Name} not patched: {e.Message}"); }
+            }
+        }
+
+        private static readonly HashSet<ConstructorInfo> CaptureCtors = new HashSet<ConstructorInfo>();
+        private static readonly HashSet<MethodBase> Transpiled = new HashSet<MethodBase>();
+
+        /// <summary>
+        /// Запомнить контекст, в котором создаётся замыкание. Патч на его конструктор
+        /// не годится: конструктор пустой, Mono его встраивает, и постфикс не
+        /// срабатывает (так уведомление об ударе по P2 изредка уходило P1, игровой
+        /// тест 2026-12-07). Поэтому правятся методы-создатели: сразу после
+        /// newobj замыкания вызывается ClosureCreated.
+        /// </summary>
+        private static void CaptureAtCreation(Type nt)
+        {
+            var outer = nt.DeclaringType;
+            if (outer == null) return;
+            foreach (var ctor in nt.GetConstructors(BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic))
+                CaptureCtors.Add(ctor);
+            const BindingFlags FA = BindingFlags.Instance | BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.DeclaredOnly;
+            var creators = new List<MethodBase>();
+            foreach (var t in new[] { outer }.Concat(outer.GetNestedTypes(BindingFlags.NonPublic | BindingFlags.Public)))
+            {
+                if (t.ContainsGenericParameters) continue;
+                creators.AddRange(t.GetMethods(FA).Where(m => !m.IsAbstract && !m.IsGenericMethod && !m.ContainsGenericParameters));
+                creators.AddRange(t.GetConstructors(FA));
+            }
+            var transpiler = new HarmonyMethod(typeof(CoopOwnership), nameof(CaptureTranspiler));
+            foreach (var m in creators)
+            {
+                if (Transpiled.Contains(m)) continue;
+                bool creates = false;
+                try
+                {
+                    if (m.GetMethodBody() == null) continue;
+                    foreach (var ins in PatchProcessor.GetOriginalInstructions(m))
+                        if (ins.opcode == System.Reflection.Emit.OpCodes.Newobj && ins.operand is ConstructorInfo c && CaptureCtors.Contains(c)) { creates = true; break; }
+                }
+                catch { continue; }
+                if (!creates) continue;
+                Transpiled.Add(m);
+                try { Loader.HarmonyInstance.Patch(m, transpiler: transpiler); }
+                catch (Exception e) { WinchCore.Log.Warn($"[SplitScreen] context: closure creator {outer.Name}.{m.Name}: {e.Message}"); }
+            }
+        }
+
+        private static IEnumerable<CodeInstruction> CaptureTranspiler(IEnumerable<CodeInstruction> instructions)
+        {
+            var record = AccessTools.Method(typeof(CoopOwnership), nameof(ClosureCreated));
+            foreach (var ins in instructions)
+            {
+                yield return ins;
+                if (ins.opcode == System.Reflection.Emit.OpCodes.Newobj && ins.operand is ConstructorInfo c && CaptureCtors.Contains(c))
+                {
+                    yield return new CodeInstruction(System.Reflection.Emit.OpCodes.Dup);
+                    yield return new CodeInstruction(System.Reflection.Emit.OpCodes.Call, record);
+                }
             }
         }
 
@@ -382,6 +477,9 @@ namespace DredgeSplitScreen
                 {
                     if (!(ins.operand is MethodInfo callee)) continue;
                     var dt = callee.DeclaringType;
+                    // показ уведомления — тоже событие игрока: UIController поднимает его позже,
+                    // из обратного вызова загрузки строки, в контексте, где его попросили
+                    if (dt == typeof(UIController) && callee.Name.StartsWith("ShowNotification")) { Raisers.Add(m); return true; }
                     if (dt != typeof(GameEvents) && dt != typeof(ApplicationEvents)) continue;
                     var n = callee.Name;
                     if (n.StartsWith("add_") || n.StartsWith("remove_") || n.StartsWith("get_")) continue;

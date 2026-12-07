@@ -307,7 +307,7 @@ namespace DredgeSplitScreen
             // открывала карту и энциклопедию за меню вместо навигации по нему
             // (замечание владельца 2026-12-07). Паузу снимает тот, кто поставил, —
             // через ванильный набор (CoopPause), он здесь не участвует.
-            if (!CoopRules.PlayerInputRuns(1, GameManager.Instance != null && GameManager.Instance.IsPaused)) return;
+            if (!CoopRules.PlayerInputRuns(1, GameManager.Instance != null && (GameManager.Instance.IsPaused || CoopPause.SettingsShown))) return;
             _inside = true;
             try
             {

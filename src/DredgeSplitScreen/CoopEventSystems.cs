@@ -132,7 +132,8 @@ namespace DredgeSplitScreen
         {
             if (!ReferenceEquals(es, P2)) return false;
             var gm = GameManager.Instance;
-            return !CoopRules.OwnEventSystemRuns(1, gm != null && gm.IsPaused, CoopInput.P2HasFocus);
+            // экран настроек общий и без паузы — как на паузе (CoopPause.SettingsShown)
+            return !CoopRules.OwnEventSystemRuns(1, gm != null && (gm.IsPaused || CoopPause.SettingsShown), CoopInput.P2HasFocus);
         }
 
         private static bool UpdatePrefix(EventSystem __instance)
