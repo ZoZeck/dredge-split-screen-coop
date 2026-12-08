@@ -4,6 +4,7 @@
 # файлы мода (DLL, mod_meta.json, LICENSE, README.md) в корне архива, имя архива —
 # ModGUID и не меняется между версиями; DREDGE Mod Manager распаковывает его в
 # DREDGE/Mods/<ModGUID>/. Тег выпуска на GitHub — ровно Version из mod_meta.json.
+# Рядом — установщик DREDGE-SplitScreen-Coop-Setup.exe (installer/): оба файла прикладываются к выпуску.
 set -e
 cd "$(dirname "$0")/.."
 VER=$(grep -o '"Version": *"[^"]*"' src/DredgeSplitScreen/mod_meta.json | grep -o '[0-9][^"]*')
@@ -20,5 +21,9 @@ done
 ZIP="$OUT/$GUID.zip"
 powershell.exe -NoProfile -Command "Compress-Archive -Path '$(cygpath -w "$DIR")\*' -DestinationPath '$(cygpath -w "$ZIP")' -Force"
 rm -rf "$OUT/build"
+# установщик для обычных игроков: скачивает Winch и мод из последних выпусков на GitHub
+dotnet build installer -c Release -o "$OUT/setup" -v q --nologo >/dev/null
+cp "$OUT/setup/DREDGE-SplitScreen-Coop-Setup.exe" "$OUT/" && rm -rf "$OUT/setup"
+echo "установщик: $OUT/DREDGE-SplitScreen-Coop-Setup.exe"
 echo "готово: $ZIP (версия $VER — тег выпуска)"
 ls -l "$DIR"

@@ -31,7 +31,18 @@ Beta · Windows · Winch mod · [Русская версия](README_RU.md)
 
 ## Installation
 
-1. Install [Winch](https://github.com/DREDGE-Mods/Winch).
+### Easy: setup program
+
+1. Download `DREDGE-SplitScreen-Coop-Setup.exe` from [Releases](../../releases) and run it.
+2. Windows may show "Windows protected your PC" — the setup is not signed. Click **More info → Run anyway**.
+3. The setup finds DREDGE by itself (Steam or GOG); check the folder and click **Install**. It downloads the mod and, if needed, the [Winch](https://github.com/DREDGE-Mods/Winch) mod loader: Winch is installed when it is missing or older than the mod needs; a suitable Winch is left as it is.
+4. Start the game — the main menu now has a **Co-op (2 players)** button.
+
+To update the mod, run the setup again (**Update**). To remove it, click **Remove the mod**: Winch and co-op saves stay.
+
+### Advanced: manual
+
+1. Install [Winch](https://github.com/DREDGE-Mods/Winch) 0.6.2 or newer.
 2. Download `ZoZeck.DredgeSplitScreenCoop.zip` from [Releases](../../releases).
 3. Create the folder `DREDGE/Mods/ZoZeck.DredgeSplitScreenCoop/` and unpack the archive into it.
 4. Start the game — the main menu now has a **Co-op (2 players)** button.
