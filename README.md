@@ -39,7 +39,7 @@ Beta · Windows · Winch mod · [Русская версия](README_RU.md)
 3. The setup finds DREDGE by itself (Steam or GOG); check the folder and click **Install**. It downloads the mod and, if needed, the [Winch](https://github.com/DREDGE-Mods/Winch) mod loader: the setup always installs Winch 0.6.2, the version the mod is tested with, and checks the file's checksum. If your Winch is newer, the setup warns that co-op may not work right and offers to go back to 0.6.2.
 4. Start the game — the main menu now has a **Co-op (2 players)** button.
 
-To update the mod, run the setup again (**Update**). To remove it, click **Remove the mod**: Winch and co-op saves stay.
+To update the mod, run the setup again (**Update**).
 
 ### Advanced: manual
 
@@ -48,7 +48,17 @@ To update the mod, run the setup again (**Update**). To remove it, click **Remov
 3. Create the folder `DREDGE/Mods/ZoZeck.DredgeSplitScreenCoop/` and unpack the archive into it.
 4. Start the game — the main menu now has a **Co-op (2 players)** button.
 
-To uninstall, delete that folder. Co-op saves stay in `saves-coop` next to the game's own `saves`.
+## Uninstalling
+
+**If you installed with the setup program:** run `DREDGE-SplitScreen-Coop-Setup.exe` again and click **Remove the mod**. It deletes the mod folder and takes the mod off Winch's mod list.
+
+**If you installed manually:** delete the folder `DREDGE/Mods/ZoZeck.DredgeSplitScreenCoop/`.
+
+In both cases:
+
+- your single-player saves are not affected, and the game starts as before;
+- co-op saves stay in `%USERPROFILE%\AppData\LocalLow\Black Salt Games\DREDGE\` — the `saves-coop` folder and its backups in `backup-saves-coop`. If you no longer need them, delete these two folders;
+- Winch stays, because other mods may use it. To turn it off too, delete `winhttp.dll` from the DREDGE folder: without it Winch does not start and the game runs without mods.
 
 ## Getting started
 
