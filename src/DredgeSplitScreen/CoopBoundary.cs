@@ -6,14 +6,14 @@ using Winch.Core;
 namespace DredgeSplitScreen
 {
     /// <summary>
-    /// Край мира держит обе лодки (решение владельца 2026-12-06).
+    /// The world edge holds both boats (project owner's decision, 2026-12-06).
     ///
-    /// В игре край — не стена: за мягким радиусом показывается предупреждение,
-    /// за жёстким появляется Левиафан и нападает (событие мира). Проверка
-    /// BoundaryEnforcer смотрела только на P1. Теперь его состояние делится по
-    /// местам, Update выполняется за каждого игрока, предупреждение — своё
-    /// в половине каждого, а Левиафан приходит через события мира того игрока,
-    /// кто заплыл (CoopWorldEvents).
+    /// In the game the edge is not a wall: past the soft radius a warning is shown,
+    /// past the hard one the Leviathan appears and attacks (a world event). The
+    /// BoundaryEnforcer check only looked at P1. Now its state is split per
+    /// seat, Update runs for each player, the warning is shown
+    /// in each player's own half, and the Leviathan comes through the world events of the player
+    /// who sailed out (CoopWorldEvents).
     /// </summary>
     [HarmonyPatch]
     internal static class CoopBoundary

@@ -6,16 +6,16 @@ using Winch.Core;
 namespace DredgeSplitScreen
 {
     /// <summary>
-    /// Этап 1: второй набор биндингов, привязанный к геймпаду №2.
+    /// A second binding set, tied to gamepad #2.
     ///
-    /// Опирается на то, что DredgeControlBindings наследует InControl.PlayerActionSet,
-    /// а его конструктор сам регистрируется через InputManager.AttachPlayerActionSet —
-    /// значит второй экземпляр начнёт обновляться каждый кадр без нашего участия.
+    /// Relies on DredgeControlBindings inheriting InControl.PlayerActionSet, whose
+    /// constructor registers itself via InputManager.AttachPlayerActionSet, so
+    /// the second instance gets updated every frame without our involvement.
     ///
-    /// Устройства разводятся так:
-    ///   игрок 1 (ванильный набор) — ExcludeDevices = { геймпад 2 }
-    ///   игрок 2 (наш набор)       — IncludeDevices = { геймпад 2 }
-    /// Игрок 1 при этом сохраняет клавиатуру и геймпад 1.
+    /// Devices are split like this:
+    ///   player 1 (vanilla set) - ExcludeDevices = { gamepad 2 }
+    ///   player 2 (our set)     - IncludeDevices = { gamepad 2 }
+    /// Player 1 keeps the keyboard and gamepad 1.
     /// </summary>
     internal static class CoopInput
     {
@@ -29,16 +29,16 @@ namespace DredgeSplitScreen
             HarmonyLib.AccessTools.FieldRefAccess<DredgeInputManager, DredgeControlBindings>("controls");
 
         /// <summary>
-        /// Ванильный набор биндингов в обход контекстного геттера: в контексте
-        /// P2 GameManager.Input.Controls отдаёт набор второго геймпада.
+        /// The vanilla binding set, bypassing the context-aware getter: in P2's
+        /// context GameManager.Input.Controls returns the second gamepad's set.
         /// </summary>
         public static DredgeControlBindings Vanilla
         {
             get
             {
-                // Поле controls подменяется при смене места (CoopFields), поэтому
-                // внутри области P2 в нём лежит набор второго геймпада. Ванильный
-                // набор — значение места P1.
+                // The controls field is swapped on seat change (CoopFields), so
+                // inside a P2 scope it holds the second gamepad's set. The vanilla
+                // set is P1's seat value.
                 if (CoopFields.Active && CoopFields.ValueFor("Controls", Seat.P1) is DredgeControlBindings v1)
                     return v1;
                 var im = GameManager.Instance?.Input;
@@ -46,12 +46,12 @@ namespace DredgeSplitScreen
             }
         }
 
-        /// <summary>Кто сейчас владеет общим полноэкранным UI: null или "P2".</summary>
+        /// <summary>Who currently owns the shared full-screen UI: null or "P2".</summary>
         public static string FocusHolder { get; private set; }
 
         public static bool P2HasFocus => FocusHolder != null;
 
-        /// <summary>Пытается развести ввод. Возвращает true, когда всё готово.</summary>
+        /// <summary>Tries to split input. Returns true once everything is ready.</summary>
         public static bool TrySetup()
         {
             if (IsReady) return true;
@@ -66,7 +66,7 @@ namespace DredgeSplitScreen
             var p2Device = devices[1];
 
 #if COOPTEST
-            // В режиме теста игроки — виртуальные геймпады тестера.
+            // In test mode the players are the tester's virtual gamepads.
             if (CoopTest.Active)
             {
                 if (CoopTest.Pad1 == null || CoopTest.Pad2 == null) return false;
@@ -86,13 +86,13 @@ namespace DredgeSplitScreen
                 return false;
             }
 
-            // Сеттеры IncludeDevices/ExcludeDevices приватные, но геттер отдаёт сам список —
-            // правим его на месте.
+            // IncludeDevices/ExcludeDevices setters are private, but the getter returns
+            // the list itself, so edit it in place.
             p2.IncludeDevices.Clear();
             p2.IncludeDevices.Add(p2Device);
             p2.Enabled = true;
 
-            // Игрок 1 перестаёт реагировать на геймпад 2, но клавиатуру и геймпад 1 сохраняет.
+            // Player 1 ignores gamepad 2 but keeps the keyboard and gamepad 1.
             if (!vanilla.ExcludeDevices.Contains(p2Device))
                 vanilla.ExcludeDevices.Add(p2Device);
 
@@ -128,20 +128,19 @@ namespace DredgeSplitScreen
             WinchCore.Log.Info("[SplitScreen] input split torn down");
         }
 
-        // ---------------------------------------------------- фокус общего UI
+        // ---------------------------------------------------- shared UI focus
 
         /// <summary>
-        /// Передаёт ванильный набор биндингов геймпаду второго игрока.
+        /// Hands the vanilla binding set to the second player's gamepad.
         ///
-        /// Зачем. Полноэкранные интерфейсы — сетка добычи, радиальное меню
-        /// способностей — живут не в иерархии лодки, а в общем Canvas, и читают
-        /// ввод напрямую из GameManager.Input.Controls. CoopRebind туда не
-        /// достаёт, потому что перепривязывать там нечего: экземпляр один на
-        /// двоих. Поэтому на время, пока такой интерфейс открыт вторым игроком,
-        /// ванильный набор слушает его геймпад.
+        /// Why. Full-screen UIs (the catch grid, the ability radial menu) live not
+        /// in the boat hierarchy but in a shared Canvas, and read input directly
+        /// from GameManager.Input.Controls. CoopRebind can't reach them since there
+        /// is nothing to rebind: one instance serves both. So while the second
+        /// player has such a UI open, the vanilla set listens to their gamepad.
         ///
-        /// Осознанный побочный эффект: пока фокус у второго, первый своей лодкой
-        /// не управляет. Это предварительный вид будущей общей паузы.
+        /// Deliberate side effect: while the second player has focus, the first
+        /// can't steer their boat.
         /// </summary>
         public static void GrantFocusToP2(string reason)
         {

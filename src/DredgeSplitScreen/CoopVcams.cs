@@ -10,20 +10,20 @@ using Object = UnityEngine.Object;
 namespace DredgeSplitScreen
 {
     /// <summary>
-    /// Камеры мест — причалов (Dock.dockVCam), собеседников на причале
-    /// (Dock.speakerVCams) и заведений (BaseDestination.vCam: торговец, верфь…).
+    /// Place cameras — docks (Dock.dockVCam), speakers at a dock
+    /// (Dock.speakerVCams) and destinations (BaseDestination.vCam: merchant, shipyard…).
     ///
-    /// Они лежат в сцене на общем слое и включаются, когда игрок причаливает
-    /// или заходит в заведение. Их видели оба мозга Cinemachine: P1 у причала —
-    /// у P2 вид причала; P2 у торговца — интерьер торговца у обоих.
+    /// They sit in the scene on a shared layer and turn on when a player docks
+    /// or enters a destination. Both Cinemachine brains saw them: P1 at a dock —
+    /// P2 got the dock view; P2 at a merchant — both saw the merchant's interior.
     ///
-    /// У каждой такой камеры есть копия для P2 на его слое; оригиналы — на
-    /// слое P1. Методы игры, которые включают и выключают эти камеры (список
-    /// ниже), при вызове от имени P2 работают с состоянием камер P2: перед
-    /// вызовом оригиналам временно выставляется состояние копий, после —
-    /// результат уходит в копии, а оригиналам возвращается состояние P1. Так
-    /// оба игрока могут одновременно стоять у одного причала и у одного
-    /// торговца, и уход одного не выключает камеру другому.
+    /// Each such camera has a copy for P2 on P2's layer; the originals are on
+    /// P1's layer. Game methods that turn these cameras on and off (list
+    /// below), when called as P2, work with P2's camera state: before the
+    /// call the originals temporarily take the copies' state, after it the
+    /// result goes to the copies and the originals get P1's state back. So
+    /// both players can stand at the same dock and the same merchant at once,
+    /// and one leaving doesn't turn off the other's camera.
     /// </summary>
     [HarmonyPatch]
     internal static class CoopVcams
@@ -91,7 +91,7 @@ namespace DredgeSplitScreen
             All.Clear();
         }
 
-        // ------------------------------------------------------------ патчи
+        // ------------------------------------------------------------ patches
 
         private static IEnumerable<MethodBase> TargetMethods()
         {
@@ -125,7 +125,7 @@ namespace DredgeSplitScreen
                 var m = All[i];
                 if (m.Orig == null || m.Clone == null) continue;
                 __state[i] = m.Orig.enabled;
-                if (m.Orig.enabled != m.Clone.enabled) m.Orig.enabled = m.Clone.enabled;   // вид P2
+                if (m.Orig.enabled != m.Clone.enabled) m.Orig.enabled = m.Clone.enabled;   // P2's view
             }
         }
 
@@ -136,8 +136,8 @@ namespace DredgeSplitScreen
             {
                 var m = All[i];
                 if (m.Orig == null || m.Clone == null) continue;
-                if (m.Clone.enabled != m.Orig.enabled) m.Clone.enabled = m.Orig.enabled;   // результат — P2
-                if (m.Orig.enabled != __state[i]) m.Orig.enabled = __state[i];             // P1 — как было
+                if (m.Clone.enabled != m.Orig.enabled) m.Clone.enabled = m.Orig.enabled;   // result goes to P2
+                if (m.Orig.enabled != __state[i]) m.Orig.enabled = __state[i];             // P1 as before
             }
             return __exception;
         }

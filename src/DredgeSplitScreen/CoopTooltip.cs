@@ -8,22 +8,22 @@ using Object = UnityEngine.Object;
 namespace DredgeSplitScreen
 {
     /// <summary>
-    /// Подсказка предмета — своя у каждого игрока, в своей половине и в её масштабе.
+    /// Item tooltip — each player has their own, in their own half and at its scale.
     ///
-    /// В игре одно окно подсказки (холст GameCanvases/Tooltip, TooltipUI) на весь
-    /// экран. Оно живёт на событиях «наведён предмет», «запрошена / убрать
-    /// подсказку» — это события игрока (CoopEvents.LocalEvents), так что
-    /// достаточно дать P2 свою копию окна и назначить владельцев: событие P1
-    /// дойдёт до окна P1, событие P2 — до окна P2.
+    /// The game has one tooltip window (GameCanvases/Tooltip canvas, TooltipUI) for the whole
+    /// screen. It runs on the "item hovered", "tooltip requested / remove
+    /// tooltip" events — these are player events (CoopEvents.LocalEvents), so it is
+    /// enough to give P2 its own copy of the window and assign owners: a P1 event
+    /// reaches P1's window, a P2 event reaches P2's window.
     ///
-    ///   * копия холста для P2 включается от имени P2: в Awake окно берёт курсор
-    ///     сетки P2 (GridManager.CursorProxy подменён по местам);
-    ///   * содержимое каждого холста кладётся в контейнер половины (масштаб как у
-    ///     интерфейса половины), а область ограничения tooltipShowArea — эта
-    ///     половина: подсказка не вылезает на чужой экран;
-    ///   * TooltipUI.LateUpdate считает размеры по GameManager.ScaleFactor
-    ///     (масштаб всего холста) — на время LateUpdate он домножается на масштаб
-    ///     половины.
+    ///   * the canvas copy for P2 is enabled on behalf of P2: in Awake the window takes
+    ///     P2's grid cursor (GridManager.CursorProxy is swapped per call site);
+    ///   * the contents of each canvas go into a half container (scale as in
+    ///     the half's UI), and the tooltipShowArea bounds are that
+    ///     half: the tooltip does not spill onto the other screen;
+    ///   * TooltipUI.LateUpdate computes sizes from GameManager.ScaleFactor
+    ///     (whole-canvas scale) — during LateUpdate it is multiplied by the
+    ///     half's scale.
     /// </summary>
     internal static class CoopTooltip
     {
@@ -50,12 +50,12 @@ namespace DredgeSplitScreen
                 var canvas = P1.GetComponentInParent<Canvas>()?.rootCanvas;
                 if (canvas == null) { WinchCore.Log.Warn("[SplitScreen] tooltip: TooltipUI has no canvas"); return; }
 
-                // копия холста для P2, включается от имени P2
+                // canvas copy for P2, enabled on behalf of P2
                 var holder = new GameObject("CoopTooltipHolder");
                 holder.SetActive(false);
                 _p2Canvas = Object.Instantiate(canvas.gameObject, holder.transform, false);
                 _p2Canvas.name = canvas.name + "_P2";
-                _p2Canvas.SetActive(false);   // проснётся ниже, от имени P2
+                _p2Canvas.SetActive(false);   // wakes up below, on behalf of P2
                 P2 = _p2Canvas.GetComponentInChildren<TooltipUI>(true);
 
                 CoopContext.SetOwner(P1, Seat.P1);
@@ -88,7 +88,7 @@ namespace DredgeSplitScreen
             rt.localScale = new Vector3(s, s, 1f);
         }
 
-        /// <summary>Размер окна изменился — половины подсказок по новому размеру (после CoopUi).</summary>
+        /// <summary>The window size changed — tooltip halves follow the new size (after CoopUi).</summary>
         public static void Resize()
         {
             for (int i = 0; i < Halves.Count; i++)
@@ -96,7 +96,7 @@ namespace DredgeSplitScreen
                     SizeHalf(Halves[i].Container, Halves[i].Canvas, i == 0 ? 0.25f : 0.75f);
         }
 
-        /// <summary>Контейнер половины на холсте подсказки: масштаб и область как у интерфейса половины.</summary>
+        /// <summary>Half container on the tooltip canvas: scale and area as in the half's UI.</summary>
         private static Half MakeHalf(TooltipUI ui, Transform canvas, float anchorX)
         {
             var go = new GameObject("CoopTooltipHalf", typeof(RectTransform));
@@ -130,11 +130,11 @@ namespace DredgeSplitScreen
         }
 
         /// <summary>
-        /// Игра в начале каждого запроса подсказки обнуляет область (tooltipShowArea =
-        /// null — «весь экран»); подсказки предметов сетки потом задают свою область,
-        /// а подсказки узлов улучшений и исследований — нет. Подсказка такого узла у P2
-        /// выбирала сторону по середине экрана и заезжала в половину P1 (игровой тест
-        /// 2026-12-07). Пустую область после запроса заменяем половиной игрока.
+        /// At the start of every tooltip request the game resets the area (tooltipShowArea =
+        /// null — "the whole screen"); grid item tooltips then set their own area,
+        /// but upgrade and research node tooltips do not. Such a node's tooltip for P2
+        /// picked its side by the screen center and slid into P1's half.
+        /// An empty area after the request is replaced with the player's half.
         /// </summary>
         [HarmonyPatch(typeof(TooltipUI), "OnUITooltipRequested")]
         private static class RequestPatch
@@ -145,8 +145,8 @@ namespace DredgeSplitScreen
                 foreach (var h in Halves)
                     if (h.Ui == __instance && h.Container != null)
                     {
-                        // углы области игра считает в RefreshTooltipContent — он уже прошёл
-                        // с пустой областью, и без пересчёта рамка зажималась в x=0..0
+                        // the game computes the area corners in RefreshTooltipContent — it has already run
+                        // with an empty area, and without a recompute the frame was squeezed into x=0..0
                         ShowArea(__instance) = h.Container;
                         var corners = GameCorners(__instance);
                         if (corners != null && corners.Length >= 4) h.Container.GetWorldCorners(corners);
@@ -158,7 +158,7 @@ namespace DredgeSplitScreen
         private static readonly AccessTools.FieldRef<TooltipUI, Vector3[]> GameCorners =
             AccessTools.FieldRefAccess<TooltipUI, Vector3[]>("worldCorners");
 
-        // ------------------------------------------------ масштаб в LateUpdate
+        // ------------------------------------------------ scale in LateUpdate
 
         [ThreadStatic] private static int _inLateUpdate;
 
@@ -167,10 +167,10 @@ namespace DredgeSplitScreen
         [HarmonyPatch(typeof(TooltipUI), "LateUpdate")]
         private static class LateUpdatePatch
         {
-            // От имени владельца окна подсказки: у подсказки кнопки (узел улучшения,
-            // исследования) «курсор» — рамка выбора GameManager.UIFocusObject, а она
-            // подменяется по местам. Вне области окно P2 цеплялось к рамке P1 и
-            // вставало в половине P1 (замечание 16, 2026-12-07).
+            // On behalf of the tooltip window's owner: for a button tooltip (upgrade node,
+            // research node) the "cursor" is the GameManager.UIFocusObject selection frame, which
+            // is swapped per call site. Outside a scope P2's window latched onto P1's frame and
+            // appeared in P1's half.
             private static void Prefix(TooltipUI __instance)
             {
                 _inLateUpdate++; _current = __instance;
@@ -183,12 +183,12 @@ namespace DredgeSplitScreen
             }
 
             /// <summary>
-            /// Сторона подсказки. Игра ставит её справа от ячейки, если курсор
-            /// левее середины ЭКРАНА (x &lt; Screen.width * 0.5), иначе слева. В
-            /// половине P1 курсор всегда левее середины экрана — подсказка шла
-            /// вправо, упиралась в край половины и закрывала ячейки трюма (игра
-            /// владельца 2026-12-06). Заменяем Screen.width в этом сравнении на
-            /// удвоенную середину области подсказки игрока — середину его половины.
+            /// Tooltip side. The game places it to the right of the cell if the cursor
+            /// is left of the SCREEN center (x &lt; Screen.width * 0.5), otherwise to the left. In
+            /// P1's half the cursor is always left of the screen center — the tooltip went
+            /// right, hit the edge of the half and covered the hold cells. In this
+            /// comparison Screen.width is replaced with
+            /// twice the center of the player's tooltip area — the middle of their half.
             /// </summary>
             private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
             {
@@ -211,7 +211,7 @@ namespace DredgeSplitScreen
             }
         }
 
-        /// <summary>«Ширина экрана» для выбора стороны: удвоенная середина области подсказки (по X).</summary>
+        /// <summary>"Screen width" for picking the side: twice the center of the tooltip area (along X).</summary>
         public static float SideSplitWidth()
         {
             var ui = _current;
@@ -219,13 +219,13 @@ namespace DredgeSplitScreen
             var area = ShowArea(ui);
             if (area == null) { LastSplit = -2f; return Screen.width; }
             area.GetWorldCorners(Corners);
-            LastSplit = CoopRules.TooltipSplitWidth(Corners[0].x, Corners[2].x);   // 2 * центр
+            LastSplit = CoopRules.TooltipSplitWidth(Corners[0].x, Corners[2].x);   // 2 * center
             return LastSplit;
         }
 
         private static readonly Vector3[] Corners = new Vector3[4];
 
-        /// <summary>Последняя «ширина» для выбора стороны (диагностика теста; −1 — окно не определено, −2 — нет области).</summary>
+        /// <summary>Last "width" for picking the side (test diagnostics; −1 — window unknown, −2 — no area).</summary>
         public static float LastSplit;
 
         [HarmonyPatch(typeof(GameManager), "get_ScaleFactor")]

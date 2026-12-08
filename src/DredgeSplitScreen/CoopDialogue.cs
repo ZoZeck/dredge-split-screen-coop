@@ -11,24 +11,23 @@ using Object = UnityEngine.Object;
 namespace DredgeSplitScreen
 {
     /// <summary>
-    /// Разговоры — у каждого игрока свои.
+    /// Each player has their own conversations.
     ///
-    /// Диалоги DREDGE идут через один DredgeDialogueRunner (Yarn Spinner,
-    /// Logic/DialogueRunner), привязанный к окну диалога P1. P2 заходил к
-    /// торговцу — реплики и портрет показывались на половине P1, отвечать мог
-    /// только P1.
+    /// DREDGE runs dialogue through a single DredgeDialogueRunner (Yarn Spinner,
+    /// Logic/DialogueRunner) bound to P1's dialogue window, so P2's lines and
+    /// portraits would show in P1's half and only P1 could answer.
     ///
-    /// У P2 свой экземпляр движка — копия объекта Logic/DialogueRunner,
-    /// разбуженная от имени P2:
-    ///   * окно диалога — DialogueView из копии интерфейса P2 (его геймпад, его
-    ///     половина);
-    ///   * переменные сюжета — общие: хранилище (InMemoryVariableStorage) P1,
-    ///     копия хранилища удаляется; мир и сюжет у игроков один;
-    ///   * GameManager.DialogueRunner подменяется по местам (CoopFields), так
-    ///     что код заведений, причала и окна диалога P2 запускает и слушает
-    ///     свой движок. Команды Yarn (продать, выдать предмет…) выполняются от
-    ///     имени P2 — с его трюмом.
-    /// Оба игрока могут разговаривать одновременно.
+    /// P2 gets its own engine instance: a copy of the Logic/DialogueRunner object
+    /// woken up on P2's behalf:
+    ///   * dialogue window: the DialogueView from P2's UI copy (P2's gamepad, P2's
+    ///     half);
+    ///   * story variables are shared: P1's storage (InMemoryVariableStorage) is used,
+    ///     the copied storage is destroyed; the players share one world and story;
+    ///   * GameManager.DialogueRunner is swapped per seat (CoopFields), so
+    ///     the code of P2's venues, dock and dialogue window starts and listens to
+    ///     P2's own engine. Yarn commands (sell, give an item…) run on
+    ///     P2's behalf, with P2's hold.
+    /// Both players can talk at the same time.
     /// </summary>
     internal static class CoopDialogue
     {
@@ -49,7 +48,7 @@ namespace DredgeSplitScreen
             go.name = P1Runner.gameObject.name + "_P2";
             P2Runner = go.GetComponent<DredgeDialogueRunner>();
 
-            // общее хранилище переменных
+            // shared variable storage
             var ownStorage = go.GetComponent<InMemoryVariableStorage>();
             if (storage != null)
             {
@@ -57,9 +56,8 @@ namespace DredgeSplitScreen
                 SetField(P2Runner, typeof(DredgeDialogueRunner), "inMemoryVariableStorage", storage);
                 if (ownStorage != null) Object.DestroyImmediate(ownStorage);
             }
-            // Поставщик строк — общий с P1: он грузит таблицы локализации, и у
-            // копии строки так и не становились доступными (разговор стартовал,
-            // но ни одна реплика не показывалась).
+            // The line provider is shared with P1: it loads the localization tables,
+            // and in a copy the lines never become available (no line is shown).
             var provider1 = P1Runner.GetComponent<LineProviderBehaviour>();
             var provider2 = go.GetComponent<LineProviderBehaviour>();
             if (provider1 != null)
@@ -68,16 +66,14 @@ namespace DredgeSplitScreen
                 if (provider2 != null) Object.DestroyImmediate(provider2);
             }
 
-            // своё окно диалога
             SetField(P2Runner, typeof(DialogueRunner), "dialogueViews", new DialogueViewBase[] { p2View });
 
             RetargetPersistentListeners(P2Runner, p2View.gameObject);
 
-            // «Узел пройден» (SaveData.visitedNodes + событие NodeVisited, по ним
-            // идут условия сюжета): окно P2 подписывается в своём Awake на
-            // GameManager.DialogueRunner, а будится раньше, чем создан движок P2, —
-            // и слушало движок P1. Узлы разговоров P2 не записывались, сюжет не
-            // видел, что P2 продал рыбу (замечание 22, 2026-12-07).
+            // "Node visited" (SaveData.visitedNodes + the NodeVisited event, used by story
+            // conditions): P2's window subscribes to GameManager.DialogueRunner in its Awake,
+            // but is woken before P2's engine exists, so it would listen to P1's engine
+            // and P2's conversation nodes would never be recorded.
             var onComplete = AccessTools.Method(typeof(DredgeDialogueView), "OnNodeComplete", new[] { typeof(string) });
             if (onComplete != null)
             {
@@ -119,12 +115,12 @@ namespace DredgeSplitScreen
         }
 
         /// <summary>
-        /// Слушатели событий движка, заданные в инспекторе, копия унаследовала
-        /// как есть — с целью в интерфейсе P1 (onNodeStart включал объект окна
-        /// диалога P1). Такие слушатели выключаются, а вместо них вешаются
-        /// те же вызовы на соответствующие объекты интерфейса P2 (по карте
-        /// копии CoopUi). Поддержан вызов без аргумента и с bool
-        /// (GameObject.SetActive — единственный, что есть в игре).
+        /// The copy inherits the engine event listeners set in the inspector as is,
+        /// targeting P1's UI (onNodeStart enabled P1's dialogue window object).
+        /// Those listeners are disabled, and the same calls are attached instead
+        /// to the matching objects of P2's UI (via the CoopUi copy map).
+        /// Calls with no argument and with a bool are supported
+        /// (GameObject.SetActive is the only one the game uses).
         /// </summary>
         private static void RetargetPersistentListeners(DialogueRunner r, GameObject p2View)
         {
@@ -141,7 +137,7 @@ namespace DredgeSplitScreen
                     bool ok = false;
                     if (mapped is GameObject g && method == "SetActive")
                     {
-                        // аргумент в инспекторе — включить (так у onNodeStart)
+                        // inspector argument: enable (as in onNodeStart)
                         if (ev is UnityEvent<string> es) { es.AddListener(_ => { if (g != null) g.SetActive(true); }); ok = true; }
                         else if (ev is UnityEvent e0) { e0.AddListener(() => { if (g != null) g.SetActive(true); }); ok = true; }
                     }
@@ -155,19 +151,19 @@ namespace DredgeSplitScreen
 namespace DredgeSplitScreen
 {
     /// <summary>
-    /// Winch дописывает своих персонажей в общий справочник говорящих
-    /// (SpeakerDataLookup) постфиксом на DredgeDialogueView.Awake. Справочник —
-    /// общий ассет, и у окна диалога P2 второй проход падал на повторном ключе;
-    /// исключение из Awake оставляло окно P2 нерабочим. Для копии P2 повторное
-    /// добавление — не ошибка: персонажи уже в справочнике.
+    /// Winch adds its characters to the shared speaker lookup (SpeakerDataLookup)
+    /// with a postfix on DredgeDialogueView.Awake. The lookup is a shared asset,
+    /// so for P2's dialogue window the second pass fails on a duplicate key and
+    /// the exception from Awake leaves P2's window broken. For P2's copy a repeated
+    /// add is not an error: the characters are already in the lookup.
     /// </summary>
     [HarmonyLib.HarmonyPatch(typeof(DredgeDialogueView), "Awake")]
     internal static class DialogueViewAwakeGuard
     {
         private static System.Exception Finalizer(System.Exception __exception, DredgeDialogueView __instance)
         {
-            // Копия P2 будится в CoopUi.Setup от имени P2 (явный контекст), до
-            // того как CoopUi.P2Canvas назначен — поэтому проверка по контексту.
+            // P2's copy is woken in CoopUi.Setup on P2's behalf (explicit context), before
+            // CoopUi.P2Canvas is assigned, hence the check by context.
             if (__exception is System.ArgumentException && CoopContext.IsExplicit && CoopContext.Current == Seat.P2)
                 return null;
             return __exception;

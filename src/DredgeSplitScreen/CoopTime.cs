@@ -5,22 +5,21 @@ using Winch.Core;
 namespace DredgeSplitScreen
 {
     /// <summary>
-    /// Время для двоих: «или» вместо «и», максимум вместо суммы.
+    /// Time for two: "or" instead of "and", maximum instead of sum.
     ///
-    /// TimeController ничей и спрашивает у GameManager.Player, движется ли лодка
+    /// TimeController belongs to nobody and asks GameManager.Player whether the boat is moving
     /// (IsTimePassingViaMovement -> Controller.IsMoving, GetTimePassageModifier ->
-    /// Controller.InputMagnitude, IsTimePassingViaFishing). Без разводки время
-    /// шло только по лодке P1: P1 у причала, P2 плавает — время стоит (тестер:
-    /// time=0,675 весь прогон).
+    /// Controller.InputMagnitude, IsTimePassingViaFishing). Without routing, time
+    /// would pass only by P1's boat: P1 docked, P2 sailing — time stands still.
     ///
-    /// Суммировать нельзя — время улетало бы вдвое быстрее. Поэтому
-    /// TimeController.Update выполняется ОТ ИМЕНИ того игрока, чья лодка сейчас
-    /// «тратит» время сильнее: рыбачит — 1, плывёт — величина ввода, стоит — 0.
-    /// При равенстве — P1, как в ванили. Подменяются поля (CoopFields), поэтому
-    /// встроенные Mono геттеры внутри TimeController не мешают.
+    /// Summing is not allowed — time would fly twice as fast. So
+    /// TimeController.Update runs ON BEHALF of the player whose boat currently
+    /// "spends" time more: fishing — 1, sailing — input magnitude, idle — 0.
+    /// On a tie — P1, as in vanilla. Fields are swapped (CoopFields), so
+    /// getters that Mono inlined inside TimeController don't get in the way.
     ///
-    /// Правило утверждено пользователем 2026-12-06: время идёт, если хотя бы
-    /// один игрок плывёт или рыбачит, и не суммируется — скорость как в оригинале.
+    /// Rule approved by the project owner (2026-12-06): time passes if at least
+    /// one player is sailing or fishing, and is not summed — the speed is as in the original.
     /// </summary>
     [HarmonyPatch(typeof(TimeController), "Update")]
     internal static class CoopTime

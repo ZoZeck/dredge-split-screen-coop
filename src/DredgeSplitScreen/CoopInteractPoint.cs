@@ -8,14 +8,14 @@ using Object = UnityEngine.Object;
 namespace DredgeSplitScreen
 {
     /// <summary>
-    /// Значок над местом действия (якорь у причала, рыба у точки лова, осмотр…) —
-    /// InteractPointUI, спрайт в мире. В игре он один, его берут через
-    /// GameManager.UI.InteractPointUI: у P2 (копия UIController) — тот же самый
-    /// объект. Его видели обе камеры (замечание 30, игровой тест 2026-12-07: якорь
-    /// причала P2 в половине P1), а когда оба у разных мест — значок прыгал между
-    /// ними. У P2 — свой экземпляр; перед отрисовкой камеры половины включены
-    /// только рендереры значка её игрока. Слой значка не трогаем: игра рисует его
-    /// особым проходом поверх лодки и воды, на другом слое он тонул под лодкой.
+    /// The icon above an action spot (anchor at a dock, fish at a fishing spot, inspect…) is
+    /// InteractPointUI, a world-space sprite. The game has one, accessed via
+    /// GameManager.UI.InteractPointUI: for P2 (a copy of UIController) it is the same
+    /// object. Both cameras saw it (playtest 2026-12-07: P2's dock
+    /// anchor in P1's half), and when the players were at different spots the icon jumped between
+    /// them. P2 gets its own instance; before a half's camera renders, only its player's
+    /// icon renderers are enabled. The icon's layer is left alone: the game draws it
+    /// in a special pass over the boat and water; on another layer it sank under the boat.
     /// </summary>
     internal static class CoopInteractPoint
     {
@@ -32,8 +32,8 @@ namespace DredgeSplitScreen
                 if (_p1 == null) { WinchCore.Log.Warn("[SplitScreen] interact point: none in scene"); return; }
                 CoopContext.SetOwner(_p1, Seat.P1);
 
-                // копия создаётся под выключенным держателем — Awake пройдёт уже от имени P2
-                // и запишет значок в интерфейс P2 (GameManager.UI у P2 — его UIController)
+                // the copy is created under a disabled holder — Awake then runs on behalf of P2
+                // and registers the icon in P2's UI (GameManager.UI for P2 is P2's UIController)
                 var holder = new GameObject("InteractPointUI_P2_holder");
                 holder.SetActive(false);
                 _p2 = Object.Instantiate(_p1.gameObject, holder.transform);
@@ -44,7 +44,7 @@ namespace DredgeSplitScreen
                 using (CoopContext.As(Seat.P2))
                     _p2.SetActive(true);
 
-                // Awake копии пишет себя в GameManager.UI — на всякий случай расставляем явно
+                // the copy's Awake writes itself into GameManager.UI — set both explicitly just in case
                 var setter = HarmonyLib.AccessTools.PropertySetter(typeof(UIController), "InteractPointUI");
                 var p1Ui = CoopSingletons.RawUiP1;
                 bool p1Stolen = p1Ui != null && p1Ui.InteractPointUI != _p1;
@@ -64,7 +64,7 @@ namespace DredgeSplitScreen
 
         private static void OnBeginCamera(ScriptableRenderContext ctx, Camera cam) => ApplyFor(cam);
 
-        /// <summary>Включить рендереры значка игрока этой камеры и выключить у напарника (другие камеры не трогаем).</summary>
+        /// <summary>Enable the icon renderers of this camera's player and disable the partner's (other cameras are left alone).</summary>
         public static void ApplyFor(Camera cam)
         {
             if (!CoopBoat.IsActive || cam == null) return;
@@ -87,7 +87,7 @@ namespace DredgeSplitScreen
             _p2 = null; _p1 = null;
         }
 
-        /// <summary>Значок игрока (диагностика теста).</summary>
+        /// <summary>The player's icon (test diagnostics).</summary>
         public static InteractPointUI For(Seat seat) =>
             seat == Seat.P2 ? (_p2 == null ? null : _p2.GetComponent<InteractPointUI>()) : _p1;
     }

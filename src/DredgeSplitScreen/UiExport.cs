@@ -12,18 +12,18 @@ using Object = UnityEngine.Object;
 namespace DredgeSplitScreen
 {
     /// <summary>
-    /// Только для тестов: выгрузка интерфейса игры для макета.
-    /// Каждый спрайт видимых Image сохраняется в PNG (Logs/uiexport/sprites),
-    /// а дерево видимых элементов — в JSON: прямоугольник на экране (px, от
-    /// левого верхнего угла), спрайт и способ его растяжения (9-slice),
-    /// цвет, текст со шрифтом и размером.
+    /// Tests only: export the game UI for a mockup.
+    /// Every sprite of visible Images is saved as PNG (Logs/uiexport/sprites),
+    /// and the tree of visible elements as JSON: on-screen rectangle (px, from
+    /// the top-left corner), sprite and its stretch mode (9-slice),
+    /// color, text with font and size.
     /// </summary>
     internal static class UiExport
     {
-        /// <summary>Подмена вида мини-игры (только в тесте): «minigame FISHING_DIAMOND», «minigame off».</summary>
+        /// <summary>Minigame type override (tests only): "minigame FISHING_DIAMOND", "minigame off".</summary>
         public static HarvestMinigameType? ForcedMinigame;
 
-        // На время съёмки мини-игр снаряжение не проверяется.
+        // Equipment is not checked while capturing minigames.
         [HarmonyLib.HarmonyPatch(typeof(PlayerStats), "GetHasEquipmentForHarvestType")]
         private static class AnyEquipment
         {
@@ -90,8 +90,8 @@ namespace DredgeSplitScreen
             if (t is RectTransform rt)
             {
                 rt.GetWorldCorners(Corners);
-                // углы с учётом поворота: у повёрнутых на 90° элементов (удочка в трюме)
-                // Corners[2] левее/ниже Corners[0] — размер выходил отрицательным
+                // corners accounting for rotation: for elements rotated by 90° (a rod in the hold)
+                // Corners[2] is left of/below Corners[0], which would give a negative size
                 float x0 = Mathf.Min(Corners[0].x, Corners[2].x), x1 = Mathf.Max(Corners[0].x, Corners[2].x);
                 float y0 = Mathf.Min(Corners[0].y, Corners[2].y), y1 = Mathf.Max(Corners[0].y, Corners[2].y);
                 float x = x0, y = Screen.height - y1;
@@ -148,7 +148,7 @@ namespace DredgeSplitScreen
                             ["preserveAspect"] = img.preserveAspect,
                             ["size"] = new[] { s.rect.width, s.rect.height },
                         };
-                        // спрайты атласа обрезаны по содержимому — смещение обрезки
+                        // atlas sprites are trimmed to content: the trim offset
                         try { ((Dictionary<string, object>)n["image"])["offset"] = new[] { s.textureRectOffset.x, s.textureRectOffset.y }; } catch { }
                         images++;
                     }

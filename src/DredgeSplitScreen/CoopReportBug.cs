@@ -9,10 +9,10 @@ using Object = UnityEngine.Object;
 namespace DredgeSplitScreen
 {
     /// <summary>
-    /// Кнопка «Сообщить об ошибке» в нижнем ряду меню паузы и настроек (решение владельца
-    /// 2026-12-08: самый простой вариант — открыть форму обращения на GitHub). Форма — на
-    /// языке игры: русская для ru, иначе английская. Нужна учётная запись GitHub.
-    /// Кнопка — копия «Восстановить настройки по умолчанию» без её обработчика.
+    /// "Report a bug" button in the bottom row of the pause and settings menu (project owner's
+    /// decision (2026-12-08): simplest option, open the GitHub issue form). The form is in the
+    /// game's language: Russian for ru, English otherwise. Requires a GitHub account.
+    /// The button is a copy of "Restore default settings" without its handler.
     /// </summary>
     [HarmonyPatch]
     internal static class CoopReportBug
@@ -40,7 +40,7 @@ namespace DredgeSplitScreen
                 var loc = tmp != null ? tmp.GetComponent<UnityEngine.Localization.Components.LocalizeStringEvent>() : null;
                 if (loc != null) Object.DestroyImmediate(loc);
                 if (tmp != null) tmp.text = CoopMenu.Text(Key);
-                copy.transform.SetSiblingIndex(reset.transform.GetSiblingIndex());   // левее «Восстановить настройки»
+                copy.transform.SetSiblingIndex(reset.transform.GetSiblingIndex());   // left of "Restore settings"
                 copy.SetActive(was);
 
                 var button = copy.GetComponentInChildren<Button>(true);
@@ -48,7 +48,7 @@ namespace DredgeSplitScreen
                 {
                     button.onClick = new Button.ButtonClickedEvent();
                     button.onClick.AddListener(Open);
-                    // крестовина: в ряд кнопок слева от «Восстановить настройки»
+                    // d-pad: into the button row, left of "Restore settings"
                     var resetSel = reset.GetComponentInChildren<Selectable>(true);
                     if (resetSel != null && resetSel.navigation.mode == Navigation.Mode.Explicit)
                     {
@@ -66,7 +66,7 @@ namespace DredgeSplitScreen
             catch (Exception e) { WinchCore.Log.Error($"[SplitScreen] report bug: button failed: {e}"); }
         }
 
-        /// <summary>Надпись — на нынешнем языке игры (меню создаётся раньше, а язык можно сменить).</summary>
+        /// <summary>Label in the game's current language (the menu is created earlier, and the language can change).</summary>
         [HarmonyPostfix, HarmonyPatch(typeof(SettingsDialog), "OnToggleSettings")]
         private static void RefreshText()
         {
@@ -78,7 +78,7 @@ namespace DredgeSplitScreen
         {
             WinchCore.Log.Info("[SplitScreen] report bug: opening " + Url);
 #if COOPTEST
-            if (CoopTest.Active) return;   // в тестах браузер не открывать
+            if (CoopTest.Active) return;
 #endif
             Application.OpenURL(Url);
         }

@@ -4,14 +4,14 @@ using Winch.Core;
 namespace DredgeSplitScreen
 {
     /// <summary>
-    /// Осмотр места (буй у Большой Соли и т.п.) показывает сценку только
-    /// осмотревшему (замечание владельца 2026-12-06).
+    /// Inspecting a spot (the buoy near Greater Marrow etc.) shows the scene only
+    /// to the player who inspected it (reported by the project owner, 2026-12-06).
     ///
-    /// InspectPOIHandler.StartDialogue включает виртуальную камеру самого места
-    /// (ConversationPOI.vCam, объект мира). Мир на общем слое — её подхватывали
-    /// CinemachineBrain обеих камер, и второго игрока тоже уводило к бую.
-    /// Камеры игроков различают виртуальные камеры по слою (CoopBoat.VcamLayer):
-    /// перед включением камера места переводится на слой того, кто осматривает.
+    /// InspectPOIHandler.StartDialogue enables the spot's own virtual camera
+    /// (ConversationPOI.vCam, a world object). The world is on the shared layer — it was picked up
+    /// by both cameras' CinemachineBrain, and the second player was pulled to the buoy too.
+    /// Player cameras tell virtual cameras apart by layer (CoopBoat.VcamLayer):
+    /// before enabling, the spot's camera is moved to the inspecting player's layer.
     /// </summary>
     [HarmonyPatch(typeof(InspectPOIHandler), "StartDialogue")]
     internal static class CoopInspectCamera

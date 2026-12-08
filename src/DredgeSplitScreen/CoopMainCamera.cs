@@ -8,19 +8,19 @@ using Winch.Core;
 namespace DredgeSplitScreen
 {
     /// <summary>
-    /// Camera.main — камера того игрока, от имени которого идёт код.
+    /// Camera.main is the camera of the player whose code is running.
     ///
-    /// Интерфейс, привязанный к миру (кнопки причала над зданиями —
-    /// DestinationButton, BoatActionsDestinationUI, линии TIR; бинокль;
-    /// значки, масштабируемые по расстоянию; компас), считает экранные
-    /// координаты через Camera.main, то есть всегда через камеру P1. У P2
-    /// кнопки причала уезжали за экран, бинокль смотрел камерой P1.
+    /// World-anchored UI (dock buttons above buildings —
+    /// DestinationButton, BoatActionsDestinationUI, TIR lines; spyglass;
+    /// distance-scaled icons; compass) computes screen
+    /// coordinates via Camera.main, i.e. always via P1's camera. For P2
+    /// the dock buttons slid off screen and the spyglass looked through P1's camera.
     ///
-    /// Camera.main — внутренний вызов движка, его не пропатчить. Он ищет
-    /// включённую камеру с тегом MainCamera, поэтому на время методов из
-    /// списка ниже, выполняемых от имени P2, тег переезжает на камеру P2.
-    /// Вне этих методов (и для P1) всё как в ванили. Методы — только те, что
-    /// реально берут Camera.main (dump/calls.csv), переключений немного.
+    /// Camera.main is an internal engine call and cannot be patched. It looks for
+    /// an enabled camera tagged MainCamera, so for the duration of the methods
+    /// listed below, when run on behalf of P2, the tag moves to P2's camera.
+    /// Outside these methods (and for P1) everything is as in vanilla. Only methods that
+    /// actually read Camera.main are listed (dump/calls.csv), so there are few switches.
     /// </summary>
     [HarmonyPatch]
     internal static class CoopMainCamera
@@ -57,9 +57,9 @@ namespace DredgeSplitScreen
         {
             __state = false;
             if (!CoopBoat.IsActive) return;
-            // Чей объект: кнопки причала создаются уже после установки патчей
-            // владельцев, и их LateUpdate идёт без контекста — берём владельца
-            // самого объекта, а для ничьих — текущее место.
+            // Whose object: dock buttons are created after the owner patches are
+            // installed, and their LateUpdate runs without a context — take the owner
+            // of the object itself, and for ownerless ones the current scope.
             var seat = (__instance is Component comp ? CoopContext.OwnerOf(comp) : null) ?? CoopContext.Current;
             if (seat != Seat.P2) return;
             var c1 = CoopBoat.Cam1; var c2 = CoopBoat.Cam2;

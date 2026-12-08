@@ -10,9 +10,9 @@ using Object = UnityEngine.Object;
 namespace DredgeSplitScreen
 {
     /// <summary>
-    /// Этап 2: вторая лодка и разделённый экран.
+    /// The second boat and the split screen.
     ///
-    /// Структура сцены (из scene-dump.txt):
+    /// Scene layout (from scene-dump.txt):
     ///   PlayerContainer(Clone)
     ///     Atrophy VCam
     ///     Player VCam   [PlayerCamera, CinemachineFreeLook, CinemachineFreeLookInputProvider, ...]
@@ -21,13 +21,13 @@ namespace DredgeSplitScreen
     ///       Boat1       [BoatModelProxy, ...]
     ///   Main Camera     [Camera, UniversalAdditionalCameraData, CinemachineBrain, AudioListener, ...]
     ///
-    /// Камера игрока лежит внутри контейнера, поэтому клон контейнера даёт лодку
-    /// вместе с её собственным ригом камеры.
+    /// The player camera lives inside the container, so cloning the container
+    /// gives a boat together with its own camera rig.
     ///
-    /// Разделение Cinemachine сделано штатным для 2.x способом: виртуальные камеры
-    /// каждого игрока переводятся на свой слой, а cullingMask каждой Camera
-    /// пропускает только свой. CinemachineBrain.TopCameraFromPriorityQueue
-    /// фильтрует кандидатов именно по cullingMask.
+    /// Cinemachine is split the standard 2.x way: each player's virtual cameras
+    /// move to their own layer, and each Camera's cullingMask lets only its own
+    /// through. CinemachineBrain.TopCameraFromPriorityQueue filters candidates
+    /// by exactly that cullingMask.
     /// </summary>
     internal static class CoopBoat
     {
@@ -36,33 +36,33 @@ namespace DredgeSplitScreen
         public static Camera Cam1 { get; private set; }
         public static Camera Cam2 { get; private set; }
 
-        /// <summary>PlayerCamera первого игрока — единственная, которой можно
-        /// быть в GameManager.PlayerCamera, пока co-op активен.</summary>
+        /// <summary>The first player's PlayerCamera: the only one allowed in
+        /// GameManager.PlayerCamera while co-op is active.</summary>
         public static PlayerCamera PrimaryCamera { get; private set; }
 
-        /// <summary>PlayerCamera второй лодки — её отдаёт get_PlayerCamera в контексте P2.</summary>
+        /// <summary>The second boat's PlayerCamera, returned by get_PlayerCamera in P2's context.</summary>
         public static PlayerCamera SecondaryCamera { get; private set; }
 
-        /// <summary>Лежит ли компонент в иерархии второй лодки.</summary>
+        /// <summary>Whether the component is in the second boat's hierarchy.</summary>
         public static bool BelongsToSecondary(Component c)
         {
             if (c == null || _cloneRoot == null) return false;
             return c.transform.IsChildOf(_cloneRoot.transform);
         }
 
-        /// <summary>Пока true, записи в GameManager.Player / PlayerCamera игнорируются.</summary>
+        /// <summary>While true, writes to GameManager.Player / PlayerCamera are ignored.</summary>
         public static bool SuppressSingletonWrites { get; private set; }
 
         public static bool IsActive => Secondary != null;
 
         /// <summary>
-        /// Co-op включался и ещё не выключен — даже если его объекты уже
-        /// уничтожены сменой сцены. Unity-объект после уничтожения == null, но
-        /// ссылка на него в C# остаётся, поэтому проверка — по ReferenceEquals.
+        /// Co-op was started and not yet stopped, even if its objects were already
+        /// destroyed by a scene change. A destroyed Unity object == null, but the
+        /// C# reference remains, hence the ReferenceEquals check.
         /// </summary>
         private static bool HasState => !ReferenceEquals(Secondary, null);
 
-        // Слои виртуальных камер первой лодки до разведения — вернуть при выключении.
+        // First boat's vcam layers before the split, restored on teardown.
         private static readonly List<KeyValuePair<GameObject, int>> P1VcamLayers =
             new List<KeyValuePair<GameObject, int>>();
 
@@ -70,7 +70,7 @@ namespace DredgeSplitScreen
         private static GameObject _cam2Object;
         private static int _layerP1 = -1, _layerP2 = -1;
 
-        /// <summary>Слой виртуальных камер игрока (их видит только его мозг Cinemachine).</summary>
+        /// <summary>The player's vcam layer (seen only by their Cinemachine brain).</summary>
         public static int VcamLayer(Seat seat) => seat == Seat.P2 ? _layerP2 : _layerP1;
         private static int _wireAtFrame = -1;
         private static CinemachineFreeLook _p1Rig, _p2Rig;
@@ -84,7 +84,7 @@ namespace DredgeSplitScreen
         public static bool TrySetup()
         {
             if (IsActive) { WinchCore.Log.Info("[SplitScreen] coop already active"); return true; }
-            if (!CoopVersionGate.Allow()) return false;   // незнакомая версия игры — кооп не включается
+            if (!CoopVersionGate.Allow()) return false;
 
             if (!CoopInput.IsReady)
             {
@@ -116,8 +116,8 @@ namespace DredgeSplitScreen
             CoopContext.Stats.Clear();
             Primary = primary;
             Cam1 = mainCam;
-            // Запоминаем ДО клонирования: после него GameManager.PlayerCamera
-            // может быть перехвачен клоном, и защита синглтона станет бессмысленной.
+            // Remember BEFORE cloning: afterwards GameManager.PlayerCamera may be
+            // taken over by the clone, making the singleton guard pointless.
             PrimaryCamera = GameManager.Instance.PlayerCamera;
             _cam1MaskBackup = mainCam.cullingMask;
             _cam1RectBackup = mainCam.rect;
@@ -137,29 +137,29 @@ namespace DredgeSplitScreen
 
             try
             {
-                // Синглтоны первого игрока — запомнить ДО клонирования: сеттеры
-                // встроены Mono, перехватить запись клона нельзя, можно только
-                // вернуть поля после (CoopSingletons).
+                // Capture the first player's singletons BEFORE cloning: Mono inlines
+                // the setters, so the clone's writes can't be intercepted, only
+                // reverted afterwards (CoopSingletons).
                 CoopSingletons.Capture();
 
-                // Менеджер умений P2 — тоже до клона: умения клона, просыпаясь
-                // как P2, зарегистрируются в нём сами.
+                // P2's ability manager, also before the clone: the clone's abilities,
+                // waking up as P2, register themselves in it.
                 CoopAbilities.CreateManager();
 
-                // Подмена полей синглтонов по местам — до клона: его Awake
-                // идёт уже в контексте P2 и должен видеть поля P2.
+                // Per-seat singleton field swapping, before the clone: its Awake
+                // runs in P2's context and must see P2's fields.
                 CoopFields.Install();
 
-                // Своя лодка P2: трюм, трал, корпус, улучшения, раскраска —
-                // тоже до клона, чтобы он проснулся уже со своим корпусом.
+                // P2's own boat data (hold, trawl, hull, upgrades, paint), also
+                // before the clone so it wakes up with its own hull.
                 CoopBoatData.Prepare();
 
                 CloneContainer(container);
                 CoopSingletons.Enforce("after clone");
 
-                // Корни игроков — сразу, ещё до сброса причала и интерфейса P2:
-                // события, поднятые при запуске от имени P2, не должны доходить
-                // до лодки и интерфейса P1. Полный список ставит CoopOwnership.Install.
+                // Player roots right away, before P2's dock reset and UI: events
+                // raised on P2's behalf during startup must not reach P1's boat
+                // and UI. CoopOwnership.Install sets the full list.
                 CoopContext.ClearRoots();
                 CoopContext.AddRoot(container, Seat.P1);
                 CoopContext.AddRoot(mainCam.transform, Seat.P1);
@@ -177,32 +177,32 @@ namespace DredgeSplitScreen
                 BuildSecondCamera(mainCam);
                 ApplyViewports();
 
-                // Эффекты постобработки — у каждой камеры свои (бинокль, буст,
-                // обычная постобработка камеры игрока через CinemachineVolumeSettings).
+                // Per-camera post-processing (spyglass, boost, the player camera's
+                // regular post-processing via CinemachineVolumeSettings).
                 CoopVolumes.Setup(mainCam, _layerP1, container.gameObject, Cam2, _layerP2, _cloneRoot);
 
-                // Этап 5: свой интерфейс P2 — копия GameCanvas, свой UIController
-                // и GridManager, раскладка по половинам. Полоса умений, радиаль,
-                // бинокль, инвентарь, мини-игра ловли — внутри.
+                // P2's own UI: a copy of GameCanvas, its own UIController and
+                // GridManager, laid out per half. Ability bar, radial, spyglass,
+                // inventory and the fishing minigame are inside.
                 CoopUi.Setup(_cloneRoot);
 
-                // Свой EventSystem у P2: навигация по интерфейсу каждого — своим геймпадом.
+                // P2's own EventSystem: each player navigates their UI with their own gamepad.
                 CoopEventSystems.Setup(CoopUi.P2Logic.transform);
 
-                // Подсказки управления внизу справа — у каждого в своей половине.
+                // Control prompts (bottom right), each in their own half.
                 CoopPrompts.Setup();
 
-                // Подсказка предмета — своя у каждого, в своей половине.
+                // Item tooltip, per player, in their own half.
                 CoopTooltip.Setup();
 
-                // Рамка выбора кнопки — своя у каждого.
+                // Button selection frame, per player.
                 CoopFocus.Setup();
 
-                // Окна каюты (карта, журнал…) — свои у каждого, в своей половине, без паузы.
+                // Cabin windows (map, journal...), per player, in their own half, without pausing.
                 CoopPopups.Setup();
-                // Быстрые действия крестовиной (карта, журнал…) — свои у P2.
+                // D-pad shortcuts (map, journal...) for P2.
                 CoopShortcuts.Setup();
-                // Значок над местом действия — свой у каждого, видит только своя камера.
+                // Interaction point icon, per player, seen only by their own camera.
                 CoopInteractPoint.Setup();
                 CoopHits.Install();
                 CoopWorldEvents.Setup();
@@ -214,19 +214,17 @@ namespace DredgeSplitScreen
                 CoopLoreRocks.Setup();
                 CoopBoatCollision.Setup();
 
-                // Только геймпадные значки у обоих.
                 CoopGamepadOnly.Kick();
 
-                // Свой движок разговоров у P2 (общие переменные сюжета).
+                // P2's own dialogue runner (story variables are shared).
                 CoopDialogue.Setup();
 
-                // Свой пересчёт характеристик лодки P2 из её инвентаря.
+                // P2's boat stats, recomputed from its own inventory.
                 var p2Stats = CoopBoatData.CreateStats();
-                // Своя вибрация P2 (CoopVibration).
                 CoopVibration.Setup();
 
-                // Этап 3: владельцы и патчи жизненного цикла. Ставится в том же
-                // кадре, что и клон, — до его Start, который будет в следующем.
+                // Owners and lifecycle patches. Installed in the same frame as
+                // the clone, before its Start, which runs next frame.
                 var p1Roots = new List<GameObject> { container.gameObject, mainCam.gameObject };
                 var p2Roots = new List<GameObject> { _cloneRoot, _cam2Object };
                 if (CoopUi.P1Canvas != null) p1Roots.Add(CoopUi.P1Canvas);
@@ -242,8 +240,8 @@ namespace DredgeSplitScreen
                 CoopAbilities.RegisterCloneAbilities(_cloneRoot);
                 CoopSingletons.Enforce("after setup");
                 SubscribeGameEnd();
-                // Привязка ввода откладывается: Start() клона ещё не выполнился,
-                // а он перезаписывает moveAction и статический делегат Cinemachine.
+                // Input wiring is deferred: the clone's Start() hasn't run yet,
+                // and it overwrites moveAction and Cinemachine's static delegate.
                 _wireAtFrame = Time.frameCount + 2;
                 CoopCulling.Enable();
             }
@@ -262,21 +260,21 @@ namespace DredgeSplitScreen
         }
 
         /// <summary>
-        /// Клонирование в два шага.
+        /// Cloning in two steps.
         ///
-        /// 1. Instantiate под НЕАКТИВНЫМ держателем. Копия создаётся с
-        ///    activeInHierarchy = false, поэтому ни один Awake/OnEnable ещё не
-        ///    выполнился — а оригинал не трогается вовсе (в отличие от приёма
-        ///    «выключить оригинал, скопировать, включить»: на нём сработал бы
-        ///    TrawlResetter.OnDisable и сбросил трал первой лодки).
-        /// 2. Пока копия спит, находим в ней Player, правим общие ассеты и только
-        ///    потом отцепляем от держателя внутри CoopContext.As(P2). Awake и
-        ///    OnEnable клона выполняются в этот момент — и всё, что они берут из
-        ///    GameManager.Player / PlayerCamera, получает уже вторую лодку,
-        ///    а не первую.
+        /// 1. Instantiate under an INACTIVE holder. The copy is created with
+        ///    activeInHierarchy = false, so no Awake/OnEnable has run yet, and
+        ///    the original isn't touched at all (unlike "disable the original,
+        ///    copy, re-enable": TrawlResetter.OnDisable would fire on it and
+        ///    reset the first boat's trawl).
+        /// 2. While the copy sleeps, find its Player, fix shared assets, and only
+        ///    then detach it from the holder inside CoopContext.As(P2). The clone's
+        ///    Awake and OnEnable run at that moment, so everything they take from
+        ///    GameManager.Player / PlayerCamera gets the second boat, not the
+        ///    first.
         ///
-        /// Без второго шага компоненты, кэширующие игрока в Awake, навсегда
-        /// запомнили бы первую лодку.
+        /// Without step 2, components that cache the player in Awake would
+        /// remember the first boat forever.
         /// </summary>
         private static void CloneContainer(Transform container)
         {
@@ -294,9 +292,9 @@ namespace DredgeSplitScreen
 
                 UnshareAssets(_cloneRoot);
 
-                // Пробуждение — от имени второго игрока. Запись в синглтоны
-                // всё равно запрещаем: Player.Awake и PlayerCamera.OnEnable
-                // пишут себя в GameManager безусловно.
+                // Wake up on behalf of the second player. Singleton writes are
+                // still blocked: Player.Awake and PlayerCamera.OnEnable write
+                // themselves into GameManager unconditionally.
                 SuppressSingletonWrites = true;
                 try
                 {
@@ -319,16 +317,15 @@ namespace DredgeSplitScreen
         }
 
         /// <summary>
-        /// Где поставить вторую лодку: в чистой воде рядом с первой.
+        /// Where to place the second boat: in open water near the first.
         ///
-        /// Раньше — вслепую «15 метров вправо». Сейв загружается у причала, и
-        /// клон появлялся прямо в конструкциях пирса: камера P2 смотрела в
-        /// доски, а лодка продиралась сквозь сваи со скоростью 1,1 вместо ~6
-        /// (тестер: характеристики у обеих лодок одинаковые, а скорость нет).
+        /// A save loads at a dock, so a blind fixed offset could put the clone
+        /// inside pier structures, with P2's camera stuck in planks and the boat
+        /// crawling through the piles.
         ///
-        /// Перебираются точки вокруг лодки P1 (8 направлений, 15/25/35 м);
-        /// точка годится, если в радиусе 6 м нет твёрдых коллайдеров (кроме
-        /// самой лодки P1) и луч сверху не упирается в сушу выше воды.
+        /// Points around P1's boat are tried (8 directions, 15/25/35 m); a point
+        /// is fine if there are no solid colliders within 6 m (other than P1's
+        /// boat itself) and a ray from above doesn't hit land above the water.
         /// </summary>
         private static Vector3 FindSpawn(Transform container)
         {
@@ -344,7 +341,7 @@ namespace DredgeSplitScreen
                     var p = origin + new Vector3(d.x, 0f, d.z).normalized * dist;
                     p.y = water;
                     if (!IsOpenWater(p, water)) continue;
-                    // контейнер сдвигается так же, как должна сдвинуться лодка
+                    // the container shifts by the same amount the boat should
                     var shift = p - origin;
                     WinchCore.Log.Info($"[SplitScreen] P2 spawn: {dist:F0} m, dir ({d.x:F2},{d.z:F2}) -> ({p.x:F1},{p.z:F1})");
                     return container.position + shift;
@@ -357,9 +354,9 @@ namespace DredgeSplitScreen
         private static int _spawnLogged;
 
         /// <summary>
-        /// Учитываются только коллайдеры на слоях, с которыми лодка реально
-        /// сталкивается (матрица столкновений физики): вода, триггеры зон и
-        /// прочее, что лодку не останавливает, не мешает.
+        /// Only colliders on layers the boat actually collides with count
+        /// (physics collision matrix): water, zone triggers and anything else
+        /// that doesn't stop the boat are ignored.
         /// </summary>
         private static bool IsOpenWater(Vector3 p, float water)
         {
@@ -373,8 +370,8 @@ namespace DredgeSplitScreen
                     WinchCore.Log.Info($"[SplitScreen] P2 spawn: ({p.x:F0},{p.z:F0}) blocked by \"{c.name}\" layer={LayerMask.LayerToName(c.gameObject.layer)}({c.gameObject.layer})");
                 return false;
             }
-            // Луч сверху — с большой высоты: луч, начатый внутри высокой скалы,
-            // её не видит (обратные грани), и точка внутри острова считалась водой.
+            // Ray from high above: a ray starting inside a tall rock doesn't see it
+            // (back faces), and a point inside an island would count as water.
             foreach (var hit in Physics.RaycastAll(p + Vector3.up * 500f, Vector3.down, 520f, ~0, QueryTriggerInteraction.Ignore))
             {
                 if (hit.point.y <= water + 0.3f || Physics.GetIgnoreLayerCollision(boatLayer, hit.collider.gameObject.layer)) continue;
@@ -383,8 +380,8 @@ namespace DredgeSplitScreen
                     WinchCore.Log.Info($"[SplitScreen] P2 spawn: ({p.x:F0},{p.z:F0}) land \"{hit.collider.name}\" at y={hit.point.y:F1}");
                 return false;
             }
-            // От лодки P1 до точки по воде ничего не стоит: P2 не окажется за
-            // стеной, внутри острова или по ту сторону берега.
+            // Nothing stands between P1's boat and the point over water, so P2
+            // won't end up behind a wall, inside an island or across the shore.
             var from = Primary.transform.position + Vector3.up * 1.5f;
             var to = new Vector3(p.x, water + 1.5f, p.z);
             foreach (var hit in Physics.RaycastAll(from, (to - from).normalized, Vector3.Distance(from, to), ~0, QueryTriggerInteraction.Ignore))
@@ -399,19 +396,18 @@ namespace DredgeSplitScreen
         }
 
         /// <summary>
-        /// Вторая лодка всегда начинает НЕ у причала.
+        /// The second boat always starts NOT docked.
         ///
-        /// Instantiate копирует свойства компонентов, в том числе ограничения
-        /// Rigidbody. Если co-op включили, пока лодка P1 стоит у причала (сейв
-        /// загружается у причала!), клон получал constraints =
-        /// FreezePositionX | FreezePositionZ, которые PlayerController ставит при
-        /// стыковке, — и не мог сдвинуться с места при полном газе. Нашёл тестер:
-        /// ввод доходил (inputMag=1), а скорость оставалась 0.
+        /// Instantiate copies component properties, including Rigidbody
+        /// constraints. If co-op starts while P1's boat is docked (saves load
+        /// at a dock), the clone gets constraints = FreezePositionX |
+        /// FreezePositionZ, which PlayerController sets when docking, and can't
+        /// move even at full throttle.
         ///
-        /// Лечение: от имени P2 вызвать у всех компонентов клона их обработчики
-        /// OnPlayerDockedToggled(null) — «отчалил». Это снимает заморозку тела,
-        /// возвращает сопротивление, отпускает PlayerFreezePositionHack и режим
-        /// камеры у причала. Только у второй лодки: событие не поднимается.
+        /// Fix: on P2's behalf, call OnPlayerDockedToggled(null) ("undocked") on
+        /// all of the clone's components. This unfreezes the body, restores drag,
+        /// releases PlayerFreezePositionHack and the dock camera mode. Only for
+        /// the second boat: the event itself isn't raised.
         /// </summary>
         private static readonly AccessTools.FieldRef<PlayerController, float> DefaultDrag =
             AccessTools.FieldRefAccess<PlayerController, float>("defaultDrag");
@@ -434,10 +430,10 @@ namespace DredgeSplitScreen
             }
             var rb = Secondary == null ? null : Secondary.GetComponent<Rigidbody>();
 
-            // PlayerController.Awake запоминает rb.drag как «обычное» сопротивление
-            // (defaultDrag). Клон просыпается копией лодки P1, стоящей у причала
-            // с drag=3 (окно причала открыто), и запоминал 3 — лодка P2 плыла
-            // втрое вязче. Берём значение у P1 и отпускаем тормоз.
+            // PlayerController.Awake stores rb.drag as the "normal" drag
+            // (defaultDrag). The clone wakes up as a copy of P1's docked boat with
+            // drag=3 (dock window open) and would store 3, making P2's boat three
+            // times as sluggish. Take P1's value and release the brake.
             var c2 = Secondary == null ? null : Secondary.Controller;
             var c1 = Primary == null ? null : Primary.Controller;
             if (c1 != null && c2 != null)
@@ -449,21 +445,21 @@ namespace DredgeSplitScreen
         }
 
         /// <summary>
-        /// Звук второй лодки.
+        /// The second boat's sound.
         ///
-        /// AudioListener в сцене один — на камере первого игрока (Unity не
-        /// допускает два, у второй камеры он удалён). Все 3D-источники лодки P2 —
-        /// сирена (FoghornAbility.foghornMidSource / foghornEndSource), мотор,
-        /// удары — звучат так, будто слушатель стоит у P1, и с расстоянием
-        /// затухают до нуля. Отсюда «сирена второго игрока без звука».
+        /// There is one AudioListener in the scene, on the first player's camera
+        /// (Unity doesn't allow two; it's removed from the second camera). All 3D
+        /// sources of P2's boat (foghorn: FoghornAbility.foghornMidSource /
+        /// foghornEndSource, engine, impacts) sound as if the listener is at P1,
+        /// and fade to zero with distance, so P2's foghorn would be silent.
         ///
-        /// Источники лодки P2 становятся двумерными (spatialBlend = 0) и
-        /// смещаются вправо, к его половине экрана. Лодка P1 остаётся как в
-        /// ванили: её звуки и так рядом со слушателем.
+        /// P2's boat sources become 2D (spatialBlend = 0) and are panned right,
+        /// toward their half of the screen. P1's boat stays as in vanilla: its
+        /// sounds are already near the listener.
         ///
-        /// Не покрыто: звуки, которые создаются во время игры на новых объектах
-        /// (например, пинг продвинутой сирены из Addressables), и звуки мира
-        /// вокруг P2 — монстры, волны: они по-прежнему слышны относительно P1.
+        /// Not covered: sounds created at runtime on new objects (e.g. the
+        /// advanced foghorn ping from Addressables) and world sounds around P2
+        /// (monsters, waves): they are still heard relative to P1.
         /// </summary>
         private const float P2Pan = 0.35f;
 
@@ -481,16 +477,16 @@ namespace DredgeSplitScreen
         }
 
         /// <summary>
-        /// Instantiate копирует компоненты, но НЕ копирует ассеты, на которые они
-        /// ссылаются: материал и RuntimeAnimatorController остаются общими с
-        /// оригиналом. Из-за этого две лодки начинают драться за одно состояние.
+        /// Instantiate copies components but NOT the assets they reference:
+        /// the material and RuntimeAnimatorController stay shared with the
+        /// original, so the two boats fight over the same state.
         ///
-        /// Оба случая взяты из мода Cosmic Horror Fishing Buddies (xen-42), где
-        /// та же беда вылезла на удалённых лодках:
-        ///   * SmokeColumn держит один материал на всех — дым начинает мерцать
-        ///     и тянуться между лодками;
-        ///   * Animator делит RuntimeAnimatorController (трал и, возможно, не
-        ///     только он) — анимация одной лодки проигрывается на другой.
+        /// Both cases come from the Cosmic Horror Fishing Buddies mod (xen-42),
+        /// where the same issue showed up on remote boats:
+        ///   * SmokeColumn holds one material for all, so smoke flickers and
+        ///     stretches between boats;
+        ///   * Animator shares the RuntimeAnimatorController (the trawl, maybe
+        ///     more), so one boat's animation plays on the other.
         /// </summary>
         private static void UnshareAssets(GameObject root)
         {
@@ -517,9 +513,9 @@ namespace DredgeSplitScreen
         }
 
         /// <summary>
-        /// Переводит объекты с виртуальными камерами на отдельный слой.
-        /// Слой меняется ТОЛЬКО на самих объектах-камерах — иначе уехали бы
-        /// рендер-слои лодки (Boat1 и прочее лежат в той же иерархии).
+        /// Moves objects with virtual cameras to a separate layer.
+        /// The layer changes ONLY on the camera objects themselves, otherwise the
+        /// boat's render layers would move too (Boat1 etc. share the hierarchy).
         /// </summary>
         private static void SeparateVcamLayers(GameObject root, int layer)
         {
@@ -536,13 +532,13 @@ namespace DredgeSplitScreen
         {
             _cam2Object = Object.Instantiate(mainCam.gameObject);
             _cam2Object.name = "Main Camera P2";
-            // Иначе Camera.main становится неоднозначной.
+            // Otherwise Camera.main becomes ambiguous.
             _cam2Object.tag = "Untagged";
 
             Cam2 = _cam2Object.GetComponent<Camera>();
             if (Cam2 == null) throw new Exception("second camera has no Camera component");
 
-            // Два AudioListener'а в сцене — ошибка Unity, звук ломается.
+            // Two AudioListeners in a scene is a Unity error and breaks sound.
             var listener = _cam2Object.GetComponent<AudioListener>();
             if (listener != null) Object.Destroy(listener);
 
@@ -557,13 +553,13 @@ namespace DredgeSplitScreen
             Cam2.rect = new Rect(0.5f, 0f, 0.5f, 1f);
         }
 
-        /// <summary>Вызывается каждый кадр из SplitScreenBehaviour.</summary>
+        /// <summary>Called every frame from SplitScreenBehaviour.</summary>
         public static void Tick()
         {
             CoopSingletons.Tick();
 
-            // Страховка к GameUnloadedPatch: если сцена с первой лодкой уже
-            // уехала (выход в меню любым путём), co-op выключается.
+            // Backup for GameUnloadedPatch: if the first boat's scene is already
+            // gone (exit to menu by any path), co-op shuts down.
             if (HasState && (Primary == null || Secondary == null || Cam1 == null))
             {
                 WinchCore.Log.Info("[SplitScreen] co-op objects destroyed (scene changed) — tearing co-op down");
@@ -576,35 +572,35 @@ namespace DredgeSplitScreen
             _wireAtFrame = -1;
             try { WireSecondPlayerInput(); }
             catch (Exception e) { WinchCore.Log.Error($"[SplitScreen] wiring failed: {e}"); }
-            // P1 у причала — P2 швартуется у того же причала (CoopStartDock).
+            // If P1 is docked, P2 docks at the same dock (CoopStartDock).
             try { CoopStartDock.TryDockSecondary(); }
             catch (Exception e) { WinchCore.Log.Error($"[SplitScreen] start dock failed: {e}"); }
         }
 
         /// <summary>
-        /// Выполняется через пару кадров после клонирования, когда Start() клона
-        /// уже отработал и перезаписал всё, что создаёт сам.
+        /// Runs a couple of frames after cloning, once the clone's Start() has run
+        /// and overwritten everything it creates itself.
         /// </summary>
         private static void WireSecondPlayerInput()
         {
             var bindings = CoopInput.Player2Bindings;
             if (bindings == null) throw new Exception("P2 bindings gone");
 
-            // --- движение ---
-            // PlayerController.Start создаёт moveAction из GameManager.Input.Controls,
-            // поэтому подменять его можно только после Start.
+            // --- movement ---
+            // PlayerController.Start creates moveAction from GameManager.Input.Controls,
+            // so it can only be replaced after Start.
             var controller = Secondary.Controller;
             if (controller == null) throw new Exception("clone has no PlayerController");
 
-            // Общая перепривязка: у каждой обёртки клона разворачиваем внутреннее
-            // действие на второй набор. Обёртки остаются теми же объектами, поэтому
-            // сохраняются и подписки компонентов, и actionLayer, и регистрация
-            // в DredgeInputManager.
+            // General rebind: in each of the clone's wrappers, point the inner
+            // action at the second set. The wrappers stay the same objects, so
+            // component subscriptions, actionLayer and registration in
+            // DredgeInputManager are all kept.
             var vanilla = CoopInput.Vanilla;
             int rebound = CoopRebind.RebindHierarchy(_cloneRoot, vanilla, bindings);
 
-            // Второй проход — действия, созданные как локальные переменные и
-            // живущие только в DredgeInputManager (см. комментарий там).
+            // Second pass: actions created as local variables that live only
+            // in DredgeInputManager (see the comment there).
             rebound += CoopRebind.RebindRegistered(_cloneRoot, vanilla, bindings);
 
             var moveField = AccessTools.Field(typeof(PlayerController), "moveAction");
@@ -612,11 +608,11 @@ namespace DredgeSplitScreen
             var inner = AccessTools.Field(typeof(DredgePlayerActionBase), "playerAction").GetValue(moveAction);
             bool moveOk = ReferenceEquals(inner, bindings.Move);
 
-            // --- камера ---
-            // Развод по именам осей, а не по провайдерам: CoopCameraRouter
-            // объясняет, почему SetInputAxisProvider на клоне не держится.
-            // Оба провайдера остаются включёнными, cameraMoveAction второго уже
-            // перепривязан на его геймпад выше, в CoopRebind.
+            // --- camera ---
+            // Split by axis names, not by providers: CoopCameraRouter explains
+            // why SetInputAxisProvider doesn't stick on the clone. Both providers
+            // stay enabled; the second one's cameraMoveAction was already
+            // rebound to its gamepad above, in CoopRebind.
             var p1Provider = Primary.transform.parent
                                     .GetComponentInChildren<CinemachineFreeLookInputProvider>(true);
             var p2Provider = _cloneRoot.GetComponentInChildren<CinemachineFreeLookInputProvider>(true);
@@ -636,15 +632,15 @@ namespace DredgeSplitScreen
             LogContextSelfTest();
         }
 
-        // ------------------------------------------------------- конец игры
+        // ------------------------------------------------------- game end
 
         /// <summary>
-        /// Выход в меню и гибель лодки идут через GameManager.EndGame, который
-        /// вызывает делегат GameManager.OnGameEnded, пока сцена ещё жива;
-        /// ApplicationEvents.OnGameUnloaded — запасной путь. Подписка на сам
-        /// делегат надёжна: вызов делегата встроить нельзя. Первая попытка
-        /// патчила метод-триггер TriggerGameUnloaded — он крошечный, Mono его
-        /// встроил, и co-op переживал выход в меню.
+        /// Exit to menu and boat death go through GameManager.EndGame, which
+        /// invokes the GameManager.OnGameEnded delegate while the scene is still
+        /// alive; ApplicationEvents.OnGameUnloaded is the fallback. Subscribing
+        /// to the delegate itself is reliable: a delegate call can't be inlined,
+        /// unlike the tiny TriggerGameUnloaded trigger method, which Mono
+        /// inlines past a patch.
         /// </summary>
         private static Action _onGameEnd;
 
@@ -653,8 +649,8 @@ namespace DredgeSplitScreen
             UnsubscribeGameEnd();
             _onGameEnd = () =>
             {
-                // гибель → «Загрузить последнее сохранение» грузит игру сразу, без меню:
-                // кооп должен собраться снова (замечание 36, игровой тест 2026-12-07)
+                // death -> "Load last save" loads the game directly, without the menu:
+                // co-op must start up again
                 CoopSession.AutoStarted = false;
                 if (!HasState) return;
                 WinchCore.Log.Info("[SplitScreen] game ending — tearing co-op down");
@@ -716,13 +712,13 @@ namespace DredgeSplitScreen
             }
             if (_cam2Object != null) Object.Destroy(_cam2Object);
             if (_cloneRoot != null) Object.Destroy(_cloneRoot);
-            // Уничтожаемый клон в OnDisable может ещё раз тронуть синглтоны —
-            // досматриваем пару кадров.
+            // The clone being destroyed may touch the singletons again in OnDisable,
+            // so keep watching for a couple of frames.
             CoopSingletons.ReleaseAfter(3);
 
             foreach (var a in OwnedActions)
             {
-                try { a.Disable(true); } catch { /* не критично */ }
+                try { a.Disable(true); } catch { /* not critical */ }
             }
             OwnedActions.Clear();
 
@@ -745,14 +741,14 @@ namespace DredgeSplitScreen
         // -------------------------------------------------------------- helpers
 
         /// <summary>
-        /// Ищет два слоя под виртуальные камеры.
+        /// Finds two layers for the virtual cameras.
         ///
-        /// Имя слоя тут ни при чём: DREDGE занял именами почти все 32, но у vcam нет
-        /// рендереров, поэтому слой влияет только на фильтрацию в CinemachineBrain.
-        /// Подходит слой, который (а) не входит в cullingMask основной камеры —
-        /// иначе исключение его у второй камеры погасило бы часть мира,
-        /// и (б) на нём нет ни одного объекта сцены — иначе объект, намеренно
-        /// скрытый от основной камеры, вдруг стал бы видимым.
+        /// Layer names don't matter: DREDGE has named almost all 32, but vcams have
+        /// no renderers, so the layer only affects filtering in CinemachineBrain.
+        /// A layer fits if (a) it's not in the main camera's cullingMask, otherwise
+        /// excluding it from the second camera would hide part of the world,
+        /// and (b) no scene object is on it, otherwise an object deliberately
+        /// hidden from the main camera would suddenly become visible.
         /// </summary>
         private static bool TryFindFreeLayers(int baseMask, out int a, out int b)
         {
@@ -784,8 +780,8 @@ namespace DredgeSplitScreen
                 return true;
             }
 
-            // Запасной вариант: слои вне cullingMask, даже если на них кто-то живёт.
-            // Рендеринг от этого не меняется — мы их только добавляем в маску, не убираем.
+            // Fallback: layers outside cullingMask, even if something lives on them.
+            // Rendering doesn't change: we only add them to the mask, never remove.
             var fallback = candidates.Concat(renderedButEmpty).ToList();
             if (fallback.Count >= 2)
             {
@@ -800,10 +796,10 @@ namespace DredgeSplitScreen
         }
 
         /// <summary>
-        /// Переносит на обёртку служебные поля оригинального действия.
-        /// Главное из них — actionLayer: при ActionLayer.NONE менеджер ввода
-        /// возвращает ноль независимо от реального положения стика.
-        /// Возвращает слой, с которым действие надо регистрировать.
+        /// Copies the original action's service fields to the wrapper.
+        /// The key one is actionLayer: with ActionLayer.NONE the input manager
+        /// returns zero regardless of the actual stick position.
+        /// Returns the layer to register the action with.
         /// </summary>
         private static ActionLayer CopyActionMetadata(DredgePlayerActionBase from, DredgePlayerActionBase to)
         {
@@ -832,7 +828,7 @@ namespace DredgeSplitScreen
             return layer;
         }
 
-        /// <summary>Полный путь ввода второго игрока — от стика до физики.</summary>
+        /// <summary>The second player's full input path, from stick to physics.</summary>
         public static string DiagnoseP2()
         {
             if (!IsActive) return "coop inactive";
@@ -865,8 +861,8 @@ namespace DredgeSplitScreen
         }
 
         /// <summary>
-        /// Путь ввода P2 полями для записи CoopTrace — то же, что DiagnoseP2
-        /// (раньше эта строка писалась в журнал на каждое движение стика P2).
+        /// P2's input path as fields for a CoopTrace record; same data as
+        /// DiagnoseP2.
         /// </summary>
         public static IEnumerable<KeyValuePair<string, string>> TraceP2()
         {
@@ -903,10 +899,10 @@ namespace DredgeSplitScreen
         private static readonly System.Reflection.FieldInfo ActionLayerField = AccessTools.Field(typeof(DredgePlayerActionBase), "actionLayer");
 
         /// <summary>
-        /// Самопроверка этапа 3: что отдают синглтоны в каждом контексте, и что
-        /// клон запомнил о себе в Awake. Вызывается из нашего кода, поэтому
-        /// доказывает только работу патча геттера; работу из игрового кода
-        /// показывают счётчики CoopContext.Stats.
+        /// Context self-check: what the singletons return in each context, and
+        /// what the clone remembered about itself in Awake. Called from our code,
+        /// so it only proves the getter patch works; the CoopContext.Stats
+        /// counters show how it works from game code.
         /// </summary>
         private static void LogContextSelfTest()
         {
@@ -916,7 +912,7 @@ namespace DredgeSplitScreen
             using (CoopContext.As(Seat.P1)) { asP1 = gm.Player; camP1 = gm.PlayerCamera; }
             using (CoopContext.As(Seat.P2)) { asP2 = gm.Player; camP2 = gm.PlayerCamera; }
 
-            // PlayerController.PlayerRef клона — ставится в его Awake/Start.
+            // The clone's PlayerController.PlayerRef, set in its Awake/Start.
             var refP2 = Secondary.Controller == null ? null : Secondary.Controller.PlayerRef;
 
             PlayerAbilityManager abP1, abP2;
@@ -947,10 +943,10 @@ namespace DredgeSplitScreen
         }
 
         /// <summary>
-        /// Сравнение двух лодок по всем множителям, из которых
-        /// PlayerController.FixedUpdate собирает тягу. Общие для обеих величины
-        /// (PlayerStats, GameConfigData) печатаются один раз — расхождение может
-        /// быть только в том, что лежит на самом экземпляре.
+        /// Compares the two boats by every multiplier PlayerController.FixedUpdate
+        /// builds thrust from. Values shared by both (PlayerStats, GameConfigData)
+        /// are printed once: a difference can only come from what's on the
+        /// instance itself.
         /// </summary>
         public static string CompareBoats()
         {
@@ -1000,10 +996,10 @@ namespace DredgeSplitScreen
                    $"scale={p.transform.lossyScale.x:F2}";
         }
 
-        /// <summary>Диагностика: что сейчас видят оба рига Cinemachine.</summary>
+        /// <summary>Diagnostics: what both Cinemachine rigs currently see.</summary>
         public static string DescribeRigs() => CoopCameraRouter.Describe(_p1Rig, _p2Rig);
 
-        /// <summary>Диагностика: что сейчас в синглтонах.</summary>
+        /// <summary>Diagnostics: what the singletons currently hold.</summary>
         public static string Describe()
         {
             var gm = GameManager.Instance;

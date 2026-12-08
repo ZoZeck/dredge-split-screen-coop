@@ -6,13 +6,13 @@ using UnityEngine.UI;
 namespace DredgeSplitScreen
 {
     /// <summary>
-    /// Одно сообщение на двоих под общими часами (решение владельца 2026-12-07):
-    ///   • у причала только одна лодка — «Для сохранения оба игрока должны
-    ///     причалить» (значок игры: ромб с «!»), пока не причалит второй или
-    ///     первый не отчалит;
-    ///   • игра сохранилась — «Игра сохранена» (значок: лодки) на 3 секунды;
-    ///   • иначе (обе в море — большая часть игры) — ничего.
-    /// Только в кооп-сохранении и пока кооп включён.
+    /// One shared message under the shared clock (project owner's decision, 2026-12-07):
+    ///   • only one boat at a dock — "To save, both players must
+    ///     dock" (game icon: a diamond with "!") until the second docks or the
+    ///     first undocks;
+    ///   • the game saved — "Game saved" (icon: boats) for 3 seconds;
+    ///   • otherwise (both at sea — most of the game) — nothing.
+    /// Only in a co-op save and while co-op is on.
     /// </summary>
     internal static class CoopSaveBanner
     {

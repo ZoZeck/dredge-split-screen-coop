@@ -14,9 +14,9 @@ using Object = UnityEngine.Object;
 namespace DredgeSplitScreen
 {
     /// <summary>
-    /// Программный геймпад InControl: состояние кнопок и стиков задаёт тестер,
-    /// устройство подключается через InputManager.AttachDevice и для игры
-    /// неотличимо от настоящего.
+    /// Software InControl gamepad: the tester sets button and stick state,
+    /// the device is attached via InputManager.AttachDevice and to the game
+    /// is indistinguishable from a real one.
     /// </summary>
     internal class VirtualGamepad : InputDevice
     {
@@ -46,7 +46,7 @@ namespace DredgeSplitScreen
 
         public void Set(InputControlType b, bool down) { if (down) _held.Add(b); else _held.Remove(b); }
 
-        /// <summary>Сколько раз игра включала вибрацию этого геймпада (проверка, что вибрирует свой).</summary>
+        /// <summary>How many times the game turned on this gamepad's vibration (checks that the right one vibrates).</summary>
         public int Vibrations;
         public override void Vibrate(float leftMotor, float rightMotor)
         {
@@ -65,30 +65,30 @@ namespace DredgeSplitScreen
     }
 
     /// <summary>
-    /// Сценарный тестер co-op: два виртуальных геймпада, команды из файла
-    /// autotest.txt в папке мода (мод удаляет его при старте), снимки экрана,
-    /// снимки состояния, перехват ошибок Unity. Сохранение игры в тесте
-    /// заблокировано (SaveBlockPatch) — сейв пользователя не меняется.
+    /// Co-op scenario tester: two virtual gamepads, commands from the
+    /// autotest.txt file in the mod folder (the mod deletes it on start), screenshots,
+    /// state snapshots, Unity error capture. Game saving is blocked in tests
+    /// (SaveBlockPatch), so the user's save is not changed.
     ///
-    /// Команды (по одной в строке, # — комментарий):
-    ///   wait S                     ждать S секунд
-    ///   coop                       включить co-op (F10)
-    ///   stick P left|right X Y     положение стика (держится до следующей команды)
-    ///   press P BTN [S]            нажать кнопку на S секунд (по умолчанию 0.15)
+    /// Commands (one per line, # starts a comment):
+    ///   wait S                     wait S seconds
+    ///   coop                       enable co-op (F10)
+    ///   stick P left|right X Y     stick position (held until the next command)
+    ///   press P BTN [S]            press a button for S seconds (default 0.15)
     ///   hold P BTN / release P BTN
-    ///   drive P poi|xz [X Z] T     автопилот к ближайшей точке лова / к точке, не дольше T сек
-    ///   shot LABEL                 снимок экрана в Logs/shots
-    ///   state LABEL                снимок состояния обоих игроков в лог
+    ///   drive P poi|xz [X Z] T     autopilot to the nearest fishing spot / to a point, at most T s
+    ///   shot LABEL                 screenshot to Logs/shots
+    ///   state LABEL                state snapshot of both players to the log
     ///   dump LABEL / dumpfull LABEL   UiDump
-    ///   bindings                   ванильные привязки действий
+    ///   bindings                   vanilla action bindings
     ///   log TEXT
-    /// P — p1 или p2. BTN — A B X Y LB RB LT RT LS RS UP DOWN LEFT RIGHT START BACK MENU VIEW.
+    /// P is p1 or p2. BTN is A B X Y LB RB LT RT LS RS UP DOWN LEFT RIGHT START BACK MENU VIEW.
     /// </summary>
     internal static class CoopTest
     {
         public static bool Active { get; private set; }
 
-        /// <summary>В тесте игра пишет сохранения (только в тестовую папку -dssaves).</summary>
+        /// <summary>In tests the game writes saves (only to the -dssaves test folder).</summary>
         public static bool WritesOn;
         public static VirtualGamepad Pad1 { get; private set; }
         public static VirtualGamepad Pad2 { get; private set; }
@@ -100,34 +100,34 @@ namespace DredgeSplitScreen
         private static string _shotsDir;
         private static readonly Dictionary<string, float> ReleaseAt = new Dictionary<string, float>();
 
-        // ожидание условия
+        // waiting for a condition
         private static Func<bool> _waitCond;
         private static string _waitName;
         private static float _waitCondUntil;
 
-        // автопилот
+        // autopilot
         private static VirtualGamepad _drivePad;
         private static Player _driveBoat;
         private static Vector3 _driveTarget;
         private static float _driveUntil = -1f;
 
-        // живой режим: команды из live.txt в папке мода, пока не придёт «end»
+        // live mode: commands from live.txt in the mod folder until "end" arrives
         private static bool _live;
         private static float _nextLivePoll;
 
-        /// <summary>Автопилот лодки, не блокирующий сценарий: у каждого игрока свой (команда go).</summary>
+        /// <summary>Non-blocking boat autopilot: one per player (the go command).</summary>
         private sealed class Nav { public VirtualGamepad Pad; public Player Boat; public Vector3 Target; public float Until = -1f; public string Label; public float Radius = 6f; public Vector3 LastPos; public float LastMoveAt; public float ReverseUntil; public float NextLog; public List<Vector3> Path; public int PathIdx; public float NextScan; public bool AllowDamaged; public int LeavePhase; public float PhaseUntil; }
         private static readonly Nav[] Navs = { new Nav(), new Nav() };
 
-        /// <summary>«Рыбак»: ловит рыбу, как человек с геймпадом (см. FisherStep).</summary>
+        /// <summary>"Fisher": fishes like a human with a gamepad (see FisherStep).</summary>
         private sealed class Fisher { public bool On; public float Next; public HarvestPOI Poi; public int PlaceTries; public bool Full; public int Caught; public float Until; public string Only; }
         private static readonly Fisher[] Fishers = { new Fisher(), new Fisher() };
 
-        /// <summary>Выбор кнопки крестовиной: двигать рамку, пока не встанет на кнопку с такой надписью/путём, затем A.</summary>
+        /// <summary>D-pad button picking: move the selection frame until it lands on a button with this label/path, then A.</summary>
         private sealed class Picker { public string Want; public int Tries; public float Next; public bool Press = true; }
         private static readonly Picker[] Pickers = { null, null };
 
-        // talk: пока у игрока идёт разговор — жать A (продолжить / первый вариант)
+        // talk: while the player is in a conversation, press A (continue / first option)
         private static readonly float[] TalkUntil = { -1f, -1f };
         private static readonly float[] TalkNext = { 0f, 0f };
 
@@ -167,13 +167,13 @@ namespace DredgeSplitScreen
             if (msg.Contains("[SplitScreen]")) return;
             if (type == LogType.Log || type == LogType.Warning)
             {
-                // Yarn пишет ход разговора обычными сообщениями — их тоже видно
+                // Yarn logs conversation progress as regular messages; show them too
                 if (msg.IndexOf("dialog", StringComparison.OrdinalIgnoreCase) >= 0 || msg.Contains("node") || msg.Contains("Yarn") || msg.Contains("command"))
                     WinchCore.Log.Info($"[SplitScreen] TEST UNITY {type}: {(msg.Length > 300 ? msg.Substring(0, 300) : msg)}");
                 return;
             }
-            // Известные ошибки не нашего мода, есть и без коопа: меню модов Winch
-            // запускает корутину на скрытом списке модов, когда открывается пауза.
+            // Known errors not from this mod, present without co-op too: the Winch mods menu
+            // starts a coroutine on the hidden mods list when the pause menu opens.
             if (msg.Contains("game object 'ModsList' is inactive"))
             {
                 WinchCore.Log.Info($"[SplitScreen] TEST UNITY known external {type}: {msg}");
@@ -191,7 +191,7 @@ namespace DredgeSplitScreen
             WinchCore.Log.Info($"[SplitScreen] TEST UNITY {type}: {msg} @@ {st}");
         }
 
-        /// <summary>Виртуальные геймпады — как только InputManager готов.</summary>
+        /// <summary>Virtual gamepads, as soon as InputManager is ready.</summary>
         private static void EnsurePads()
         {
             if (Pad1 != null || !InputManager.IsSetup) return;
@@ -208,8 +208,8 @@ namespace DredgeSplitScreen
         {
             if (!Active) return;
             Application.runInBackground = true;
-            // Игра в релизе выключает логгер Unity — без этого ошибки движка
-            // (и Yarn) до обработчика не доходят и тест их не видит.
+            // Release builds of the game disable the Unity logger; without this, engine
+            // (and Yarn) errors never reach the handler and the test can't see them.
             if (!Debug.unityLogger.logEnabled)
             {
                 Debug.unityLogger.logEnabled = true;
@@ -313,8 +313,8 @@ namespace DredgeSplitScreen
                 case "continue":
                     _waitName = "continue button";
                     _waitCondUntil = Time.unscaledTime + 90f;
-                    // Кнопка должна простоять 4 с: клик в момент её появления закрывает
-                    // титульный экран, но загрузка не начинается (проверено).
+                    // The button must stay up for 4 s: a click the moment it appears closes
+                    // the title screen, but loading does not start (verified).
                     float seen = -1f;
                     _waitCond = () =>
                     {
@@ -343,7 +343,7 @@ namespace DredgeSplitScreen
                     break;
                 }
                 case "hold":
-                    // hold p2 X [сек]: держать кнопку; с временем — отпустить через столько секунд
+                    // hold p2 X [sec]: hold a button; with a time, release after that many seconds
                     Pad(a[1]).Set(Btn(a[2]), true);
                     if (a.Length > 3) ReleaseAt[a[1] + ":" + Btn(a[2])] = Time.unscaledTime + F(a[3]);
                     break;
@@ -351,7 +351,7 @@ namespace DredgeSplitScreen
                 case "drive": StartDrive(a); break;
                 case "teleport":
                     {
-                        // teleport [p1|p2] [имя места]: без p1/p2 — лодка P1, как раньше
+                        // teleport [p1|p2] [place name]: without p1/p2, P1's boat
                         var tpSeat = Seat.P1;
                         if (a.Length > 1 && (a[1] == "p1" || a[1] == "p2")) { tpSeat = a[1] == "p2" ? Seat.P2 : Seat.P1; a = a.Where((_, i) => i != 1).ToArray(); }
                         using var tpCtx = CoopContext.As(tpSeat);
@@ -373,7 +373,7 @@ namespace DredgeSplitScreen
                     break;
                 case "upgradewin":
                     {
-                        // окно улучшений корабля без причала корабельщика (в раннем сейве его пункта нет)
+                        // ship upgrade window without the shipwright's dock (an early save has no such option)
                         var uSeat = a.Length > 1 && a[1] == "p2" ? Seat.P2 : Seat.P1;
                         var uw = Object.FindObjectsOfType<UpgradeWindow>(true).FirstOrDefault(w => (CoopContext.OwnerOf(w) ?? Seat.P1) == uSeat);
                         if (uw == null) { WinchCore.Log.Warn($"[SplitScreen] TEST upgradewin {uSeat}: none"); break; }
@@ -385,7 +385,7 @@ namespace DredgeSplitScreen
                 case "shot": Shot(a.Length > 1 ? a[1] : "shot"); break;
                 case "record":
                     {
-                        // record <имя> <сек> [кадров/с] [ширина]: кадры экрана (с интерфейсом) в Logs/rec/<имя>/ — для GIF
+                        // record <name> <sec> [fps] [width]: screen frames (with UI) to Logs/rec/<name>/, for GIFs
                         var dir = Path.Combine(Application.dataPath, "..", "Logs", "rec", a[1]);
                         if (Directory.Exists(dir)) Directory.Delete(dir, true);
                         Directory.CreateDirectory(dir);
@@ -398,7 +398,7 @@ namespace DredgeSplitScreen
                     break;
                 case "resolution":
                     {
-                        // resolution W H [full]: окно W×H (или во весь экран без рамки) — проверка раскладки
+                        // resolution W H [full]: W×H window (or borderless fullscreen), to check the layout
                         int w = int.Parse(a[1]), h = int.Parse(a[2]);
                         var mode = a.Length > 3 && a[3] == "full" ? FullScreenMode.FullScreenWindow : FullScreenMode.Windowed;
                         Screen.SetResolution(w, h, mode);
@@ -466,7 +466,7 @@ namespace DredgeSplitScreen
                     break;
                 case "threats":
                     {
-                        // Выгрузка данных об угрозах: события мира и ночные монстры (для разбора баланса в коопе).
+                        // Threat data dump: world events and night monsters (for co-op balance analysis).
                         var sb = new StringBuilder();
                         string Simple(object o)
                         {
@@ -508,8 +508,8 @@ namespace DredgeSplitScreen
                     break;
                 case "hitprobe":
                     {
-                        // Настоящий «удар монстра» по лодке игрока: триггер с PlayerDetector
-                        // и VariablePlayerDamager (как у ночной рыбы, скатов, змея) прямо на лодке.
+                        // A real "monster hit" on the player's boat: a trigger with PlayerDetector
+                        // and VariablePlayerDamager (like the night fish, rays, serpent) right on the boat.
                         var seat = a.Length > 1 && a[1] == "p2" ? Seat.P2 : Seat.P1;
                         var boat = seat == Seat.P2 ? CoopBoat.Secondary : CoopBoat.Primary;
                         _hitBefore = new[] { HullDamage(Seat.P1), HullDamage(Seat.P2) };
@@ -518,21 +518,21 @@ namespace DredgeSplitScreen
                         var go = new GameObject("CoopTestHitProbe");
                         go.SetActive(false);
                         go.transform.position = boat.transform.position;
-                        // небольшой «удар»: у причала лодки стоят в 4 м — 8-метровый задевал обеих
+                        // a small "hit": docked boats are 4 m apart, an 8 m one touched both
                         var box = go.AddComponent<BoxCollider>(); box.isTrigger = true; box.size = new Vector3(2.5f, 4f, 2.5f);
                         var rb = go.AddComponent<Rigidbody>(); rb.isKinematic = true; rb.useGravity = false;
                         var det = go.AddComponent<PlayerDetector>();
                         var dmg = go.AddComponent<VariablePlayerDamager>();
                         AccessTools.Field(typeof(VariablePlayerDamager), "playerDetectors").SetValue(dmg, new List<PlayerDetector> { det });
-                        // hitprobe p1 [урон] [one]: one — как у монстров с requireOneHealthToKill
+                        // hitprobe p1 [damage] [one]: one is like monsters with requireOneHealthToKill
                         AccessTools.Field(typeof(VariablePlayerDamager), "damagePoints").SetValue(dmg, a.Length > 2 ? int.Parse(a[2]) : 1);
                         AccessTools.Field(typeof(VariablePlayerDamager), "requireOneHealthToKill").SetValue(dmg, a.Length > 3 && a[3] == "one");
                         AccessTools.Field(typeof(VariablePlayerDamager), "oneHitOnly").SetValue(dmg, true);
-                        // вибрация удара — как у монстров (VibrationData игры)
+                        // hit vibration, as with monsters (the game's VibrationData)
                         var vib = Resources.FindObjectsOfTypeAll<VibrationData>().FirstOrDefault(v => v.name.Contains("Attack")) ?? Resources.FindObjectsOfTypeAll<VibrationData>().FirstOrDefault();
                         AccessTools.Field(typeof(VariablePlayerDamager), "hitVibration").SetValue(dmg, vib);
                         AccessTools.Field(typeof(VariablePlayerDamager), "automaticallyAddListeners").SetValue(dmg, true);
-                        // Слой: как у настоящих датчиков игры; иначе — любой, что сталкивается со слоем лодки.
+                        // Layer: as on the game's real detectors; otherwise any layer that collides with the boat layer.
                         var hull = boat.GetComponentsInChildren<Collider>(true).FirstOrDefault(x => x.CompareTag("Player"));
                         int boatLayer = hull != null ? hull.gameObject.layer : boat.gameObject.layer;
                         var real = Object.FindObjectsOfType<PlayerDetector>(true).FirstOrDefault(x => x.gameObject != go);
@@ -549,7 +549,7 @@ namespace DredgeSplitScreen
                     break;
                 case "edge":
                     {
-                        // edge <p1|p2> <soft|hard|home>: лодку — за мягкий / жёсткий край мира или обратно.
+                        // edge <p1|p2> <soft|hard|home>: move the boat past the soft / hard world edge, or back.
                         var seat = a[1] == "p2" ? Seat.P2 : Seat.P1;
                         var boat = seat == Seat.P2 ? CoopBoat.Secondary : CoopBoat.Primary;
                         var be = Object.FindObjectOfType<BoundaryEnforcer>();
@@ -571,7 +571,7 @@ namespace DredgeSplitScreen
                     break;
                 case "together":
                     {
-                        // together p2: поставить лодку игрока в 15 м от напарника.
+                        // together p2: place the player's boat 15 m from the partner.
                         var seat = a.Length > 1 && a[1] == "p1" ? Seat.P1 : Seat.P2;
                         var me = seat == Seat.P2 ? CoopBoat.Secondary : CoopBoat.Primary;
                         var mate = seat == Seat.P2 ? CoopBoat.Primary : CoopBoat.Secondary;
@@ -581,7 +581,7 @@ namespace DredgeSplitScreen
                     break;
                 case "camshot":
                     {
-                        // camshot p1: отрисовать камеру игрока в текстуру и сохранить (без сборки экрана)
+                        // camshot p1: render the player's camera to a texture and save it (without screen composition)
                         var cam = a[1] == "p2" ? CoopBoat.Cam2 : CoopBoat.Cam1;
                         var rt = new RenderTexture(960, 1080, 24);
                         var prevT = cam.targetTexture; var prevR = cam.rect;
@@ -600,7 +600,7 @@ namespace DredgeSplitScreen
                     break;
                 case "camgrab":
                     {
-                        // camgrab: в обычном кадре сразу после отрисовки камеры P1 и P2 прочитать экран и сохранить
+                        // camgrab: in a normal frame, read and save the screen right after the P1 and P2 cameras render
                         int left = 2;
                         System.Action<UnityEngine.Rendering.ScriptableRenderContext, Camera> h = null;
                         h = (ctx, cam) =>
@@ -620,7 +620,7 @@ namespace DredgeSplitScreen
                     new GameObject("CoopTestEofGrab").AddComponent<EofGrab>().File = Path.Combine(_shotsDir, $"{++_shotN:D2}-eofgrab.png");
                     break;
                 case "savewrites":
-                    // savewrites on|off: разрешить игре писать сохранения (только в тестовую папку -dssaves)
+                    // savewrites on|off: allow the game to write saves (only to the -dssaves test folder)
                     WritesOn = a.Length > 1 && a[1] == "on" && CoopSaves.TestRoot != null;
                     WinchCore.Log.Info($"[SplitScreen] TEST savewrites {(WritesOn ? "on" : "off")}");
                     break;
@@ -629,7 +629,7 @@ namespace DredgeSplitScreen
                     break;
                 case "tutorial":
                     {
-                        // tutorial <номер шага>: показать окно обучения этого шага (как TutorialManager), с координатами
+                        // tutorial <step number>: show the tutorial window for that step (as TutorialManager does), with coordinates
                         int ti = a.Length > 1 ? int.Parse(a[1]) : 0;
                         foreach (var tm in Object.FindObjectsOfType<TutorialManager>())
                         {
@@ -649,13 +649,13 @@ namespace DredgeSplitScreen
                     }
                     break;
                 case "unvisit":
-                    // unvisit <узел>: убрать узел разговора из пройденных (чтобы проверить, что он запишется снова)
+                    // unvisit <node>: remove a conversation node from the visited ones (to check it gets recorded again)
                     GameManager.Instance.SaveData.visitedNodes.Remove(a[1]);
                     WinchCore.Log.Info($"[SplitScreen] TEST unvisit {a[1]}");
                     break;
                 case "findtype":
                     {
-                        // findtype <тип>: все объекты этого типа (и неактивные) с путями
+                        // findtype <type>: all objects of this type (inactive too) with paths
                         var ft = AccessTools.TypeByName(a[1]);
                         var sb2 = new StringBuilder();
                         if (ft != null)
@@ -666,7 +666,7 @@ namespace DredgeSplitScreen
                     break;
                 case "objinfo":
                     {
-                        // objinfo <часть пути>: компоненты объектов и постоянные подписчики их UnityEvent
+                        // objinfo <path part>: object components and the persistent listeners of their UnityEvents
                         string q = string.Join(" ", a.Skip(1));
                         var sb = new StringBuilder();
                         foreach (var t in Object.FindObjectsOfType<Transform>(true))
@@ -690,7 +690,7 @@ namespace DredgeSplitScreen
                 case "snap":
                 case "snapdiff":
                     {
-                        // слепок «включён/выключен» всех объектов и компонентов сцены; snapdiff — что изменилось
+                        // on/off snapshot of all scene objects and components; snapdiff shows what changed
                         var cur = new System.Collections.Generic.Dictionary<string, string>();
                         foreach (var t in Object.FindObjectsOfType<Transform>(true))
                         {
@@ -719,7 +719,7 @@ namespace DredgeSplitScreen
                     break;
                 case "movefar":
                     {
-                        // movefar p2 600: перенести лодку игрока к ближайшей точке лова, что не ближе 600 м от другой лодки
+                        // movefar p2 600: move the player's boat to the nearest fishing spot at least 600 m from the other boat
                         var me = a[1] == "p2" ? CoopBoat.Secondary : CoopBoat.Primary;
                         var other = a[1] == "p2" ? CoopBoat.Primary : CoopBoat.Secondary;
                         float min = F(a[2]);
@@ -734,7 +734,7 @@ namespace DredgeSplitScreen
                     break;
                 case "movenear":
                     {
-                        // movenear p2 DSLittleMonsterSpawner 15: перенести лодку к первому объекту этого типа, на 15 м в сторону
+                        // movenear p2 DSLittleMonsterSpawner 15: move the boat to the first object of this type, 15 m to the side
                         var me = a[1] == "p2" ? CoopBoat.Secondary : CoopBoat.Primary;
                         var tt = AccessTools.TypeByName(a[2]);
                         var target = tt == null ? null : Object.FindObjectsOfType(tt, true).OfType<Component>().FirstOrDefault();
@@ -765,7 +765,7 @@ namespace DredgeSplitScreen
                     }
                     break;
                 case "live":
-                    // live: дальше команды берутся из live.txt в папке мода (дописываются в конец сценария), до «end»
+                    // live: further commands come from live.txt in the mod folder (appended to the scenario), until "end"
                     _live = true;
                     WinchCore.Log.Info("[SplitScreen] TEST live: reading commands from live.txt");
                     break;
@@ -774,7 +774,7 @@ namespace DredgeSplitScreen
                     break;
                 case "go":
                     {
-                        // go p2 x z [сек] | go p2 poi [сек] | go p2 dock [сек] — автопилот, не ждёт: сценарий идёт дальше
+                        // go p2 x z [sec] | go p2 poi [sec] | go p2 dock [sec]: autopilot, does not wait; the scenario continues
                         var nav = Navs[a[1] == "p2" ? 1 : 0];
                         var other = Navs[a[1] == "p2" ? 0 : 1];
                         if (other.Boat == null) other.Boat = a[1] == "p2" ? (CoopBoat.Primary ?? GameManager.Instance.Player) : CoopBoat.Secondary;
@@ -784,7 +784,7 @@ namespace DredgeSplitScreen
                         float tmo = 120f;
                         if (a[2] == "to")
                         {
-                            // go p2 to old-fort [сек]: к причалу по части его id (docks)
+                            // go p2 to old-fort [sec]: to a dock by part of its id (docks)
                             var dp = Object.FindObjectsOfType<DockPOI>(true).FirstOrDefault(d =>
                                 (AccessTools.Field(typeof(DockPOI), "dock").GetValue(d) as Dock)?.Data?.Id?.Contains(a[3]) == true);
                             if (dp == null) { WinchCore.Log.Warn($"[SplitScreen] TEST go: no dock {a[3]}"); break; }
@@ -797,10 +797,10 @@ namespace DredgeSplitScreen
                             Component best = null; float bd = float.MaxValue;
                             var pool = a[2] == "poi"
                                 ? Object.FindObjectsOfType<HarvestPOI>().Where(h => h != null && h.isActiveAndEnabled
-                                      && !h.IsDredgePOI && !h.IsCrabPotPOI && h.Stock >= 1f   // рыба на удочку
-                                      && CanFishHere(a[1] == "p2" ? Seat.P2 : Seat.P1, h)      // снасти игрока подходят, время подходит
+                                      && !h.IsDredgePOI && !h.IsCrabPotPOI && h.Stock >= 1f   // rod fish
+                                      && CanFishHere(a[1] == "p2" ? Seat.P2 : Seat.P1, h)      // the player's gear fits, the time fits
                                       && Vector3.Distance(h.transform.position, nav.Boat.transform.position) > 8f
-                                      // не туда, куда идёт или где стоит напарник: две лодки на одной точке мешают друг другу
+                                      // not where the partner is heading or standing: two boats on one spot get in each other's way
                                       && !(other.Until > 0f && Vector3.Distance(h.transform.position, other.Target) < 20f)
                                       && !(other.Boat != null && Vector3.Distance(h.transform.position, other.Boat.transform.position) < 20f)).Cast<Component>()
                                 : Object.FindObjectsOfType<DockPOI>().Cast<Component>();
@@ -814,14 +814,14 @@ namespace DredgeSplitScreen
                         nav.LastPos = nav.Boat.transform.position; nav.LastMoveAt = Time.unscaledTime; nav.ReverseUntil = 0f;
                         nav.Path = WaterRoute(nav.Boat.transform.position, nav.Target); nav.PathIdx = 0;
                         nav.AllowDamaged = a.Contains("damaged");
-                        nav.LeavePhase = a.Contains("leave") ? 1 : 0;   // «go p2 20 -4 30 6 leave» — выход из причального места
-                        nav.PhaseUntil = Time.unscaledTime + 4f;   // «go p1 to greater-marrow 90 3.5 damaged» — дойти до ремонта
+                        nav.LeavePhase = a.Contains("leave") ? 1 : 0;   // "go p2 20 -4 30 6 leave": leave the dock berth
+                        nav.PhaseUntil = Time.unscaledTime + 4f;   // "go p1 to greater-marrow 90 3.5 damaged": get to repairs
                         WinchCore.Log.Info($"[SplitScreen] TEST go {a[1]} -> {nav.Label}, {Vector3.Distance(nav.Target, nav.Boat.transform.position):F0} m");
                     }
                     break;
                 case "camtrack":
                     {
-                        // camtrack p1 on|off [усиление]: правый стик сам поворачивает камеру игрока на лодку напарника
+                        // camtrack p1 on|off [gain]: the right stick turns the player's camera toward the partner's boat by itself
                         int ci = a[1] == "p2" ? 1 : 0;
                         CamTrack[ci] = a[2] == "on";
                         CamGain[ci] = a.Length > 3 ? F(a[3]) : 1f;
@@ -832,26 +832,26 @@ namespace DredgeSplitScreen
                 case "uiselect":
                 case "uifocus":
                     {
-                        // uiselect p2 <надпись или часть пути>: крестовиной к кнопке и A; uifocus — без A
+                        // uiselect p2 <label or path part>: D-pad to the button, then A; uifocus does it without A
                         int pi = a[1] == "p2" ? 1 : 0;
                         Pickers[pi] = new Picker { Want = string.Join(" ", a.Skip(2)), Press = a[0] == "uiselect" };
                     }
                     break;
                 case "fisher":
                     {
-                        // fisher p2 [сек] | fisher p2 off: ловить рыбу геймпадом, пока не полон трюм / не вышло время
+                        // fisher p2 [sec] | fisher p2 off: fish with the gamepad until the hold is full / time runs out
                         var f = Fishers[a[1] == "p2" ? 1 : 0];
                         f.On = !(a.Length > 2 && a[2] == "off");
                         f.Full = false; f.PlaceTries = 0; f.Poi = null; f.Next = 0f;
                         f.Until = Time.unscaledTime + (a.Length > 2 && a[2] != "off" ? F(a[2]) : 600f);
-                        f.Only = a.Length > 3 ? a[3] : null;   // только этот вид (часть имени точки)
+                        f.Only = a.Length > 3 ? a[3] : null;   // only this species (part of the spot name)
                         _autoFish[a[1] == "p2" ? 1 : 0] = f.On;
                         WinchCore.Log.Info($"[SplitScreen] TEST fisher {a[1]} {(f.On ? "on" : "off")}");
                     }
                     break;
                 case "talk":
                     {
-                        // talk p1 [сек]: пока у игрока идёт разговор — жать A раз в 1,2 с (не ждёт)
+                        // talk p1 [sec]: while the player is in a conversation, press A every 1.2 s (does not wait)
                         int ti = a[1] == "p2" ? 1 : 0;
                         TalkUntil[ti] = Time.unscaledTime + (a.Length > 2 ? F(a[2]) : 90f);
                         TalkNext[ti] = Time.unscaledTime + 0.5f;
@@ -859,7 +859,7 @@ namespace DredgeSplitScreen
                     break;
                 case "pois":
                     {
-                        // pois p2 [n]: ближайшие точки лова, подходящие снастям игрока, с координатами
+                        // pois p2 [n]: nearest fishing spots suitable for the player's gear, with coordinates
                         var seat = a[1] == "p2" ? Seat.P2 : Seat.P1;
                         var boat = seat == Seat.P2 ? CoopBoat.Secondary : (CoopBoat.Primary ?? GameManager.Instance.Player);
                         int n = a.Length > 2 ? int.Parse(a[2]) : 6;
@@ -871,7 +871,7 @@ namespace DredgeSplitScreen
                     break;
                 case "settings":
                     {
-                        // settings p2 on|off: экран настроек от имени игрока (как кнопка настроек, без паузы)
+                        // settings p2 on|off: the settings screen on the player's behalf (like the settings button, without pausing)
                         bool on = a.Length < 3 || a[2] != "off";
                         using (CoopContext.As(a[1] == "p2" ? Seat.P2 : Seat.P1))
                             ApplicationEvents.Instance.TriggerToggleSettings(on);
@@ -891,7 +891,7 @@ namespace DredgeSplitScreen
                     break;
                 case "asciimap":
                     {
-                        // asciimap x0 z0 x1 z1 [шаг]: карта препятствий для лодки ('#' суша/камни, '1'/'2' — лодки), север сверху
+                        // asciimap x0 z0 x1 z1 [step]: obstacle map for the boat ('#' land/rocks, '1'/'2' boats), north up
                         float x0 = F(a[1]), z0 = F(a[2]), x1 = F(a[3]), z1 = F(a[4]), st = a.Length > 5 ? F(a[5]) : 3f;
                         var bl = BoatLayer(CoopBoat.Primary);
                         var sb = new StringBuilder();
@@ -920,7 +920,7 @@ namespace DredgeSplitScreen
                     break;
                 case "watermap":
                     {
-                        // watermap: карта воды автопилота картинкой (суша — чёрное, разведано — серое, лодки — красные)
+                        // watermap: the autopilot water map as an image (land black, scanned gray, boats red)
                         BuildWaterGrid();
                         var tex = new Texture2D(GridN, GridN);
                         for (int i = 0; i < GridN; i++)
@@ -935,7 +935,7 @@ namespace DredgeSplitScreen
                     break;
                 case "questinfo":
                     {
-                        // questinfo <id>: условия предложения и шаги задания (только чтение)
+                        // questinfo <id>: offer conditions and quest steps (read only)
                         var qd = GameManager.Instance.QuestManager.GetQuestDataById(a[1]);
                         var sb = new StringBuilder();
                         string Dump(object o)
@@ -965,7 +965,7 @@ namespace DredgeSplitScreen
                     break;
                 case "yarnnode":
                     {
-                        // yarnnode <часть имени>: инструкции узлов диалога (условия, переменные) — только чтение
+                        // yarnnode <name part>: dialogue node instructions (conditions, variables), read only
                         var dr = GameManager.Instance.DialogueRunner;
                         object yp = AccessTools.Field(dr.GetType(), "yarnProject")?.GetValue(dr) ?? AccessTools.Property(dr.GetType(), "YarnProject")?.GetValue(dr);
                         object program = yp == null ? null : (AccessTools.Property(yp.GetType(), "Program")?.GetValue(yp) ?? AccessTools.Method(yp.GetType(), "GetProgram")?.Invoke(yp, null));
@@ -986,7 +986,7 @@ namespace DredgeSplitScreen
                     break;
                 case "fishmap":
                     {
-                        // fishmap [вид]: все точки лова мира (и выключенные отсечением) — вид, место, запас
+                        // fishmap [species]: all fishing spots in the world (including culled ones): species, area, stock
                         var sb = new StringBuilder();
                         foreach (var h in Object.FindObjectsOfType<HarvestPOI>(true).OrderBy(h => h.name))
                         {
@@ -998,7 +998,7 @@ namespace DredgeSplitScreen
                     break;
                 case "docks":
                     {
-                        // docks: все причалы — название и координаты (только чтение)
+                        // docks: all docks, name and coordinates (read only)
                         var sb = new StringBuilder();
                         foreach (var dp in Object.FindObjectsOfType<DockPOI>(true))
                         {
@@ -1012,7 +1012,7 @@ namespace DredgeSplitScreen
                     break;
                 case "questdump":
                     {
-                        // questdump [часть]: все задания игры — id, название, состояние, шаги (только чтение)
+                        // questdump [part]: all game quests: id, name, state, steps (read only)
                         string q = a.Length > 1 ? string.Join(" ", a.Skip(1)) : "";
                         var qm = GameManager.Instance.QuestManager;
                         var all = AccessTools.Field(typeof(QuestManager), "allQuests").GetValue(qm) as System.Collections.IDictionary;
@@ -1033,7 +1033,7 @@ namespace DredgeSplitScreen
                     }
                     break;
                 case "monsters":
-                    // monsters: ночные рыбы — где, на кого нацелены, что видит датчик
+                    // monsters: night fish: where they are, whom they target, what the detector sees
                     foreach (var mm in Object.FindObjectsOfType<MarrowMonster>())
                     {
                         var t = typeof(MarrowMonster);
@@ -1093,7 +1093,7 @@ namespace DredgeSplitScreen
                     break;
                 case "moveby":
                     {
-                        // moveby p2 800 0: сдвинуть лодку игрока на (dx, dz) от её места
+                        // moveby p2 800 0: shift the player's boat by (dx, dz) from where it is
                         var me = a[1] == "p2" ? CoopBoat.Secondary : CoopBoat.Primary;
                         var at = me.transform.position;
                         MoveBoat(me, new Vector3(at.x + F(a[2]), at.y, at.z + F(a[3])));
@@ -1102,14 +1102,14 @@ namespace DredgeSplitScreen
                     break;
                 case "moveto":
                     {
-                        // moveto p2 80 -100: перенести лодку игрока в точку (x, z) мгновенно
+                        // moveto p2 80 -100: move the player's boat to point (x, z) instantly
                         var me = a[1] == "p2" ? CoopBoat.Secondary : CoopBoat.Primary;
                         MoveBoat(me, new Vector3(F(a[2]), me.transform.position.y, F(a[3])));
                     }
                     break;
                 case "pose":
                     {
-                        // pose p2 x z курс: лодку в точку (x, z) носом по курсу (градусы, 0 — на север, +z)
+                        // pose p2 x z heading: boat to point (x, z), bow along the heading (degrees, 0 is north, +z)
                         var me = a[1] == "p2" ? CoopBoat.Secondary : CoopBoat.Primary;
                         MoveBoat(me, new Vector3(F(a[2]), me.transform.position.y, F(a[3])));
                         var rot = Quaternion.Euler(0f, F(a[4]), 0f);
@@ -1120,7 +1120,7 @@ namespace DredgeSplitScreen
                     break;
                 case "heroshot":
                     {
-                        // heroshot <имя> W H cx cy cz tx ty tz fov: кадр мира камерой P1 из точки c на точку t, без интерфейса
+                        // heroshot <name> W H cx cy cz tx ty tz fov: world frame from P1's camera at point c looking at point t, no UI
                         var cam = CoopBoat.Cam1;
                         int w = int.Parse(a[2]), h = int.Parse(a[3]);
                         var c = new Vector3(F(a[4]), F(a[5]), F(a[6])); var t = new Vector3(F(a[7]), F(a[8]), F(a[9]));
@@ -1145,7 +1145,7 @@ namespace DredgeSplitScreen
                     break;
                 case "spawnmarrow":
                     {
-                        // spawnmarrow p2: ночная рыба Отмелей в 40 м от лодки игрока, но с целью P1 (как в оригинале).
+                        // spawnmarrow p2: a Marrows night fish 40 m from the player's boat, but targeting P1 (as in the original).
                         var seat = a.Length > 1 && a[1] == "p2" ? Seat.P2 : Seat.P1;
                         var boat = seat == Seat.P2 ? CoopBoat.Secondary : CoopBoat.Primary;
                         var mm = Object.FindObjectOfType<MonsterManager>();
@@ -1160,7 +1160,7 @@ namespace DredgeSplitScreen
                     break;
                 case "sanity":
                     {
-                        // sanity p2 0.1: паника игрока (0 — безумие, 1 — спокоен).
+                        // sanity p2 0.1: the player's panic (0 is insanity, 1 is calm).
                         var seat = a[1] == "p2" ? Seat.P2 : Seat.P1;
                         var boat = seat == Seat.P2 ? CoopBoat.Secondary : CoopBoat.Primary;
                         float v = float.Parse(a[2], CultureInfo.InvariantCulture);
@@ -1181,7 +1181,7 @@ namespace DredgeSplitScreen
                     break;
                 case "tomodifier":
                     {
-                        // tomodifier p2 Fog|Water: лодку — в центр зоны со своим туманом / цветом воды.
+                        // tomodifier p2 Fog|Water: boat to the center of a zone with its own fog / water color.
                         var seat = a[1] == "p2" ? Seat.P2 : Seat.P1;
                         var boat = seat == Seat.P2 ? CoopBoat.Secondary : CoopBoat.Primary;
                         var t = AccessTools.TypeByName(a[2] + "PropertyModifier");
@@ -1202,7 +1202,7 @@ namespace DredgeSplitScreen
                     break;
                 case "toghostrock":
                     {
-                        // toghostrock p2: лодку — на середину дистанции появления от ближайшего камня-призрака.
+                        // toghostrock p2: boat to the middle of the spawn distance from the nearest ghost rock.
                         var seat = a[1] == "p2" ? Seat.P2 : Seat.P1;
                         var boat = seat == Seat.P2 ? CoopBoat.Secondary : CoopBoat.Primary;
                         var mgr = Object.FindObjectOfType<GhostRockManager>();
@@ -1243,7 +1243,7 @@ namespace DredgeSplitScreen
                     break;
                 case "perf":
                     {
-                        // perf <метка> <секунды>: средний FPS, худший кадр, переключений полей и областей за кадр.
+                        // perf <label> <seconds>: average FPS, worst frame, field and scope switches per frame.
                         _perfLabel = a.Length > 1 ? a[1] : "";
                         _perfUntil = Time.unscaledTime + (a.Length > 2 ? float.Parse(a[2], CultureInfo.InvariantCulture) : 5f);
                         _perfFrames = 0; _perfWorst = 0f; _perfStart = Time.unscaledTime;
@@ -1255,7 +1255,7 @@ namespace DredgeSplitScreen
                     break;
                 case "givefish":
                     {
-                        // givefish p2 3: положить рыбу в трюм игрока.
+                        // givefish p2 3: put fish into the player's hold.
                         var seat = a[1] == "p2" ? Seat.P2 : Seat.P1;
                         int n = a.Length > 2 ? int.Parse(a[2]) : 1;
                         var fish = AnyFishData();
@@ -1268,7 +1268,7 @@ namespace DredgeSplitScreen
                     break;
                 case "sellall":
                     {
-                        // sellall p2: «продать всё» у открытого торговца от имени игрока.
+                        // sellall p2: "sell all" at the open merchant on the player's behalf.
                         var seat = a[1] == "p2" ? Seat.P2 : Seat.P1;
                         using (CoopContext.As(seat))
                         {
@@ -1283,7 +1283,7 @@ namespace DredgeSplitScreen
                     break;
                 case "repairall":
                     {
-                        // repairall p1: «починить всё» от имени игрока (как RepairActionHandler.RepairAll).
+                        // repairall p1: "repair all" on the player's behalf (like RepairActionHandler.RepairAll).
                         var seat = a[1] == "p2" ? Seat.P2 : Seat.P1;
                         using (CoopContext.As(seat))
                         {
@@ -1299,7 +1299,7 @@ namespace DredgeSplitScreen
                     break;
                 case "nearmate":
                     {
-                        // nearmate p2 12: поставить лодку игрока в N м перед носом напарника, носом к нему.
+                        // nearmate p2 12: place the player's boat N m in front of the partner's bow, facing it.
                         var seat = a[1] == "p2" ? Seat.P2 : Seat.P1;
                         var me = seat == Seat.P2 ? CoopBoat.Secondary : CoopBoat.Primary;
                         var mate = seat == Seat.P2 ? CoopBoat.Primary : CoopBoat.Secondary;
@@ -1365,10 +1365,10 @@ namespace DredgeSplitScreen
                     break;
                 case "toinspect":
                     {
-                        // toinspect p2: лодку игрока — в ближайшее место осмотра с камерой (буй и т.п.).
+                        // toinspect p2: the player's boat to the nearest inspection spot with a camera (a buoy, etc.).
                         var seat = a[1] == "p2" ? Seat.P2 : Seat.P1;
                         var boat = seat == Seat.P2 ? CoopBoat.Secondary : CoopBoat.Primary;
-                        // места осмотра с собственной камерой (буй у Большой Соли и т.п.)
+                        // inspection spots with their own camera (the buoy at Greater Marrow, etc.)
                         var trig = Object.FindObjectsOfType<ConversationPOI>()
                             .Where(t => t.VCam != null)
                             .OrderBy(t => Vector3.Distance(t.transform.position, boat.transform.position)).FirstOrDefault();
@@ -1383,7 +1383,7 @@ namespace DredgeSplitScreen
                     break;
                 case "ability":
                     {
-                        // ability p1|p2 <имя>: применить умение от имени игрока (без открытия в сейве)
+                        // ability p1|p2 <name>: use an ability on the player's behalf (without unlocking it in the save)
                         var abSeat = a[1] == "p2" ? Seat.P2 : Seat.P1;
                         _posMark = new[] { CoopBoat.Primary.transform.position, CoopBoat.Secondary.transform.position };
                         using (CoopContext.As(abSeat))
@@ -1444,14 +1444,14 @@ namespace DredgeSplitScreen
                     }
                     break;
                 case "gameversion":
-                    // gameversion 9.9.9 | gameversion off: подменить версию игры для проверки CoopVersionGate
+                    // gameversion 9.9.9 | gameversion off: override the game version to test CoopVersionGate
                     CoopVersionGate.Override = a[1] == "off" ? null : a[1];
                     WinchCore.Log.Info($"[SplitScreen] TEST gameversion -> {CoopVersionGate.Current} supported={CoopVersionGate.Supported}");
                     break;
                 case "p2file":
                     {
-                        // p2file newer|garbage: испортить файл лодки 2 текущего кооп-слота — как будто
-                        // его записала более новая версия мода (версия 99 и лишнее поле) или он битый
+                        // p2file newer|garbage: corrupt the boat 2 file of the current co-op slot, as if
+                        // a newer mod version wrote it (version 99 and an extra field) or it is broken
                         _p2FileSlot = CoopSaves.ActiveSlot();
                         string path = CoopSaves.P2Path(_p2FileSlot);
                         if (a[1] == "garbage") File.WriteAllBytes(path, new byte[] { 1, 2, 3, 4, 5, 6, 7, 8 });
@@ -1480,7 +1480,7 @@ namespace DredgeSplitScreen
                     break;
                 case "findtext":
                     {
-                        // findtext <часть текста>: где на экране стоит такой текст (TMP).
+                        // findtext <text part>: where such text (TMP) is on screen.
                         string q = string.Join(" ", a.Skip(1));
                         var sb = new StringBuilder();
                         var cs = new Vector3[4];
@@ -1505,15 +1505,15 @@ namespace DredgeSplitScreen
                     }
                     break;
                 case "section":
-                    // section <имя>: начало сценария в общем прогоне (tools/run-all-tests.sh).
+                    // section <name>: start of a scenario in a combined run (tools/run-all-tests.sh).
                     WinchCore.Log.Info($"[SplitScreen] TEST SECTION {string.Join(" ", a.Skip(1))}");
                     break;
                 case "reset":
                     {
-                        // Сброс между сценариями без перезапуска игры: кооп выключается,
-                        // сейв выбрасывается из памяти (запись на диск в тесте запрещена —
-                        // на диске исходный), игра уходит в главное меню; следующий
-                        // сценарий жмёт «Продолжить» и загружает исходное состояние.
+                        // Reset between scenarios without restarting the game: co-op is turned off,
+                        // the save is dropped from memory (writing to disk is blocked in tests, so
+                        // the disk has the original), the game goes to the main menu; the next
+                        // scenario presses "Continue" and loads the original state.
                         foreach (var key in ReleaseAt.Keys.ToList())
                         {
                             var parts = key.Split(':');
@@ -1532,10 +1532,10 @@ namespace DredgeSplitScreen
                         if (sm != null && slot >= 0) AccessTools.Method(typeof(SaveManager), "RemoveInMemorySaveDataForSlot")?.Invoke(sm, new object[] { slot });
                         _edgeHome = null; _mark = null; _hitBefore = null; _notesMark = null; _inspectVcam = null;
                         CoopGhostRocks.Appeared = 0; CoopGhostRocks.ClosestAppear = float.MaxValue;
-                        // сцена выгружается и грузится заново — ошибки игры в эти секунды не про тест
-                        // (Winch чистит справочники предметов прямо в LoadTitleFromGame)
+                        // the scene is unloaded and reloaded; game errors during these seconds are not about the test
+                        // (Winch clears the item registries right in LoadTitleFromGame)
                         _resetQuietUntil = Time.unscaledTime + 25f;
-                        // Сценарии, писавшие сохранения (savewrites on), — откатить папку теста к исходной.
+                        // Scenarios that wrote saves (savewrites on): roll the test folder back to the original.
                         WritesOn = false;
                         CoopSaves.RestoreTestFolder();
                         gm?.Loader?.LoadTitleFromGame();
@@ -1558,7 +1558,7 @@ namespace DredgeSplitScreen
                     break;
                 case "clicktext":
                     {
-                        // clicktext [p1|p2] <часть надписи>: нажать кнопку с такой надписью (p1/p2 — только в интерфейсе игрока)
+                        // clicktext [p1|p2] <label part>: click a button with this label (p1/p2: only in that player's UI)
                         Seat? only = a.Length > 2 && (a[1] == "p1" || a[1] == "p2") ? (a[1] == "p2" ? Seat.P2 : Seat.P1) : (Seat?)null;
                         string q = string.Join(" ", a.Skip(only.HasValue ? 2 : 1));
                         var tx = Object.FindObjectsOfType<TMPro.TMP_Text>()
@@ -1582,7 +1582,7 @@ namespace DredgeSplitScreen
                             .Where(x => x.isActiveAndEnabled && PathOf(x.transform).IndexOf(q, StringComparison.OrdinalIgnoreCase) >= 0)
                             .FirstOrDefault();
                         if (sel == null) { WinchCore.Log.Warn($"[SplitScreen] TEST click: no button \"{q}\""); break; }
-                        // Нажатие — от имени владельца кнопки, как его геймпад через свою систему событий.
+                        // The click runs on behalf of the button's owner, like its gamepad through its own event system.
                         using (CoopContext.As(CoopContext.OwnerOf(sel) ?? Seat.P1))
                         {
                             var es = EventSystem.current;
@@ -1600,7 +1600,7 @@ namespace DredgeSplitScreen
                 case "ui":
                     {
                         bool on = a.Length > 1 && a[1] == "on";
-                        if (!on) { _uiHidden.Clear(); foreach (var cv in Object.FindObjectsOfType<Canvas>()) if (cv.enabled && cv.renderMode != RenderMode.WorldSpace) { cv.enabled = false; _uiHidden.Add(cv); } }   // и вложенные холсты: половины коопа, подсказки, сон, пауза
+                        if (!on) { _uiHidden.Clear(); foreach (var cv in Object.FindObjectsOfType<Canvas>()) if (cv.enabled && cv.renderMode != RenderMode.WorldSpace) { cv.enabled = false; _uiHidden.Add(cv); } }   // nested canvases too: co-op halves, tooltips, sleep, pause
                         else { foreach (var cv in _uiHidden) if (cv != null) cv.enabled = true; _uiHidden.Clear(); }
                         WinchCore.Log.Info($"[SplitScreen] TEST ui {(on ? "on" : "off")}");
                     }
@@ -1639,7 +1639,7 @@ namespace DredgeSplitScreen
         private static readonly List<Canvas> _uiHidden = new List<Canvas>();
         private static readonly Dictionary<Camera, (int mask, CameraClearFlags flags, Color bg)> _camSaved = new Dictionary<Camera, (int, CameraClearFlags, Color)>();
 
-        /// <summary>Мир не рисуется (чёрный фон), интерфейс остаётся — для вырезки элементов.</summary>
+        /// <summary>The world is not drawn (black background), the UI stays, for cutting out elements.</summary>
         private static void WorldCam(bool on)
         {
             if (on)
@@ -1744,7 +1744,7 @@ namespace DredgeSplitScreen
             float timeout = a.Length > 2 ? F(a[2]) : defaultTimeout;
             var gm = GameManager.Instance;
             Func<bool> c;
-            // visited:<узел> — узел разговора записан в пройденные (регистр имени важен)
+            // visited:<node>: the conversation node is recorded as visited (node name is case-sensitive)
             if (what.StartsWith("visited:"))
             {
                 var node = a[1].Substring("visited:".Length);
@@ -1811,7 +1811,7 @@ namespace DredgeSplitScreen
                 case "p2startdocked": c = () => CoopStartDock.DockedSlot >= 0 && Docked(Seat.P2) && Docked(Seat.P1) && Vector3.Distance(CoopBoat.Primary.transform.position, CoopBoat.Secondary.transform.position) > 3f; break;
                 case "p1teleported": c = () => Moved(Seat.P1) > 50f && Moved(Seat.P2) < 5f; break;
                 case "p2teleported": c = () => Moved(Seat.P2) > 50f && Moved(Seat.P1) < 5f; break;
-                // камера напарника остаётся у своей лодки (не уезжает за телепортом)
+                // the partner's camera stays at its own boat (does not follow the teleport)
                 case "coopon": c = () => CoopBoat.IsActive; break;
                 case "menufocus": c = () =>
                     {
@@ -1838,7 +1838,7 @@ namespace DredgeSplitScreen
                 case "p2dockcam": c = () => { var v = ActiveVcam(CoopBoat.Cam2); return v != null && v.name.IndexOf("Dock", StringComparison.OrdinalIgnoreCase) >= 0; }; break;
                 case "mapstampsync":
                 case "mapstampsempty":
-                    // у каждой открытой карты меток на экране столько же, сколько в сохранении (empty — и их нет)
+                    // each open map has as many markers on screen as in the save (empty: none at all)
                     bool wantEmpty = what == "mapstampsempty";
                     c = () =>
                     {
@@ -1869,7 +1869,7 @@ namespace DredgeSplitScreen
                     };
                     break;
                 case "p2freshboat":
-                    // лодка 2 — новая: без улучшений, корпус первого уровня
+                    // boat 2 is new: no upgrades, tier 1 hull
                     c = () => CoopFields.ValueFor("Upgrades", Seat.P2) is List<string> ups && ups.Count == 0
                               && CoopBoat.Secondary != null && GameManager.Instance.SaveData != null;
                     break;
@@ -1879,7 +1879,7 @@ namespace DredgeSplitScreen
                 case "p1noframestale": c = () => !Expect.FrameStale(CoopFocus.P1); break;
                 case "p2noframestale": c = () => !Expect.FrameStale(CoopFocus.P2); break;
                 case "p2dstarget":
-                    // огненная рыба Хребта нацелена на лодку P2: поле игрока и точка обзора — P2 (замечание 27)
+                    // the Devil's Spine fire fish targets P2's boat: the player field and the look point are P2's
                     c = () => Object.FindObjectsOfType<DSLittleMonster>().Any(m =>
                         AccessTools.Field(typeof(DSLittleMonster), "player").GetValue(m) as Player == CoopBoat.Secondary &&
                         AccessTools.Field(typeof(DSLittleMonster), "playerDetectTransform").GetValue(m) is Transform t && t != null && t.IsChildOf(CoopBoat.Secondary.transform));
@@ -1950,7 +1950,7 @@ namespace DredgeSplitScreen
                     }
                     if (what.StartsWith("p1event-") || what.StartsWith("p2event-"))
                     {
-                        // p2event-LeviathanAttack: у P2 идёт это событие (часть имени); p1event-none: у P1 нет события.
+                        // p2event-LeviathanAttack: P2 has this event running (part of the name); p1event-none: P1 has no event.
                         var seat = what.StartsWith("p1") ? Seat.P1 : Seat.P2;
                         string want = what.Substring(8);
                         c = () =>
@@ -1963,7 +1963,7 @@ namespace DredgeSplitScreen
                     }
                     if (what.StartsWith("p1dockat-") || what.StartsWith("p2dockat-"))
                     {
-                        // p2dockat-little-marrow: лодка игрока стоит у причала с таким id
+                        // p2dockat-little-marrow: the player's boat is at the dock with this id
                         var boatD = what.StartsWith("p1") ? CoopBoat.Primary : CoopBoat.Secondary;
                         string id = what.Substring(9);
                         c = () => boatD != null && boatD.IsDocked && boatD.CurrentDock != null && boatD.CurrentDock.Data != null && boatD.CurrentDock.Data.Id.Contains(id);
@@ -1996,7 +1996,7 @@ namespace DredgeSplitScreen
             using (CoopContext.As(s)) return p.IsDocked;
         }
 
-        /// <summary>Активный набор действий каждого игрока: чьи действия и чьи обработчики.</summary>
+        /// <summary>Each player's active action set: whose actions and whose handlers.</summary>
         private static void LogActions()
         {
             var listField = AccessTools.Field(typeof(DredgePlayerActionSet), "playerActions");
@@ -2106,7 +2106,7 @@ namespace DredgeSplitScreen
             WinchCore.Log.Info("[SplitScreen] TEST SCALEPROBE" + System.Environment.NewLine + sb);
         }
 
-        /// <summary>Раскладка окон GameCanvas P1: прямоугольники на экране (px) у активных панелей до глубины 4.</summary>
+        /// <summary>P1's GameCanvas window layout: on-screen rectangles (px) of active panels down to depth 4.</summary>
         private static void LayoutDump(string tag)
         {
             var root = (CoopUi.P1Canvas != null ? CoopUi.P1Canvas : GameObject.Find("GameCanvases/GameCanvas"))?.transform;
@@ -2136,7 +2136,7 @@ namespace DredgeSplitScreen
             WinchCore.Log.Info($"[SplitScreen] TEST layoutdump {tag}: {sb.Length} chars");
         }
 
-        /// <summary>Сколько повреждений (предметы типа DAMAGE) в трюме игрока.</summary>
+        /// <summary>How much damage (DAMAGE items) is in the player's hold.</summary>
         private static Vector3? _edgeHome;
         private static Vector3[] _posMark;
         private static System.Collections.Generic.Dictionary<string, string> _snap;
@@ -2157,7 +2157,7 @@ namespace DredgeSplitScreen
         }
         private static int[] _mark;
 
-        /// <summary>Лодка в свободной воде: рядом нет твёрдого, сверху нет суши.</summary>
+        /// <summary>The boat is in open water: nothing solid nearby, no land above.</summary>
         private static bool SpawnClear(Player b)
         {
             if (b == null) return false;
@@ -2182,7 +2182,7 @@ namespace DredgeSplitScreen
         private static Cinemachine.CinemachineVirtualCamera _inspectVcam;
 
         private static string _lastOnce;
-        /// <summary>Строка в журнал, если она отличается от прошлой (проверки идут каждый кадр).</summary>
+        /// <summary>A log line, if it differs from the previous one (checks run every frame).</summary>
         private static void LogOnce(string msg)
         {
             if (msg == _lastOnce) return;
@@ -2197,7 +2197,7 @@ namespace DredgeSplitScreen
             return v == null ? null : v.VirtualCameraGameObject == null ? null : v.VirtualCameraGameObject.GetComponent<Cinemachine.CinemachineVirtualCamera>();
         }
 
-        /// <summary>Лодка свободна: не у причала, движение разрешено, физика не заморожена.</summary>
+        /// <summary>The boat is free: not docked, movement allowed, physics not frozen.</summary>
         private static bool BoatFree(Seat seat)
         {
             var b = seat == Seat.P2 ? CoopBoat.Secondary : CoopBoat.Primary;
@@ -2206,12 +2206,12 @@ namespace DredgeSplitScreen
         }
         private static int[] _notesMark;
 
-        /// <summary>Сколько уведомлений сбоку получила половина игрока (счётчик CoopTestNotes).</summary>
+        /// <summary>How many side notifications the player's half received (CoopTestNotes counter).</summary>
         private static int NotesShown(Seat seat) => CoopTestNotes.Received[seat == Seat.P2 ? 1 : 0];
 
         private static SpatialItemData AnyFishData()
         {
-            // Небольшая обычная рыба из загруженных данных игры.
+            // A small regular fish from the loaded game data.
             return Resources.FindObjectsOfTypeAll<FishItemData>()
                 .Where(f => f != null && f.dimensions != null && f.dimensions.Count <= 2 && !f.name.ToLowerInvariant().Contains("aberr"))
                 .OrderBy(f => f.dimensions.Count).ThenBy(f => f.name).FirstOrDefault();
@@ -2248,7 +2248,7 @@ namespace DredgeSplitScreen
             _perfUntil = -1f;
         }
 
-        /// <summary>Туман в половине игрока расчищен вокруг его лодки.</summary>
+        /// <summary>The fog in the player's half is cleared around their boat.</summary>
         private static bool FogClearUnder(Seat seat)
         {
             var boat = seat == Seat.P2 ? CoopBoat.Secondary : CoopBoat.Primary;
@@ -2256,7 +2256,7 @@ namespace DredgeSplitScreen
             return new Vector2(c.x - boat.transform.position.x, c.z - boat.transform.position.z).magnitude < 20f;
         }
 
-        /// <summary>Океан, нарисованный в половине игрока, стоит под его лодкой.</summary>
+        /// <summary>The ocean drawn in the player's half is under their boat.</summary>
         private static bool OceanUnder(Seat seat)
         {
             var boat = seat == Seat.P2 ? CoopBoat.Secondary : CoopBoat.Primary;
@@ -2281,7 +2281,7 @@ namespace DredgeSplitScreen
         private static string NameOf(WorldEvent ev) =>
             ev == null ? "none" : (ev.worldEventData != null ? ev.worldEventData.name : ev.name);
 
-        /// <summary>Предупреждение «край мира» видно в половине игрока.</summary>
+        /// <summary>The "world edge" warning is visible in the player's half.</summary>
         private static bool BoundaryWarning(Seat seat)
         {
             var go = CoopFields.ValueFor("BE.outOfBoundsWarning", seat) as GameObject;
@@ -2291,7 +2291,7 @@ namespace DredgeSplitScreen
         private static int _p2FileSlot;
         private static int[] _vibBefore;
 
-        /// <summary>Рядом с файлом лодки 2 лежит его копия с такой пометкой (CoopRules.P2KeptCopyName).</summary>
+        /// <summary>Next to the boat 2 file lies its copy with this mark (CoopRules.P2KeptCopyName).</summary>
         private static bool P2Kept(string why)
         {
             var dir = Path.GetDirectoryName(CoopSaves.P2Path(_p2FileSlot));
@@ -2301,7 +2301,7 @@ namespace DredgeSplitScreen
         private static int[] _hitBefore;
         private static Seat _hitSeat;
 
-        /// <summary>После hitprobe: повреждение выросло только у той лодки, по которой ударили.</summary>
+        /// <summary>After hitprobe: damage grew only on the boat that was hit.</summary>
         private static bool HitOnlyTarget()
         {
             if (_hitBefore == null) return false;
@@ -2309,7 +2309,7 @@ namespace DredgeSplitScreen
             return _hitSeat == Seat.P1 ? d1 > 0 && d2 == 0 : d2 > 0 && d1 == 0;
         }
 
-        /// <summary>Остаток здоровья лодки (Player.RemainingHealth от имени игрока).</summary>
+        /// <summary>The boat's remaining health (Player.RemainingHealth on the player's behalf).</summary>
         public static int Health(Seat seat)
         {
             try { using (CoopContext.As(seat)) return GameManager.Instance.Player.RemainingHealth; }
@@ -2386,17 +2386,17 @@ namespace DredgeSplitScreen
             WinchCore.Log.Info("[SplitScreen] TEST PROMPTS" + System.Environment.NewLine + sb);
         }
 
-        // ========================================================== автоудильщик
+        // ========================================================== auto-angler
 
         private static readonly bool[] _autoFish = new bool[2];
         private static readonly float[] _autoFishNext = new float[2];
         private static readonly int[] _autoFishHits = new int[2];
 
         /// <summary>
-        /// Жмёт «Подсечь» (X) геймпадом игрока, когда стрелка мини-игры его
-        /// интерфейса над целью. Проверка — собственный метод игры
-        /// FishMinigame.DoesHitTarget, сам ввод идёт обычным путём через
-        /// виртуальный геймпад.
+        /// Presses "Hook" (X) on the player's gamepad when the minigame arrow in their
+        /// UI is over the target. The check is the game's own method
+        /// FishMinigame.DoesHitTarget; the input itself goes the normal way through
+        /// the virtual gamepad.
         /// </summary>
         private static void AutoFish(Seat seat, float now)
         {
@@ -2468,20 +2468,20 @@ namespace DredgeSplitScreen
 
         private static float Flat(Vector3 v) { v.y = 0f; return v.magnitude; }
 
-        // ------------------------------------------------ карта воды для автопилота
+        // ------------------------------------------------ water map for the autopilot
 
         private const float GridCell = 12f, GridMin = -1000f;
-        private const int GridN = 167;   // 2000 м / 12
-        private static bool[,] _water;   // ячейка проходима (вода с запасом от берега)
+        private const int GridN = 167;   // 2000 m / 12
+        private static bool[,] _water;   // cell is passable (water with a margin from the shore)
 
-        private static bool[,] _land;      // суша, найденная разведкой (лучи видят только активные острова)
+        private static bool[,] _land;      // land found by scanning (rays only see active islands)
         private static bool[,] _scanned;
 
         /// <summary>
-        /// Карта воды строится по ходу: острова вдали выключены отсечением мира, лучи их
-        /// не видят. Вокруг каждой лодки (250 м) ячейки размечаются лучами сверху: суша —
-        /// любой не-триггерный коллайдер от 0,3 до 80 м (зоны лова, плоскости навигации,
-        /// лодки — не в счёт). Проходима ячейка, у которой и соседи не суша.
+        /// The water map is built as you go: distant islands are culled and rays don't
+        /// see them. Around each boat (250 m) cells are marked by rays from above: land is
+        /// any non-trigger collider from 0.3 to 80 m (fishing zones, navigation planes,
+        /// boats don't count). A cell is passable if it and its neighbors are not land.
         /// </summary>
         private static void BuildWaterGrid()
         {
@@ -2532,7 +2532,7 @@ namespace DredgeSplitScreen
                 }
         }
 
-        /// <summary>Свободен ли остаток маршрута по нынешней карте.</summary>
+        /// <summary>Whether the rest of the route is clear on the current map.</summary>
         private static bool RouteStillClear(Nav nav)
         {
             if (nav.Path == null || _water == null) return true;
@@ -2584,12 +2584,12 @@ namespace DredgeSplitScreen
             return true;
         }
 
-        /// <summary>Маршрут по воде: A* по карте воды, сглаженный прямыми участками; null — пути нет.</summary>
+        /// <summary>Water route: A* over the water map, smoothed into straight segments; null if there is no path.</summary>
         private static List<Vector3> WaterRoute(Vector3 from, Vector3 to)
         {
             try
             {
-                // короткий переход или старт у берега (гавань) — без маршрута, как раньше: местный объезд
+                // short hop or start near the shore (harbor): no route, local steering
                 if (Flat(to - from) < 100f) return null;
                 BuildWaterGrid();
                 var sc = Cell(from);
@@ -2626,7 +2626,7 @@ namespace DredgeSplitScreen
                 var cells = new List<(int, int)>();
                 for (int k = Key(g.Item1, g.Item2); ; k = prev[k]) { cells.Add((k / GridN, k % GridN)); if (!prev.ContainsKey(k)) break; }
                 cells.Reverse();
-                // сглаживание: из текущей точки — в самую дальнюю, видимую по воде
+                // smoothing: from the current point to the farthest one visible over water
                 var pts = new List<Vector3>();
                 int idx = 0;
                 while (idx < cells.Count - 1)
@@ -2647,7 +2647,7 @@ namespace DredgeSplitScreen
         private static void NavStep(Nav nav, float now)
         {
             if (nav.Until < 0f || nav.Boat == null || nav.Pad == null) return;
-            // предохранитель: два повреждения корпуса — стоп, пока игрок не починится (третье — гибель)
+            // safety: two hull damages stop the boat until the player repairs (the third is death)
             var navSeat = nav == Navs[1] ? Seat.P2 : Seat.P1;
             if (HullDamage(navSeat) >= 2 && !nav.AllowDamaged)
             {
@@ -2674,7 +2674,7 @@ namespace DredgeSplitScreen
                     nav.Path = WaterRoute(nav.Boat.transform.position, nav.Target); nav.PathIdx = 0;
                 }
             }
-            // маршрут по воде: держим курс на ближайшую следующую точку, а не на цель напрямую
+            // water route: steer toward the nearest next waypoint, not straight at the target
             if (nav.Path != null && dist >= nav.Radius)
             {
                 var bp = nav.Boat.transform.position;
@@ -2690,8 +2690,8 @@ namespace DredgeSplitScreen
                 return;
             }
             var fwd = nav.Boat.transform.forward; fwd.y = 0f;
-            // Выход из причального места: 1 — задний ход, пока нос не туда и сзади свободно;
-            // 2 — разворот малым ходом к цели; дальше — обычный путь
+            // Leaving a dock berth: 1 - reverse while the bow points the wrong way and the stern is clear;
+            // 2 - turn toward the target at low speed; then the normal path
             if (nav.LeavePhase > 0)
             {
                 float ang = Vector3.SignedAngle(fwd, to, Vector3.up);
@@ -2709,12 +2709,12 @@ namespace DredgeSplitScreen
                     WinchCore.Log.Info($"[SplitScreen] TEST go {(nav == Navs[1] ? "p2" : "p1")}: out of the berth, heading {ang:F0}°");
                 }
             }
-            // Тупик: 2 с почти без движения — сдать назад с поворотом 1,5 с.
+            // Stuck: 2 s with almost no movement - back up while turning for 1.5 s.
             var here = nav.Boat.transform.position;
             if (Vector3.Distance(here, nav.LastPos) > 1f) { nav.LastPos = here; nav.LastMoveAt = now; }
             if (now < nav.ReverseUntil)
             {
-                // задний ход — только если сзади свободно, иначе стоять и подруливать
+                // reverse only if the stern is clear, otherwise stay and steer
                 bool backFree = FreeDistance(nav.Boat, nav.Boat.transform.position + Vector3.up * 1.2f, -fwd.normalized, 8f) > 5f;
                 nav.Pad.StickL = new Vector2(Vector3.SignedAngle(fwd, to, Vector3.up) > 0 ? -1f : 1f, backFree ? -1f : 0f);
                 return;
@@ -2725,8 +2725,8 @@ namespace DredgeSplitScreen
                 WinchCore.Log.Info($"[SplitScreen] TEST go {(nav == Navs[1] ? "p2" : "p1")}: stuck, backing off");
                 return;
             }
-            // Объезд: из направлений вокруг курса на цель берётся то, что свободно дальше
-            // всех (берег, камни, причал, другая лодка), с предпочтением ближе к цели.
+            // Avoidance: among directions around the course to the target, take the one that is clear the
+            // farthest (shore, rocks, dock, other boat), preferring ones closer to the target.
             Vector3 want = to.normalized;
             Vector3 origin = nav.Boat.transform.position + Vector3.up * 1.2f;
             float bestScore = float.MinValue; Vector3 bestDir = want; float aheadFree = 99f;
@@ -2739,7 +2739,7 @@ namespace DredgeSplitScreen
                 if (score > bestScore) { bestScore = score; bestDir = dir; }
             }
             if (now > nav.NextLog) { nav.NextLog = now + 3f; WinchCore.Log.Info($"[SplitScreen] TEST go {(nav == Navs[1] ? "p2" : "p1")}: {dist:F0} m to go, ahead free {aheadFree:F0} m, turning {Vector3.SignedAngle(want, bestDir, Vector3.up):F0}°"); }
-            // напарник рядом впереди — обойти стороной и сбавить ход (лодки сталкиваются, урон обеим)
+            // partner close ahead: go around and slow down (boats colliding damages both)
             var mate = nav == Navs[1] ? CoopBoat.Primary : CoopBoat.Secondary;
             bool yield_ = false;
             if (mate != null)
@@ -2749,23 +2749,23 @@ namespace DredgeSplitScreen
                 if (tm.magnitude < 15f && Mathf.Abs(am) < 70f)
                 {
                     yield_ = true;
-                    bestDir = Quaternion.Euler(0f, am > 0f ? -60f : 60f, 0f) * tm.normalized;   // в сторону от напарника
+                    bestDir = Quaternion.Euler(0f, am > 0f ? -60f : 60f, 0f) * tm.normalized;   // away from the partner
                 }
             }
             float angle = Vector3.SignedAngle(fwd, bestDir, Vector3.up);
             float steer = Mathf.Clamp(angle / 40f, -1f, 1f);
             float thrust = Mathf.Abs(angle) < 50f ? Mathf.Clamp01(dist / 15f) * 0.9f + 0.1f : 0.25f;
             if (yield_) thrust = Mathf.Min(thrust, 0.35f);
-            // чем ближе препятствие впереди, тем тише: по камням малым ходом
+            // the closer the obstacle ahead, the slower: dead slow over rocks
             thrust = Mathf.Min(thrust, Mathf.Clamp(aheadFree / 14f, 0.18f, 1f));
-            if (aheadFree < 8f && FreeDistance(nav.Boat, origin, fwd.normalized, 8f) < 5f) thrust = Mathf.Min(thrust, 0.2f);   // упёрлись — тихо
+            if (aheadFree < 8f && FreeDistance(nav.Boat, origin, fwd.normalized, 8f) < 5f) thrust = Mathf.Min(thrust, 0.2f);   // blocked: go slow
             nav.Pad.StickL = new Vector2(steer, thrust);
         }
 
-        /// <summary>Сколько метров свободно по направлению (луч чуть выше воды и два боковых, мимо своей лодки и триггеров).</summary>
+        /// <summary>How many meters are clear in a direction (a ray just above the water plus two side rays, ignoring own boat and triggers).</summary>
         private static bool _freeDiag;
 
-        /// <summary>Слой корпуса лодки (коллайдер её тела): по нему — матрица столкновений.</summary>
+        /// <summary>The boat hull layer (its body collider): the collision matrix is checked against it.</summary>
         private static int BoatLayer(Player boat)
         {
             var rb = boat.Controller != null ? boat.Controller.GetComponent<Rigidbody>() : null;
@@ -2782,16 +2782,16 @@ namespace DredgeSplitScreen
                 {
                     if (hit.collider == null || hit.collider.transform.IsChildOf(boat.transform)) continue;
                     int lay = hit.collider.gameObject.layer;
-                    // препятствие — только то, с чем лодка сталкивается по матрице физики игры
+                    // an obstacle is only what the boat collides with per the game's physics matrix
                     if (Physics.GetIgnoreLayerCollision(BoatLayer(boat), lay)) continue;
                     var rn = hit.transform.root.name;
                     if (rn == "NavMesh" || rn == "Ocean" || rn == "FollowPlayer" || rn == "HarvestZones") continue;
                     var rb = hit.collider.attachedRigidbody;
-                    if (rb != null && boat.Controller != null && rb.gameObject == boat.Controller.gameObject) continue;   // свой корпус
+                    if (rb != null && boat.Controller != null && rb.gameObject == boat.Controller.gameObject) continue;   // own hull
                     if (rb != null && rb.GetComponentInParent<Player>() == boat) continue;
                     if (hit.distance < best) { best = hit.distance; if (_freeDiag) WinchCore.Log.Info($"[SplitScreen] TEST free: ray hit {hit.collider.name} layer={hit.collider.gameObject.layer} root={hit.transform.root.name} at {hit.distance:F1}"); }
                 }
-            // дно впереди: пологий пляж и мель горизонтальный луч не видит
+            // seabed ahead: a horizontal ray misses gentle beaches and shallows
             var lat = Vector3.Cross(Vector3.up, dir).normalized * 3f;
             for (float d = 1.5f; d < best; d += 1.5f)
             {
@@ -2801,14 +2801,14 @@ namespace DredgeSplitScreen
                 if (shallow) break;
                 foreach (var h in Physics.RaycastAll(pt, Vector3.down, 60f, ~0, QueryTriggerInteraction.Ignore))
                 {
-                    if (h.point.y < -0.8f || h.point.y > 25f) continue;   // глубже 0,8 м под водой корпус проходит
+                    if (h.point.y < -0.8f || h.point.y > 25f) continue;   // deeper than 0.8 m underwater the hull passes
                     int lay = h.collider.gameObject.layer;
-                    if (Physics.GetIgnoreLayerCollision(BoatLayer(boat), lay)) continue;   // с этим лодка не сталкивается
+                    if (Physics.GetIgnoreLayerCollision(BoatLayer(boat), lay)) continue;   // the boat doesn't collide with this
                     var rn = h.transform.root.name;
                     if (rn == "NavMesh" || rn == "Ocean" || rn == "FollowPlayer" || rn == "HarvestZones") continue;
                     if (h.collider.transform.IsChildOf(boat.transform)) continue;
                     var rb2 = h.collider.attachedRigidbody;
-                    if (rb2 != null && rb2.GetComponentInParent<Player>() != null) continue;   // лодки — горизонтальным лучом
+                    if (rb2 != null && rb2.GetComponentInParent<Player>() != null) continue;   // boats are handled by the horizontal ray
                     shallow = true;
                     if (_freeDiag) WinchCore.Log.Info($"[SplitScreen] TEST free: ground {h.collider.name} layer={h.collider.gameObject.layer} root={h.transform.root.name} y={h.point.y:F2} at {d:F0}");
                     break;
@@ -2822,7 +2822,7 @@ namespace DredgeSplitScreen
         private static readonly bool[] CamTrack = new bool[2];
         private static readonly float[] CamGain = { 1f, 1f };
 
-        /// <summary>Слежение камерой: правый стик держит лодку напарника в центре кадра игрока.</summary>
+        /// <summary>Camera tracking: the right stick keeps the partner's boat in the center of the player's view.</summary>
         private static void CamTrackStep(int i)
         {
             if (!CamTrack[i]) return;
@@ -2832,7 +2832,7 @@ namespace DredgeSplitScreen
             if (cam == null || mate == null || pad == null) return;
             var fwd = cam.transform.forward; fwd.y = 0f;
             var to = mate.transform.position - cam.transform.position; to.y = 0f;
-            float ang = Vector3.SignedAngle(fwd, to, Vector3.up);   // + — напарник правее
+            float ang = Vector3.SignedAngle(fwd, to, Vector3.up);   // + means the partner is to the right
             pad.StickR = new Vector2(Mathf.Clamp(ang / 20f * CamGain[i], -1f, 1f), 0f);
         }
 
@@ -2856,9 +2856,9 @@ namespace DredgeSplitScreen
         private static readonly System.Reflection.FieldInfo HeldField = AccessTools.Field(typeof(GridManager), "currentlyHeldObject");
 
         /// <summary>
-        /// Рыбак: подплыть к косяку, A — начать, X — ловить (мини-игру ведёт autofish),
-        /// A — уложить пойманное в трюм, B — уйти, когда рыба кончилась; трюм полон —
-        /// выйти и остановиться. Только кнопки и стик виртуального геймпада.
+        /// Fisher: sail to a school, A to start, X to fish (autofish runs the minigame),
+        /// A to stow the catch in the hold, B to leave when the fish run out; hold full:
+        /// leave and stop. Only the virtual gamepad's buttons and stick.
         /// </summary>
         private static void FisherStep(int i, float now)
         {
@@ -2870,12 +2870,12 @@ namespace DredgeSplitScreen
             var boat = seat == Seat.P2 ? CoopBoat.Secondary : CoopBoat.Primary;
             if (boat == null) return;
             if (now > f.Until) { f.On = false; _autoFish[i] = false; WinchCore.Log.Info($"[SplitScreen] TEST fisher {who}: time is up, caught {f.Caught}"); return; }
-            if (Navs[i].Until > 0f) return;   // плывёт
+            if (Navs[i].Until > 0f) return;   // sailing
 
             var canvas = seat == Seat.P1 ? CoopUi.P1Canvas : CoopUi.P2Canvas;
             bool minigame = canvas != null && canvas.GetComponentsInChildren<HarvestMinigame>(false)
                 .Any(mg => AccessTools.Field(typeof(HarvestMinigame), "isGameRunning")?.GetValue(mg) is bool r && r);
-            if (minigame) return;   // autofish жмёт X в такт
+            if (minigame) return;   // autofish presses X in time
 
             object held;
             List<UIWindowType> windows;
@@ -2886,7 +2886,7 @@ namespace DredgeSplitScreen
             }
             if (held != null)
             {
-                // A — положить; не легло (ячейка занята) — сдвинуть курсор крестовиной по змейке и снова A
+                // A to place; if it doesn't fit (cell taken), move the cursor with the D-pad in a snake pattern and A again
                 f.PlaceTries++;
                 if (f.PlaceTries <= 40)
                 {
@@ -2895,7 +2895,7 @@ namespace DredgeSplitScreen
                     f.Next = now + 0.35f;
                     return;
                 }
-                // место не нашлось — трюм полон: выбросить пойманное (LT) и уйти
+                // no room found, the hold is full: discard the catch (LT) and leave
                 Tap(i, InputControlType.LeftTrigger);
                 f.Full = true; f.PlaceTries = 0;
                 WinchCore.Log.Info($"[SplitScreen] TEST fisher {who}: hold is full");
@@ -2906,14 +2906,14 @@ namespace DredgeSplitScreen
             if (Harvesting(seat))
             {
                 bool more = f.Poi != null && f.Poi.Stock >= 1f && !f.Full;
-                Tap(i, more ? InputControlType.Action3 : InputControlType.Action2);   // X — ловить, B — уйти
+                Tap(i, more ? InputControlType.Action3 : InputControlType.Action2);   // X to fish, B to leave
                 if (!more) f.Poi = null;
                 return;
             }
-            if (windows.Count > 0) { Tap(i, InputControlType.Action2); return; }   // посторонние окна — закрыть
+            if (windows.Count > 0) { Tap(i, InputControlType.Action2); return; }   // close stray windows
             if (f.Full) { f.On = false; _autoFish[i] = false; WinchCore.Log.Info($"[SplitScreen] TEST fisher {who}: done (hold full), caught {f.Caught}"); return; }
 
-            // выбрать косяк: подходит снастям, есть рыба, не у напарника
+            // pick a school: fits the gear, has fish, not at the partner's
             var other = i == 1 ? CoopBoat.Primary : CoopBoat.Secondary;
             HarvestPOI best = null; float bd = float.MaxValue;
             foreach (var h in Object.FindObjectsOfType<HarvestPOI>())
@@ -2929,7 +2929,7 @@ namespace DredgeSplitScreen
             f.Poi = best;
             if (Flat(best.transform.position - boat.transform.position) < 3.5f)
             {
-                Tap(i, InputControlType.Action1);   // A — начать лов
+                Tap(i, InputControlType.Action1);   // A to start fishing
                 f.Next = now + 1.2f;
                 return;
             }
@@ -3016,7 +3016,7 @@ namespace DredgeSplitScreen
             catch (Exception e) { WinchCore.Log.Warn($"[SplitScreen] TEST live: {e.Message}"); }
         }
 
-        /// <summary>Сводка для живой игры: время, деньги, обе лодки, задания.</summary>
+        /// <summary>Summary for the live game: time, money, both boats, quests.</summary>
         private static string LiveStatus()
         {
             var sb = new StringBuilder();
@@ -3074,23 +3074,22 @@ namespace DredgeSplitScreen
     }
 
     /// <summary>
-    /// В режиме теста игра не пишет файлы сохранения — сейв пользователя
-    /// неприкосновенен.
+    /// In test mode the game does not write save files, so the user's save
+    /// stays untouched.
     ///
-    /// Стратегия сохранения в SaveManager подменяется обёрткой: чтение — как у
-    /// настоящей, запись и удаление — ничего не делают. Остальной путь
-    /// сохранения (события, колбэк завершения) отрабатывает как обычно.
+    /// The save strategy in SaveManager is replaced with a wrapper: reads work like
+    /// the real one, writes and deletes do nothing. The rest of the save path
+    /// (events, completion callback) runs as usual.
     ///
-    /// Почему не патч. Первая версия блокировала SaveGameFile целиком — и
-    /// отчаливание застревало на полпути: DREDGE сохраняется при отчаливании и
-    /// ждёт завершения. Вторая патчила WindowsSaveStrategy.SaveData — MonoMod
-    /// не смог скопировать его тело (обобщённый параметр), и из-за одного
-    /// патча упал весь PatchAll.
+    /// Why not a patch: blocking SaveGameFile entirely makes casting off hang halfway
+    /// (DREDGE saves on casting off and waits for completion). Patching
+    /// WindowsSaveStrategy.SaveData fails: MonoMod can't copy its body (generic
+    /// parameter), and that one patch breaks the whole PatchAll.
     /// </summary>
     /// <summary>
-    /// Winch пишет свой файл сохранения (dredge-saveN.json: моды, причал,
-    /// раскраска, модовые сетки) напрямую, мимо стратегии сохранения игры.
-    /// В тесте — не пишем и его.
+    /// Winch writes its own save file (dredge-saveN.json: mods, dock,
+    /// paint, modded grids) directly, bypassing the game's save strategy.
+    /// It is not written in tests either.
     /// </summary>
     [HarmonyPatch(typeof(Winch.Data.ExtendedSaveData), "Write")]
     internal static class NullWriteWinchSave
@@ -3137,7 +3136,7 @@ namespace DredgeSplitScreen
         }
     }
 
-    /// <summary>Запись кадров экрана (с интерфейсом) в JPG с отметками времени — для GIF в README.</summary>
+    /// <summary>Records screen frames (with UI) to timestamped JPGs, for GIFs in the README.</summary>
     internal sealed class FrameRecorder : MonoBehaviour
     {
         public string Dir; public float Seconds, Fps; public int Width;
@@ -3153,7 +3152,7 @@ namespace DredgeSplitScreen
                 next += 1f / Fps;
                 var full = ScreenCapture.CaptureScreenshotAsTexture();
                 int h = Mathf.RoundToInt(Width * (float)full.height / full.width);
-                // снимок уже в гамме экрана: уменьшать без пересчёта цвета, иначе кадр светлеет
+                // the capture is already in screen gamma: downscale without color conversion, or the frame gets lighter
                 var rt = RenderTexture.GetTemporary(Width, h, 0, RenderTextureFormat.ARGB32, RenderTextureReadWrite.Linear);
                 Graphics.Blit(full, rt);
                 var prev = RenderTexture.active; RenderTexture.active = rt;
@@ -3170,7 +3169,7 @@ namespace DredgeSplitScreen
         }
     }
 
-    /// <summary>Снимок экрана в конце кадра (то, что уходит на экран) — для сверки со ScreenCapture.</summary>
+    /// <summary>Screenshot at the end of the frame (what goes to the screen), to compare with ScreenCapture.</summary>
     internal sealed class EofGrab : MonoBehaviour
     {
         public string File;

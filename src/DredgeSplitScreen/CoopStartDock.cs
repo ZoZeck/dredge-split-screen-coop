@@ -5,19 +5,19 @@ using Winch.Core;
 namespace DredgeSplitScreen
 {
     /// <summary>
-    /// Если при включении коопа P1 стоит у причала (игра загружается у причала,
-    /// и F10 почти всегда жмут там), лодка P2 появляется у ТОГО ЖЕ причала на
-    /// свободном месте и сразу пришвартована (решение владельца 2026-12-06).
+    /// If P1 is docked when co-op turns on (the game loads at a dock,
+    /// and F10 is almost always pressed there), P2's boat appears at THE SAME dock in a
+    /// free slot, already moored (project owner's decision, 2026-12-06).
     ///
-    /// Делается так же, как игра ставит лодку при загрузке сейва
-    /// (GameSceneInitializer.LoadPlayer): лодка — на место DockPOI.dockSlots[i],
-    /// затем Player.Dock(dock, i, …) от имени P2 — у P2 поднимается его
-    /// интерфейс причала. Место — ближайшее к P1 из свободных (не то, где стоит
-    /// P1). Свободного нет или P1 не у причала — остаётся поиск открытой воды
-    /// рядом (CoopBoat.FindSpawn).
+    /// Done the same way the game places the boat when loading a save
+    /// (GameSceneInitializer.LoadPlayer): the boat goes to DockPOI.dockSlots[i],
+    /// then Player.Dock(dock, i, …) on behalf of P2 — P2's dock UI
+    /// comes up. The slot is the free one nearest to P1 (not the one P1
+    /// is in). No free slot or P1 isn't docked — fall back to searching open water
+    /// nearby (CoopBoat.FindSpawn).
     ///
-    /// Выполняется через несколько кадров после клонирования — после Start
-    /// клона и привязки ввода P2 (CoopBoat.Tick).
+    /// Runs a few frames after cloning — after the clone's Start
+    /// and P2's input binding (CoopBoat.Tick).
     /// </summary>
     internal static class CoopStartDock
     {
@@ -30,7 +30,7 @@ namespace DredgeSplitScreen
             RefreshColours(p2);
             if (p1 == null || p2 == null) return;
 
-            // Кооп-сохранение помнит причал лодки 2 — туда её и ставим.
+            // The co-op save remembers boat 2's dock — put it there.
             if (CoopBoatData.SavedDockId != null && TryDockAt(p1, p2, CoopBoatData.SavedDockId, CoopBoatData.SavedDockSlot)) return;
             if (!p1.IsDocked || p1.CurrentDock == null) return;
 
@@ -43,7 +43,7 @@ namespace DredgeSplitScreen
                 return;
             }
 
-            // Место P1 — ближайшее к его лодке; P2 — ближайшее к P1 из остальных (CoopRules).
+            // P1's slot is the nearest to P1's boat; P2's is the nearest to P1 among the rest (CoopRules).
             var slots = new System.Collections.Generic.List<(float x, float z)>();
             foreach (var t0 in poi.dockSlots) slots.Add(t0 == null ? (float.MaxValue, float.MaxValue) : (t0.position.x, t0.position.z));
             var (p1Slot, slot) = CoopRules.StartDockSlots(slots, p1.transform.position.x, p1.transform.position.z);
@@ -55,7 +55,7 @@ namespace DredgeSplitScreen
 
             var t = poi.dockSlots[slot];
             var pos = new Vector3(t.position.x, p2.transform.position.y, t.position.z);
-            // Нос — как у P1 относительно его места (обычно вдоль причала).
+            // Bow faces like P1's relative to its slot (usually along the dock).
             var rot = Quaternion.LookRotation(Vector3.Dot(p1.transform.forward, poi.dockSlots[p1Slot].forward) >= 0f ? t.forward : -t.forward);
             var rb = p2.GetComponent<Rigidbody>();
             if (rb != null) { rb.velocity = Vector3.zero; rb.angularVelocity = Vector3.zero; rb.position = pos; rb.rotation = rot; }
@@ -67,11 +67,10 @@ namespace DredgeSplitScreen
             WinchCore.Log.Info($"[SplitScreen] start dock: P2 docked at {poi.name} slot {slot} (P1 at {p1Slot}) ({pos.x:F1},{pos.z:F1})");
         }
 
-        /// <summary>Поставить лодку 2 к сохранённому причалу (место занято лодкой 1 — ближайшее свободное).</summary>
+        /// <summary>Put boat 2 at its saved dock (if the slot is taken by boat 1 — the nearest free one).</summary>
         private static bool TryDockAt(Player p1, Player p2, string dockId, int wantSlot)
         {
-            // и среди выключенных: причал далеко от P1 выключен отсечением мира (игровой тест
-            // 2026-12-07: P2 ночевал в Малой Соли, после загрузки оказался в Большой Соли)
+            // include inactive ones too: a dock far from P1 is disabled by world culling
             DockPOI poi = null;
             foreach (var d in Object.FindObjectsOfType<DockPOI>(true))
                 if (d.dock != null && d.dock.Data != null && d.dock.Data.Id == dockId) { poi = d; break; }
@@ -102,7 +101,7 @@ namespace DredgeSplitScreen
             return true;
         }
 
-        /// <summary>Цвета лодки 2 — из её данных (после подмены записей сохранения).</summary>
+        /// <summary>Boat 2's colours from its own data (after the save records are swapped).</summary>
         private static void RefreshColours(Player p2)
         {
             var cust = p2 != null ? p2.GetComponentInChildren<PlayerColorCustomizer>(true) : null;

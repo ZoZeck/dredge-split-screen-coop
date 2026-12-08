@@ -8,13 +8,13 @@ using Winch.Core;
 namespace DredgeSplitScreen
 {
     /// <summary>
-    /// Баннеры игры («Исследование завершено», улучшение, способность, трофей,
-    /// книга) живут на общем полноэкранном холсте BannerCanvas и встают по центру
-    /// экрана — ровно на стык половин (игровой тест 2026-12-07: P2 изучил лебёдку,
-    /// баннер лёг поперёк обеих половин и обрезался окном исследований P2).
-    /// Баннер запоминает игрока, от имени которого пришло событие, и показывается
-    /// в его половине, в масштабе половины; выбор «верх/низ» (открыто ли окно)
-    /// тоже по окнам этого игрока.
+    /// Game banners ("Research complete", upgrade, ability, trophy,
+    /// book) live on the shared full-screen BannerCanvas and are centered on
+    /// the screen — right on the seam between the halves, cut off by the
+    /// other player's windows.
+    /// A banner remembers the player on whose behalf the event came and is shown
+    /// in that player's half, at the half's scale; the "top/bottom" choice (whether a window is open)
+    /// also follows that player's windows.
     /// </summary>
     internal static class CoopBanners
     {
@@ -25,7 +25,7 @@ namespace DredgeSplitScreen
         private static Vector3? _origScale;
         private static float _origX;
 
-        /// <summary>Последнее размещение (диагностика теста): игрок и x в единицах холста.</summary>
+        /// <summary>Last placement (test diagnostics): player and x in canvas units.</summary>
         public static string Last = "";
 
         [HarmonyPatch(typeof(BannersUI), "AddNewListing")]

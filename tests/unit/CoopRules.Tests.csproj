@@ -1,5 +1,5 @@
 <Project Sdk="Microsoft.NET.Sdk">
-  <!-- Быстрые тесты правил коопа кодом, без игры: dotnet run (секунды). -->
+  <!-- Fast code tests of the co-op rules, no game needed: dotnet run (seconds). -->
   <PropertyGroup>
     <OutputType>Exe</OutputType>
     <TargetFramework>net9.0</TargetFramework>
@@ -11,7 +11,7 @@
     <Compile Include="..\..\src\DredgeSplitScreen\CoopRules.cs" Link="CoopRules.cs" />
   </ItemGroup>
   <ItemGroup>
-    <!-- Разбор кода игры и мода без запуска (StaticChecks.cs). -->
+    <!-- Inspects game and mod code without running them (StaticChecks.cs). -->
     <PackageReference Include="Mono.Cecil" Version="0.11.4" />
   </ItemGroup>
 </Project>

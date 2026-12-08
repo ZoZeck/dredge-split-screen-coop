@@ -9,8 +9,8 @@ using Winch.Core;
 namespace DredgeSplitScreen
 {
     /// <summary>
-    /// Разведка для этапа 2: пишет в файл структуру лодки и всего, что связано с камерой.
-    /// Статически этого не видно — нужен живой загруженный сейв.
+    /// Recon for stage 2: writes the structure of the boat and everything camera-related to a file.
+    /// This can't be seen statically; it needs a live loaded save.
     /// </summary>
     internal static class SceneDump
     {
@@ -41,7 +41,7 @@ namespace DredgeSplitScreen
             }
         }
 
-        // ---------- лодка ----------
+        // ---------- boat ----------
 
         private static void DumpPlayer(StringBuilder sb)
         {
@@ -71,7 +71,7 @@ namespace DredgeSplitScreen
             sb.AppendLine();
         }
 
-        // ---------- камеры ----------
+        // ---------- cameras ----------
 
         private static void DumpCameras(StringBuilder sb)
         {
@@ -128,7 +128,7 @@ namespace DredgeSplitScreen
             sb.AppendLine();
         }
 
-        // ---------- утилиты ----------
+        // ---------- utilities ----------
 
         private static System.Collections.Generic.IEnumerable<T> SceneObjects<T>() where T : Component
             => Resources.FindObjectsOfTypeAll<T>()

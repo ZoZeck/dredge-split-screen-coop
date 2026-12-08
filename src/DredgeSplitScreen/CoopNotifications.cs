@@ -7,17 +7,17 @@ using Winch.Core;
 namespace DredgeSplitScreen
 {
     /// <summary>
-    /// Маленькие уведомления сбоку — только у того игрока, с кем это случилось
-    /// (решение владельца 2026-12-06): урон, улов, продажа, починка и т.п.
+    /// Small side notifications — only for the player they happened to
+    /// (project owner's decision, 2026-12-06): damage, catch, sale, repair etc.
     ///
-    /// Путь в игре: UIController.ShowNotification* → строка из локализации →
-    /// GameEvents.TriggerNotification → NotificationsUI. Событие
-    /// OnNotificationTriggered — событие игрока (CoopEvents.LocalEvents):
-    /// поднятое от имени игрока, оно доходит только до его NotificationsUI.
-    /// Здесь вызов ShowNotification* выполняется от имени владельца
-    /// интерфейса (GameManager.UI у каждого свой), так что уведомление
-    /// попадает в половину того, чей код его показал. Уведомления, поднятые
-    /// ничьим кодом мира, по-прежнему видят оба.
+    /// The game's path: UIController.ShowNotification* → localized string →
+    /// GameEvents.TriggerNotification → NotificationsUI. The
+    /// OnNotificationTriggered event is a player event (CoopEvents.LocalEvents):
+    /// raised on behalf of a player, it reaches only that player's NotificationsUI.
+    /// Here the ShowNotification* call runs on behalf of the owner of the
+    /// UI (each has their own GameManager.UI), so the notification
+    /// lands in the half of whoever's code showed it. Notifications raised
+    /// by ownerless world code are still seen by both.
     /// </summary>
     internal static class CoopNotifications
     {
@@ -37,9 +37,9 @@ namespace DredgeSplitScreen
                 try { Loader.HarmonyInstance.Patch(m, prefix: prefix, finalizer: showFinalizer); n++; }
                 catch (Exception e) { WinchCore.Log.Warn($"[SplitScreen] notifications: {m.Name}: {e.Message}"); }
             }
-            // Строка уведомления грузится асинхронно: обработчик завершения — метод
-            // класса-замыкания, который создаётся внутри ShowNotification*. Запоминаем
-            // игрока при создании замыкания и выполняем обработчик от его имени.
+            // The notification string loads asynchronously: the completion handler is a method
+            // of a closure class created inside ShowNotification*. We remember
+            // the player when the closure is created and run the handler on their behalf.
             int lambdas = 0;
             foreach (var nt in typeof(UIController).GetNestedTypes(BindingFlags.NonPublic))
             {
@@ -66,7 +66,7 @@ namespace DredgeSplitScreen
         private static void Prefix(UIController __instance, MethodBase __originalMethod)
         {
             var seat = SeatOf(__instance);
-            // Перегрузки зовут друг друга — в очередь только внешний вызов.
+            // Overloads call each other — only the outer call is queued.
             if (CoopBoat.IsActive && _depth++ == 0) Pending.Enqueue(seat, UnityEngine.Time.unscaledTime);
             CoopContext.Enter(seat);
         }
@@ -80,9 +80,9 @@ namespace DredgeSplitScreen
             return __exception;
         }
 
-        // Очередь игроков в порядке запросов: строки локализации завершаются в
-        // том же порядке, в котором их запросили. Записи старше 10 с — сбой
-        // загрузки строки, их выбрасываем, чтобы очередь не съехала.
+        // Queue of players in request order: localized strings complete in
+        // the same order they were requested. Entries older than 10 s mean a string
+        // load failure; they are dropped so the queue does not drift.
         private static readonly ExpiringQueue<Seat?> Pending = new ExpiringQueue<Seat?>(10f);
 
         private static void ClosurePrefix()

@@ -2,14 +2,13 @@ namespace DredgeSplitScreen
 {
     internal static partial class Program
     {
-        // Пороги поясов как у игры: 0 — рядом (виден всегда), 1 — средне (по видимости), дальше — погашен.
+        // Band thresholds as in the game: 0 — near (always visible), 1 — medium (by visibility), beyond — turned off.
         private static readonly float[] Bands = { 60f, 150f };
 
         [Test]
         private static void Cull_EachBoatSeesItsSurroundings_FarApart()
         {
-            // Замечание 29: лодки разошлись на 800 м. Объект в 30 м от P2 и в 830 м от P1 —
-            // рядом с P2, значит, виден. Раньше (якорь посередине, запас 120 м) гас.
+            // Boats 800 m apart: an object 30 m from P2 and 830 m from P1 is near P2, so it's visible.
             Eq(0, CoopRules.CullBand(830f, 30f, 5f, Bands), "рядом с P2");
             Eq(0, CoopRules.CullBand(30f, 830f, 5f, Bands), "рядом с P1");
             Eq(1, CoopRules.CullBand(900f, 100f, 0f, Bands), "средне от P2");

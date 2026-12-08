@@ -8,7 +8,7 @@ using System.Windows.Forms;
 
 namespace DredgeCoopSetup
 {
-    /// <summary>Окно установщика: обложка мода, папка игры, состояние Winch, кнопка «Установить».</summary>
+    /// <summary>Installer window: mod cover, game folder, Winch status, the "Install" button.</summary>
     internal sealed class MainForm : Form
     {
         private static readonly Color Bg = Color.FromArgb(20, 22, 26);
@@ -70,7 +70,7 @@ namespace DredgeCoopSetup
             _install.Click += async (s, e) => await Run(false);
             Controls.Add(_install);
 
-            _uninstall.Text = Text_.Uninstall; _uninstall.SetBounds(x + 240, 600 - 52, 120, 24);   // не шире — справа ссылка «Сообщить об ошибке»
+            _uninstall.Text = Text_.Uninstall; _uninstall.SetBounds(x + 240, 600 - 52, 120, 24);   // no wider — the "Report a bug" link is to the right
             _uninstall.LinkColor = Muted; _uninstall.ActiveLinkColor = Cream; _uninstall.LinkBehavior = LinkBehavior.HoverUnderline;
             _uninstall.Click += async (s, e) => await Run(true);
             Controls.Add(_uninstall);
@@ -102,7 +102,7 @@ namespace DredgeCoopSetup
             b.FlatAppearance.BorderSize = primary ? 0 : 1;
             b.FlatAppearance.BorderColor = Color.FromArgb(70, 74, 82);
             b.FlatAppearance.MouseOverBackColor = primary ? Color.FromArgb(222, 150, 74) : Color.FromArgb(45, 49, 57);
-            // выключенная кнопка — серая (плоские кнопки WinForms сами цвет не меняют)
+            // a disabled button is grey (flat WinForms buttons don't change colour themselves)
             b.EnabledChanged += (s, e) =>
             {
                 b.BackColor = !b.Enabled ? Color.FromArgb(52, 54, 58) : primary ? Accent : Field;
@@ -121,7 +121,7 @@ namespace DredgeCoopSetup
             }
         }
 
-        /// <summary>Состояние: найдена ли игра, какой Winch, что делать кнопке.</summary>
+        /// <summary>State: whether the game was found, which Winch, what the button should do.</summary>
         private void Refresh_()
         {
             if (_busy) return;
@@ -142,8 +142,8 @@ namespace DredgeCoopSetup
                 : st == Installer.WinchStatus.Same ? string.Format(Text_.WinchOk, winch)
                 : st == Installer.WinchStatus.Newer ? string.Format(Text_.WinchNew, winch, pin)
                 : string.Format(Text_.WinchOld, winch, pin));
-            // нет или старый — ставится обязательно; та самая — по желанию;
-            // новее — предлагаем вернуть проверенную (галочка стоит, снять можно)
+            // missing or old — installed mandatorily; the pinned one — optional;
+            // newer — we offer to restore the tested one (box checked, can be unchecked)
             _updateWinch.Text = string.Format(st == Installer.WinchStatus.Same ? Text_.WinchKeep
                 : st == Installer.WinchStatus.Newer ? Text_.WinchRollback : Text_.WinchUpdate, pin);
             _updateWinch.Checked = st != Installer.WinchStatus.Same;
@@ -180,7 +180,7 @@ namespace DredgeCoopSetup
             foreach (Control c in new Control[] { _install, _browse, _path, _updateWinch, _uninstall, _close }) c.Enabled = on;
         }
 
-        /// <summary>Тонкая полоса прогресса в цвет кнопки.</summary>
+        /// <summary>Thin progress bar in the button colour.</summary>
         private sealed class Bar : Control
         {
             private int _v;

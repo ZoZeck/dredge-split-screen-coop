@@ -8,20 +8,20 @@ using Winch.Core;
 namespace DredgeSplitScreen
 {
     /// <summary>
-    /// Касания мира с лодкой срабатывают для той лодки, которой коснулись.
+    /// World contacts with a boat fire for the boat that was touched.
     ///
-    /// Монстры, смерчи, тёмные всплески, грибы, споры, триггеры появления
-    /// монстров узнают о лодке из OnTriggerEnter / OnCollisionEnter своего
-    /// объекта: проверяют тег «Player» у задевшего коллайдера и дальше берут
-    /// GameManager.Player. Без этой врезки такой объект «ничей» и выполняется
-    /// от имени P1 — удар по P2 записывался в трюм P1.
+    /// Monsters, waterspouts, dark splashes, mushrooms, spores and monster spawn
+    /// triggers learn about the boat from their object's OnTriggerEnter /
+    /// OnCollisionEnter: they check the "Player" tag on the touching collider and then take
+    /// GameManager.Player. Without this hook such an object has no owner and runs
+    /// as P1 — a hit on P2 landed in P1's hold.
     ///
-    /// Врезка: для каждого игрового типа с OnTrigger* / OnCollision* вызов
-    /// открывает область того, кому принадлежит задевший коллайдер. Если
-    /// у самого компонента есть владелец (он на лодке или камере) — область
-    /// владельца, как у остальных методов жизненного цикла.
+    /// Hook: for every game type with OnTrigger* / OnCollision*, the call
+    /// opens the scope of whoever owns the touching collider. If the component
+    /// itself has an owner (it sits on a boat or camera), the owner's scope
+    /// is used, as for the other lifecycle methods.
     ///
-    /// Правило владельца (2026-12-06): кого ударили, тот и получил урон.
+    /// Project owner's rule (2026-12-06): whoever got hit takes the damage.
     /// </summary>
     internal static class CoopHits
     {
@@ -66,7 +66,7 @@ namespace DredgeSplitScreen
             WinchCore.Log.Info($"[SplitScreen] hits: patched {PatchedNames.Count} trigger/collision methods");
         }
 
-        /// <summary>Чья лодка у этого коллайдера (null — не лодка).</summary>
+        /// <summary>Whose boat this collider belongs to (null — not a boat).</summary>
         public static Seat? SeatOf(Collider c)
         {
             if (c == null) return null;

@@ -9,12 +9,12 @@ using Object = UnityEngine.Object;
 namespace DredgeSplitScreen
 {
     /// <summary>
-    /// Метки на карте общие (SaveData.mapStamps), а карт две — у каждого своя.
-    /// Карта рисует метки при открытии; поставленная или снятая одним игроком
-    /// метка на уже открытой карте напарника не появлялась и не пропадала до
-    /// переоткрытия (замечание 24, 2026-12-07). Теперь установка и снятие метки
-    /// повторяются на открытой карте другого игрока — только картинка, данные
-    /// меняет карта того, кто ставил.
+    /// Map stamps are shared (SaveData.mapStamps), but there are two maps — one each.
+    /// A map draws stamps when opened; a stamp placed or removed by one player
+    /// didn't appear on or vanish from the partner's already open map until it
+    /// was reopened (2026-12-07). Now placing and removing a stamp is
+    /// repeated on the other player's open map — visuals only; the data is
+    /// changed by the map of the player who placed it.
     /// </summary>
     [HarmonyPatch]
     internal static class CoopMapStamps
@@ -67,7 +67,7 @@ namespace DredgeSplitScreen
                 try
                 {
                     _mirroring = true;
-                    // RemoveMarkerFromData у копии ещё раз уберёт ту же запись — её уже нет, это ничего не меняет.
+                    // RemoveMarkerFromData on the copy removes the same entry again — it's already gone, so nothing changes.
                     using (CoopContext.As(CoopContext.OwnerOf(other) ?? Seat.P1))
                         RemoveMarker.Invoke(other, new object[] { twin });
                 }
@@ -76,7 +76,7 @@ namespace DredgeSplitScreen
             }
         }
 
-        /// <summary>Открытые карты других игроков.</summary>
+        /// <summary>Open maps of the other players.</summary>
         private static IEnumerable<MapWindow> Others(MapWindow self)
         {
             foreach (var w in Object.FindObjectsOfType<MapWindow>())

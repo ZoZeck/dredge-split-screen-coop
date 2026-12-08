@@ -8,20 +8,20 @@ using Winch.Core;
 namespace DredgeSplitScreen
 {
     /// <summary>
-    /// Общая перепривязка действий клона на второй набор биндингов.
+    /// Shared rebinding of the clone's actions to the second binding set.
     ///
-    /// Идея: не создавать новые обёртки, а развернуть внутреннее поле
-    /// DredgePlayerActionBase.playerAction у уже существующих на соответствующее
-    /// действие второго набора.
+    /// Idea: instead of creating new wrappers, redirect the inner field
+    /// DredgePlayerActionBase.playerAction of the existing ones to the matching
+    /// action of the second set.
     ///
-    /// Это важно: обёртка несёт подписки (OnPressBegin, OnPressComplete и прочие),
-    /// которые владеющий компонент расставил в своём Start. Новая обёртка их
-    /// потеряла бы, и компонент перестал бы реагировать вообще. А ещё у обёртки
-    /// уже правильный actionLayer и она уже зарегистрирована в DredgeInputManager.
+    /// This matters: a wrapper carries subscriptions (OnPressBegin, OnPressComplete and others)
+    /// that the owning component set up in its Start. A new wrapper would
+    /// lose them, and the component would stop reacting at all. Also the wrapper
+    /// already has the right actionLayer and is already registered in DredgeInputManager.
     ///
-    /// Соответствие находится по полю DredgeControlBindings: смотрим, каким полем
-    /// ванильного набора является текущий playerAction, и берём одноимённое поле
-    /// набора второго игрока.
+    /// The match is found via DredgeControlBindings fields: we look at which field
+    /// of the vanilla set the current playerAction is, and take the field of the same name
+    /// from the second player's set.
     /// </summary>
     internal static class CoopRebind
     {
@@ -80,18 +80,18 @@ namespace DredgeSplitScreen
         }
 
         /// <summary>
-        /// Второй проход: действия, которые нигде не лежат в полях.
+        /// Second pass: actions that are not stored in any field.
         ///
-        /// PlayerCamera.Start создаёт ВТОРОЙ DredgePlayerActionPress (тот, что
-        /// шлёт OnCameraMovePressBegin/End) как локальную переменную и отдаёт его
-        /// только в DredgeInputManager.AddActionListener. В поле он не попадает,
-        /// поэтому RebindHierarchy его не видит, и у клона он остаётся привязан
-        /// к первому геймпаду.
+        /// PlayerCamera.Start creates a SECOND DredgePlayerActionPress (the one that
+        /// sends OnCameraMovePressBegin/End) as a local variable and passes it
+        /// only to DredgeInputManager.AddActionListener. It never lands in a field,
+        /// so RebindHierarchy does not see it, and in the clone it stays bound
+        /// to the first gamepad.
         ///
-        /// Такие действия достаются из DredgeInputManager.playerActionSets:
-        /// AddActionListener кладёт их в DredgePlayerActionSet.playerActions.
-        /// Владельца определяем по целям делегатов OnPress*: это компонент,
-        /// который подписался в своём Start.
+        /// Such actions are taken from DredgeInputManager.playerActionSets:
+        /// AddActionListener puts them into DredgePlayerActionSet.playerActions.
+        /// The owner is determined by the targets of the OnPress* delegates: it is the component
+        /// that subscribed in its Start.
         /// </summary>
         public static int RebindRegistered(GameObject root, DredgeControlBindings from, DredgeControlBindings to)
         {
@@ -142,8 +142,8 @@ namespace DredgeSplitScreen
         }
 
         /// <summary>
-        /// Имя владельца действия, если хоть один подписчик OnPress* — компонент
-        /// из иерархии root. Иначе null.
+        /// Name of the action's owner if at least one OnPress* subscriber is a component
+        /// in the root hierarchy. Otherwise null.
         /// </summary>
         private static string OwnerOf(DredgePlayerActionBase action, string[] delegateFields, GameObject root)
         {

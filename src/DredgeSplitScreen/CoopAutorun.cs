@@ -10,17 +10,17 @@ using Object = UnityEngine.Object;
 namespace DredgeSplitScreen
 {
     /// <summary>
-    /// Автозапуск для проверки без игрока за геймпадом.
+    /// Autorun for testing without a player at the gamepad.
     ///
-    /// Включается файлом autorun.txt в папке мода; мод удаляет его сразу при
-    /// старте, так что следующий обычный запуск идёт как всегда. Строки файла —
-    /// дополнительные проверки: «inventory» (открыть и закрыть инвентарь P1),
-    /// «spyglass» (включить бинокль сперва у P1, потом у P2).
+    /// Enabled by an autorun.txt file in the mod folder; the mod deletes it right at
+    /// startup, so the next normal launch runs as usual. The file's lines are
+    /// extra checks: "inventory" (open and close the inventory),
+    /// "spyglass" (turn on the spyglass first for P1, then for P2).
     ///
-    /// Сценарий: на титульном экране нажать «Продолжить» (ContinueOrNewButton
-    /// сам грузит сейв и сцену), дождаться лодки и второго геймпада, включить
-    /// co-op, записать дамп интерфейса (UiDump), выполнить проверки с дампом
-    /// после каждой. Ничего не сохраняет.
+    /// Scenario: press "Continue" on the title screen (ContinueOrNewButton
+    /// loads the save and scene itself), wait for the boat and the second gamepad, enable
+    /// co-op, write a UI dump (UiDump), run the checks with a dump
+    /// after each. Saves nothing.
     /// </summary>
     internal static class CoopAutorun
     {
@@ -69,7 +69,7 @@ namespace DredgeSplitScreen
             var gm = GameManager.Instance;
             switch (_stage)
             {
-                case 0: // титульный экран
+                case 0: // title screen
                 {
                     if (gm != null && gm.Player != null) { _stage = 1; _at = 0f; break; }
                     var btn = Object.FindObjectOfType<ContinueOrNewButton>();
@@ -80,7 +80,7 @@ namespace DredgeSplitScreen
                     _stage = 1;
                     break;
                 }
-                case 1: // игра загружена, второй геймпад на месте
+                case 1: // game loaded, second gamepad present
                     if (gm == null || gm.Player == null || !gm.IsPlaying || !CoopInput.IsReady) { _at = 0f; break; }
                     if (!Wait(6f)) break;
                     WinchCore.Log.Info("[SplitScreen] autorun: enabling co-op");
@@ -97,7 +97,7 @@ namespace DredgeSplitScreen
                     _stage = _cmds.Contains("inventory") ? 3 : 6;
                     break;
 
-                case 3: // P1 открывает инвентарь — настоящей вкладкой
+                case 3: // P1 opens the inventory — via the real tab
                     if (!Wait(1f)) break;
                     InventoryTab(Seat.P1, true);
                     _stage = 4;
@@ -108,7 +108,7 @@ namespace DredgeSplitScreen
                     InventoryTab(Seat.P1, false);
                     _stage = 41;
                     break;
-                case 41: // P2 открывает инвентарь
+                case 41: // P2 opens the inventory
                     if (!Wait(3f)) break;
                     InventoryTab(Seat.P2, true);
                     _stage = 42;
@@ -125,7 +125,7 @@ namespace DredgeSplitScreen
                     _stage = 6;
                     break;
 
-                case 6: // бинокль P1
+                case 6: // P1 spyglass
                     if (!_cmds.Contains("spyglass")) { _stage = 99; break; }
                     if (!Wait(1f)) break;
                     Spyglass(Seat.P1, true);
@@ -137,7 +137,7 @@ namespace DredgeSplitScreen
                     Spyglass(Seat.P1, false);
                     _stage = 8;
                     break;
-                case 8: // бинокль P2
+                case 8: // P2 spyglass
                     if (!Wait(2f)) break;
                     Spyglass(Seat.P2, true);
                     _stage = 9;
@@ -157,9 +157,9 @@ namespace DredgeSplitScreen
         }
 
         /// <summary>
-        /// Какой обработчик включает контейнер полосы умений. Вызываются по
-        /// очереди все, что в нём умеют SetActive, — от имени владельца полосы —
-        /// и после каждого пишется состояние контейнера.
+        /// Which handler turns on the ability bar container. Every handler that can
+        /// SetActive it is called in turn — as the bar's owner — and the
+        /// container state is logged after each.
         /// </summary>
         private static void BarProbe()
         {
@@ -215,8 +215,8 @@ namespace DredgeSplitScreen
         }
 
         /// <summary>
-        /// Цепочка кнопки инвентаря у каждого игрока: чей геймпад у действия
-        /// вкладки и в каком наборе какого массива оно зарегистрировано.
+        /// Inventory button chain for each player: whose gamepad drives the tab's
+        /// action, and in which set of which array it is registered.
         /// </summary>
         private static void InvProbe()
         {

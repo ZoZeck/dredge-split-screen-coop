@@ -8,15 +8,13 @@ using Object = UnityEngine.Object;
 namespace DredgeSplitScreen
 {
     /// <summary>
-    /// Экран причала (DockUI) игра строит один раз — при причаливании: места,
-    /// собеседники с «!», полоса долга. Данные общие, и напарник мог их поменять,
-    /// пока игрок стоит у причала (игровой тест 2026-12-07):
-    ///   • замечание 31 — разговор с мэром открыл «Сухой док», а у стоявшего у
-    ///     причала напарника оставалась одна кнопка «Отчалить» до перепричаливания;
-    ///   • замечание 32 — полоса долга у игроков расходилась ($33,99 и $43,00).
-    /// Когда у одного игрока кончается разговор, экран причала напарника строится
-    /// заново — если тот просто стоит у причала (без окон и разговора). После
-    /// погашения долга полоса долга обновляется у обоих.
+    /// The game builds the dock screen (DockUI) once, on docking: destinations,
+    /// speakers with "!", the debt bar. The data is shared, and the partner can change it
+    /// while the player stays at the dock (e.g. talking to the mayor unlocks the
+    /// "Dry Dock", paying off debt changes the debt bar).
+    /// When one player's conversation ends, the partner's dock screen is rebuilt,
+    /// if the partner is just standing at the dock (no windows or conversation). After
+    /// a debt payment, the debt bar is updated for both.
     /// </summary>
     [HarmonyPatch]
     internal static class CoopDockRefresh
@@ -28,7 +26,7 @@ namespace DredgeSplitScreen
         private static readonly AccessTools.FieldRef<DockUI, DredgePlayerActionHold> LeaveAction = AccessTools.FieldRefAccess<DockUI, DredgePlayerActionHold>("leaveAction");
         private static readonly AccessTools.FieldRef<DockUI, DockProgressUI> Progress = AccessTools.FieldRefAccess<DockUI, DockProgressUI>("dockProgressUI");
 
-        /// <summary>Сколько раз экран причала перестраивался (диагностика теста), по местам.</summary>
+        /// <summary>How many times the dock screen was rebuilt (test diagnostics), per seat.</summary>
         public static readonly int[] Rebuilt = new int[2];
 
         public static void Tick()
@@ -54,7 +52,7 @@ namespace DredgeSplitScreen
         private static DockUI DockUiOf(Seat seat) =>
             Object.FindObjectsOfType<DockUI>().FirstOrDefault(d => CoopContext.OwnerOf(d) == seat);
 
-        /// <summary>Перестроить экран причала игрока, если он просто стоит у причала.</summary>
+        /// <summary>Rebuild a player's dock screen if they are just standing at the dock.</summary>
         public static bool Rebuild(Seat seat, string why)
         {
             try
@@ -69,7 +67,7 @@ namespace DredgeSplitScreen
                     bool onlyDock = windows.Count == 1 && windows[0] == UIWindowType.DOCK;
                     if (!CoopRules.DockRebuildAllowed(boat.IsDocked, dock != null, onlyDock, Talking(seat), ShowPending(ui)))
                         return false;
-                    // как при отчаливании: снять «Отчалить», иначе повторный показ повесит его второй раз
+                    // as on casting off: remove "Cast off", otherwise showing again adds it a second time
                     GameManager.Instance.Input.RemoveActionListener(new DredgePlayerActionBase[] { LeaveAction(ui) }, ActionLayer.DOCKED);
                     ui.HideUI();
                     ui.StartCoroutine((System.Collections.IEnumerator)ShowUIWithDelay.Invoke(ui, new object[] { dock, 0f }));
@@ -81,7 +79,7 @@ namespace DredgeSplitScreen
             catch (Exception e) { WinchCore.Log.Warn($"[SplitScreen] dock refresh {seat} failed: {e.Message}"); return false; }
         }
 
-        /// <summary>Полоса долга — у обоих, кто сейчас у причала.</summary>
+        /// <summary>The debt bar, for everyone currently docked.</summary>
         private static void RefreshProgress()
         {
             if (!CoopBoat.IsActive) return;

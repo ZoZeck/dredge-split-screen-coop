@@ -7,23 +7,23 @@ using Winch.Core;
 namespace DredgeSplitScreen
 {
     /// <summary>
-    /// Случайные события мира — у каждого игрока свои (решение владельца 2026-12-06).
+    /// Random world events are per player (project owner's decision, 2026-12-06).
     ///
-    /// В игре один WorldEventManager и одно текущее событие. Мод делит его
-    /// состояние по местам (CoopFields): текущее событие, время последней
-    /// попытки, туманный горн, изгнание. Update выполняется дважды — как P1 и
-    /// как P2, — и каждый игрок раз в 0,1 дня пробует событие по своей панике,
-    /// своему месту и времени, как в одиночной игре.
+    /// The game has one WorldEventManager and one current event. The mod splits its
+    /// state by seat (CoopFields): current event, last roll time,
+    /// foghorn, banish. Update runs twice — as P1 and
+    /// as P2 — and every 0.1 day each player rolls for an event using their own panic,
+    /// position and time, as in single-player.
     ///
-    /// Правила, чтобы угроз не становилось больше:
-    ///  - вид (или семья: корабли-призраки, смерчи, скаты, киты, Левиафан),
-    ///    который идёт у одного, другому не выпадает;
-    ///  - задержка повтора общая — история в сейве одна;
-    ///  - лодки ближе NearDistance делят одно событие: пока у одного идёт
-    ///    событие, другой не пробует; если оба свободны, пробует P1 за двоих.
+    /// Rules so that threats don't multiply:
+    ///  - a kind (or family: ghost ships, waterspouts, rays, whales, Leviathan)
+    ///    running for one player is not rolled for the other;
+    ///  - the repeat cooldown is shared — there is one history in the save;
+    ///  - boats closer than NearDistance share one event: while one has an
+    ///    event, the other doesn't roll; if both are free, P1 rolls for both.
     ///
-    /// Объекты события получают владельца — того, у кого оно появилось: их
-    /// Update и корутины видят его лодку (CoopOwnership.PatchTypes).
+    /// Event objects get an owner — the player they appeared for: their
+    /// Update and coroutines see that player's boat (CoopOwnership.PatchTypes).
     /// </summary>
     [HarmonyPatch]
     internal static class CoopWorldEvents
@@ -48,7 +48,7 @@ namespace DredgeSplitScreen
                 () => Wem == null ? null : new EventRef { V = Current(Wem) },
                 v => { if (Wem != null && v is EventRef r) Current(Wem) = r.V; },
                 () => new EventRef());
-            // P2 начинает отсчёт попыток с момента включения коопа.
+            // P2 starts counting rolls from the moment co-op is enabled.
             CoopFields.AddValueField<WorldEventManager, float>("WEM.timeOfLastRoll", () => Wem, "timeOfLastRoll", () => GameManager.Instance.Time.TimeAndDay);
             CoopFields.AddValueField<WorldEventManager, float>("WEM.foghornHoldTime", () => Wem, "foghornHoldTime", () => 0f);
             CoopFields.AddValueField<WorldEventManager, int>("WEM.foghornBlastCount", () => Wem, "foghornBlastCount", () => 0);
@@ -57,7 +57,7 @@ namespace DredgeSplitScreen
             WinchCore.Log.Info("[SplitScreen] world events: per-seat state registered");
         }
 
-        /// <summary>Текущее событие игрока, не трогая поля.</summary>
+        /// <summary>The player's current event, without touching the fields.</summary>
         public static WorldEvent EventOf(Seat seat)
         {
             if (!CoopBoat.IsActive) return Wem == null ? null : Current(Wem);
@@ -74,11 +74,10 @@ namespace DredgeSplitScreen
             return a != null && b != null && Vector3.Distance(a.transform.position, b.transform.position) < NearDistance;
         }
 
-        /// <summary>Семья события: одинаковые угрозы разных видов считаются одной.</summary>
-        /// <summary>Семья события: одинаковые угрозы разных видов считаются одной (CoopRules).</summary>
+        /// <summary>Event family: identical threats of different kinds count as one (CoopRules).</summary>
         public static string Family(WorldEventData d) => d == null ? null : CoopRules.ThreatFamily(d.name);
 
-        // ------------------------------------------------- два прохода Update
+        // ------------------------------------------------- two Update passes
 
         [HarmonyPrefix, HarmonyPatch(typeof(WorldEventManager), "Update")]
         private static void UpdatePrefix(out bool __state)
@@ -103,7 +102,7 @@ namespace DredgeSplitScreen
             return __exception;
         }
 
-        // ------------------------------------------------- одно на двоих рядом
+        // ------------------------------------------------- one event for two nearby boats
 
         [HarmonyPrefix, HarmonyPatch(typeof(WorldEventManager), "RollForEvent")]
         private static bool RollPrefix()
@@ -115,26 +114,26 @@ namespace DredgeSplitScreen
                                           p1 != null && !p1.IsDocked && !p1.IsFishing);
         }
 
-        // ------------------------------------------------- без повторов у двоих
+        // ------------------------------------------------- no repeats across both players
 
         [HarmonyPostfix, HarmonyPatch(typeof(WorldEventManager), "TestWorldEvent", new[] { typeof(WorldEventData), typeof(bool) })]
         private static void TestPostfix(WorldEventData __0, ref bool __result)
         {
             if (!__result || !CoopBoat.IsActive || __0 == null) return;
             var me = CoopContext.Current;
-            // «Глаза» — один объект, привязанный к лодке P1 (FollowPlayer/EyeParticles).
+            // "Eyes" is a single object bound to P1's boat (FollowPlayer/EyeParticles).
             var other = EventOf(Other(me));
             __result = CoopRules.RandomEventAllowed((int)me, Family(__0), other == null ? null : Family(other.worldEventData),
                                                     __0.eventType == WorldEventType.EYE_PARTICLES);
         }
 
-        // ------------------------------------------------- прямой запуск (край мира, сюжет)
+        // ------------------------------------------------- direct start (world edge, story)
 
         /// <summary>
-        /// Край мира и сюжет запускают событие напрямую, мимо выбора. Лодки
-        /// рядом — одно событие на двоих: если у напарника уже идёт та же семья
-        /// (Левиафан за краем), второе не появляется. Далеко друг от друга —
-        /// у каждого своё, даже два Левиафана сразу (правило владельца 2026-12-06).
+        /// The world edge and the story start an event directly, bypassing the roll. Boats
+        /// nearby share one event: if the partner already has the same family
+        /// (Leviathan beyond the edge), the second one doesn't appear. Far apart —
+        /// each gets their own, even two Leviathans at once (project owner's rule, 2026-12-06).
         /// </summary>
         [HarmonyPrefix, HarmonyPatch(typeof(WorldEventManager), "DoEvent")]
         private static bool DoEventPrefix(WorldEventData __0)
@@ -149,7 +148,7 @@ namespace DredgeSplitScreen
             return true;
         }
 
-        // ------------------------------------------------- владелец объектов события
+        // ------------------------------------------------- owner of event objects
 
         [HarmonyPostfix, HarmonyPatch(typeof(WorldEventManager), "DoEvent")]
         private static void DoEventPostfix(WorldEventManager __instance, WorldEventData __0, bool __runOriginal)

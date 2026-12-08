@@ -4,20 +4,20 @@ using UnityEngine;
 namespace DredgeSplitScreen
 {
     /// <summary>
-    /// Камни-призраки — общие для двоих (решение владельца 2026-12-06).
+    /// Ghost rocks are shared by both players (project owner's decision (2026-12-06)).
     ///
-    /// В одиночной игре камень (GhostRockManager.UpdateRock) нужен, когда
-    /// паника игрока ниже порога камня, ночь и лодка не дальше
-    /// maxDistanceThreshold. Появляется камень только если лодка не ближе
-    /// minDistanceThreshold — так он не возникает на глазах. Исчезает, когда
-    /// больше не нужен и его не видит ни одна камера (Renderer.isVisible).
+    /// In single-player a rock (GhostRockManager.UpdateRock) is needed when the
+    /// player's panic is below the rock's threshold, it is night and the boat is
+    /// within maxDistanceThreshold. A rock appears only if the boat is no closer
+    /// than minDistanceThreshold, so it never pops up in view. It disappears when
+    /// no longer needed and no camera sees it (Renderer.isVisible).
     ///
-    /// В коопе то же самое с учётом двоих:
-    ///  - камень нужен, если он нужен хотя бы одному (по его панике и
-    ///    расстоянию) — и тогда он есть у обоих, это один объект мира;
-    ///  - появляется, только если обе лодки не ближе minDistanceThreshold —
-    ///    ни у кого не возникает на глазах;
-    ///  - исчезает, когда не нужен никому и не виден ни одной из двух камер.
+    /// In co-op the same, accounting for two players:
+    ///  - a rock is needed if at least one player needs it (by their panic and
+    ///    distance), and then both have it, since it's a single world object;
+    ///  - it appears only if both boats are no closer than minDistanceThreshold,
+    ///    so it pops up in view for nobody;
+    ///  - it disappears when nobody needs it and neither of the two cameras sees it.
     /// </summary>
     [HarmonyPatch]
     internal static class CoopGhostRocks
@@ -62,13 +62,13 @@ namespace DredgeSplitScreen
 
         private static float Sanity(Player p) => p.Sanity != null ? p.Sanity.CurrentSanity : 1f;
 
-        /// <summary>Для тестов: сколько камней появилось и как близко к ближайшей лодке.</summary>
+        /// <summary>For tests: how many rocks appeared and how close to the nearest boat.</summary>
         public static int Appeared;
         public static float ClosestAppear = float.MaxValue;
 
         public static float MinDistance(GhostRockManager m) => Config(m)?.minDistanceThreshold ?? 0f;
 
-        /// <summary>Для тестов: сколько камней сейчас показано и ближайший к лодке.</summary>
+        /// <summary>For tests: how many rocks are shown now and the nearest one to each boat.</summary>
         public static (int shown, float nearestToP1, float nearestToP2) Stats()
         {
             int n = 0; float n1 = float.MaxValue, n2 = float.MaxValue;

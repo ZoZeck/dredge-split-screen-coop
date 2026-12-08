@@ -7,30 +7,29 @@ using Winch.Core;
 namespace DredgeSplitScreen
 {
     /// <summary>
-    /// Подмена полей синглтонов при смене места — основной механизм контекста.
+    /// Swapping singleton fields on seat change: the core context mechanism.
     ///
-    /// Почему не префиксы на геттерах. Геттеры авто-свойств (три инструкции IL)
-    /// Mono встраивает в вызывающий код мимо Harmony — не везде, но
-    /// непредсказуемо. Последний случай: AbilityRadial.Awake прочитал
-    /// GameManager.Input.Controls встроенно, и радиаль P2 получила кнопки
-    /// ПЕРВОГО геймпада — открывалась от LB первого игрока и зависала.
-    /// До этого так же обошли нас сеттеры set_Player / set_PlayerCamera и
-    /// триггер TriggerGameUnloaded.
+    /// Why not getter prefixes. Mono inlines auto-property getters (three IL
+    /// instructions) into callers, bypassing Harmony: not everywhere, but
+    /// unpredictably. E.g. AbilityRadial.Awake read GameManager.Input.Controls
+    /// inlined, so P2's radial got the FIRST gamepad's buttons. Setters
+    /// (set_Player / set_PlayerCamera) and TriggerGameUnloaded slipped past
+    /// the same way.
     ///
-    /// Встроенный геттер читает ПОЛЕ. Значит, надёжно — подменять само поле:
-    /// при переходе P1 -> P2 поля получают значения второго игрока, при обратном —
-    /// возвращают значения первого. Переход отслеживает CoopContext: каждый
-    /// Enter/Exit вызывает Reapply, а поля трогаются только при реальной смене
-    /// места, не на каждую область.
+    /// An inlined getter reads the FIELD. So the reliable way is to swap the
+    /// field itself: on P1 -> P2 the fields get the second player's values, and
+    /// on the way back the first player's. CoopContext tracks transitions: every
+    /// Enter/Exit calls Reapply, and fields are touched only on an actual seat
+    /// change, not for every scope.
     ///
-    /// Подмена двусторонняя: уходя с места, текущее значение поля запоминается
-    /// как значение этого места. Если код P2 что-то записал в поле (клон в Awake
-    /// пишет себя в GameManager.Player встроенным сеттером), запись остаётся у
-    /// P2 и не протекает к P1.
+    /// The swap is two-way: when leaving a seat, the field's current value is
+    /// stored as that seat's value. If P2 code wrote to the field (the clone's
+    /// Awake writes itself into GameManager.Player via an inlined setter), the
+    /// write stays with P2 and doesn't leak to P1.
     ///
-    /// Значение P2 берётся лениво из поставщика при первом переходе: интерфейс
-    /// бинокля P2, например, появляется позже лодки. Пока поставщик отдаёт null,
-    /// поле не подменяется.
+    /// P2's value is taken lazily from the provider on the first transition:
+    /// P2's spyglass UI, for example, appears later than the boat. While the
+    /// provider returns null, the field isn't swapped.
     /// </summary>
     internal static class CoopFields
     {
@@ -42,7 +41,7 @@ namespace DredgeSplitScreen
             public Func<object> P2Provider;
             public object P1, P2;
             public bool P2Ready, Swapped;
-            public string Key;   // "Тип.поле" — для поиска дублей
+            public string Key;   // "Type.field", to detect duplicates
         }
 
         private static readonly List<Slot> Slots = new List<Slot>();
@@ -65,25 +64,25 @@ namespace DredgeSplitScreen
                 () => CoopBoat.SecondaryCamera);
             Add<GameManager, PlayerAbilityManager>("PlayerAbilities", () => GameManager.Instance, "<PlayerAbilities>k__BackingField",
                 () => CoopAbilities.P2Manager);
-            // Свой пересчёт скорости, света и прочего — из своего инвентаря.
+            // Speed, light etc. recomputed from each player's own inventory.
             Add<GameManager, PlayerStats>("PlayerStats", () => GameManager.Instance, "<PlayerStats>k__BackingField",
                 () => CoopBoatData.P2Stats);
-            // Своя вибрация: P2 вибрирует через свой менеджер и свой геймпад (CoopVibration).
+            // Own vibration: P2 vibrates via its own manager and gamepad (CoopVibration).
             Add<GameManager, VibrationManager>("Vibration", () => GameManager.Instance, "_vibrationManager",
                 () => CoopVibration.P2);
             Add<DredgeInputManager, DredgeControlBindings>("Controls", () => GameManager.Instance?.Input, "controls",
                 () => CoopInput.Player2Bindings);
-            // Иконки подсказок: у P2 всегда геймпад, его собственного стиля.
+            // Prompt icons: P2 always uses a gamepad, of its own style.
             AddValue<DredgeInputManager, BindingSourceType>("InputType", () => GameManager.Instance?.Input, "prevInputControlType",
                 () => BindingSourceType.DeviceBindingSource);
             AddValue<DredgeInputManager, InputDeviceStyle>("DeviceStyle", () => GameManager.Instance?.Input, "prevInputDeviceStyle",
                 () => CoopInput.Player2Device?.DeviceStyle ?? InputDeviceStyle.XboxOne);
-            // Слой ввода и наборы действий — у каждого свои. DredgeInputManager.Update
-            // обновляет только набор активного слоя: при общем слое P1, открыв
-            // инвентарь, останавливал лодку P2. У P2 свой массив наборов (все
-            // действия, созданные от его имени, регистрируются в нём) и свой слой;
-            // его набор обновляет отдельный проход (Patches: InputUpdateP2Patch).
-            // P2 при включении не у причала — его слой BASE.
+            // Each player has their own input layer and action sets. DredgeInputManager.Update
+            // updates only the active layer's set: with a shared layer, P1 opening the
+            // inventory would stop P2's boat. P2 has its own set array (all actions
+            // created on its behalf register there) and its own layer; its set is
+            // updated by a separate pass (Patches: InputUpdateP2Patch).
+            // P2 isn't docked when co-op starts, so its layer is BASE.
             Add<DredgeInputManager, DredgePlayerActionSet[]>("ActionSets", () => GameManager.Instance?.Input, "playerActionSets",
                 NewActionSets);
             AddValue<DredgeInputManager, ActionLayer>("ActionLayer", () => GameManager.Instance?.Input, "activeActionLayer",
@@ -97,7 +96,7 @@ namespace DredgeSplitScreen
             WinchCore.Log.Info($"[SplitScreen] fields: {Slots.Count} singleton fields swap per seat");
         }
 
-        /// <summary>Вернуть поля первому игроку и забыть всё.</summary>
+        /// <summary>Return the fields to the first player and forget everything.</summary>
         public static void Uninstall()
         {
             if (_active && _applied == Seat.P2) Switch(Seat.P1);
@@ -107,9 +106,9 @@ namespace DredgeSplitScreen
             _p2Sets = null;
         }
 
-        // ----------------------------------------------- страховка по полям
+        // ----------------------------------------------- field safety net
 
-        /// <summary>Снимок всех полей объекта — до пробуждения копии интерфейса.</summary>
+        /// <summary>Snapshot of all of an object's fields, taken before the UI copy wakes up.</summary>
         public static Dictionary<System.Reflection.FieldInfo, object> Snapshot(object o)
         {
             var d = new Dictionary<System.Reflection.FieldInfo, object>();
@@ -124,9 +123,9 @@ namespace DredgeSplitScreen
         }
 
         /// <summary>
-        /// Поля, которые пробуждение копии изменило, а подмены для них нет,
-        /// становятся подменяемыми: значение P1 — что было до, P2 — что стало.
-        /// Звать изнутри области P2 (подмены сейчас на месте P2).
+        /// Fields changed by the copy's wake-up that have no swap become swapped:
+        /// P1's value is the one before, P2's the one after.
+        /// Call from inside a P2 scope (swaps are currently on P2's seat).
         /// </summary>
         public static void AdoptChanges(object o, Dictionary<System.Reflection.FieldInfo, object> before, string reason)
         {
@@ -138,7 +137,7 @@ namespace DredgeSplitScreen
                 try { now = f.GetValue(o); } catch { continue; }
                 bool same = f.FieldType.IsValueType ? Equals(now, kv.Value) : ReferenceEquals(now, kv.Value);
                 if (same) continue;
-                if (typeof(Delegate).IsAssignableFrom(f.FieldType)) continue;   // подписки на события — не состояние места
+                if (typeof(Delegate).IsAssignableFrom(f.FieldType)) continue;   // event subscriptions aren't seat state
                 string key = f.DeclaringType.Name + "." + f.Name;
                 if (Slots.Exists(x => x.Key == key)) continue;
 
@@ -168,9 +167,9 @@ namespace DredgeSplitScreen
         }
 
         /// <summary>
-        /// Внешняя подмена: произвольные Get/Set — запись словаря SaveData,
-        /// список улучшений и т.п. (CoopBoatData). Регистрировать после Install
-        /// и до первого перехода в P2.
+        /// External swap with arbitrary Get/Set: a SaveData dictionary entry,
+        /// the upgrade list, etc. (CoopBoatData). Register after Install and
+        /// before the first transition to P2.
         /// </summary>
         public static void AddSlot(string name, Func<object> get, Action<object> set, Func<object> p2)
         {
@@ -190,7 +189,7 @@ namespace DredgeSplitScreen
             return _p2Sets;
         }
 
-        /// <summary>Поле-ссылка, регистрируемое после Install (этап 5: UI, GridManager).</summary>
+        /// <summary>Reference field registered after Install (UI, GridManager).</summary>
         public static void AddField<TOwner, TField>(string name, Func<TOwner> owner, string field, Func<TField> p2)
             where TOwner : class where TField : class => Add(name, owner, field, p2);
 
@@ -210,7 +209,7 @@ namespace DredgeSplitScreen
 
         private static bool Same(object a, object b) => CoopRules.SameValue(a, b);
 
-        /// <summary>Поле значимого типа (float, bool, int) — через скомпилированный доступ.</summary>
+        /// <summary>Value-type field (float, bool, int), via compiled access.</summary>
         public static void AddValueField<TOwner, TField>(string name, Func<TOwner> owner, string field, Func<TField> p2)
             where TOwner : class where TField : struct => AddValue(name, owner, field, p2);
 
@@ -228,9 +227,9 @@ namespace DredgeSplitScreen
             });
         }
 
-        // ---------------------------------------------------------- переходы
+        // ---------------------------------------------------------- transitions
 
-        /// <summary>Привести поля к текущему месту. Дёшево, если место не менялось.</summary>
+        /// <summary>Bring fields in line with the current seat. Cheap if the seat hasn't changed.</summary>
         public static void Reapply()
         {
             if (!_active) return;
@@ -238,7 +237,7 @@ namespace DredgeSplitScreen
             if (want != _applied) Switch(want);
         }
 
-        /// <summary>Сколько тиков Stopwatch ушло на переключения (для замера производительности).</summary>
+        /// <summary>Stopwatch ticks spent on switching (for performance measurement).</summary>
         public static long SwitchTicks;
 
         private static void Switch(Seat to)
@@ -264,7 +263,7 @@ namespace DredgeSplitScreen
                             s.P2Ready = true;
                         }
                         s.P1 = s.Get();
-                        // Одинаковые значения не переписываем: запись дороже сравнения.
+                        // Don't rewrite equal values: a write costs more than a compare.
                         if (!Same(s.P1, s.P2)) s.Set(s.P2);
                         s.Swapped = true;
                     }
@@ -284,7 +283,7 @@ namespace DredgeSplitScreen
             Transitions++;
         }
 
-        /// <summary>Значение поля у данного места — не трогая поля.</summary>
+        /// <summary>The field's value for the given seat, without touching the field.</summary>
         public static object ValueFor(string name, Seat seat)
         {
             foreach (var s in Slots)

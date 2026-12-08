@@ -6,14 +6,14 @@ using Winch.Core;
 namespace DredgeSplitScreen
 {
     /// <summary>
-    /// Окно обучения («Вращайте камеру…») — в своей половине.
+    /// The tutorial window ("Rotate the camera…") stays in its own half.
     ///
-    /// Шаг обучения задаёт якоря и сдвиг окна (TutorialStepData.position) в
-    /// единицах холста во весь экран: например, центр и −480 по X — «середина
-    /// левой части экрана». В половине тот же сдвиг уводил окно за край, у
-    /// стыка его обрезал разделитель (замечание 17, 2026-12-07). Сдвиг
-    /// пересчитывается в долю половины (та же относительная точка), а окно
-    /// затем прижимается внутрь половины.
+    /// A tutorial step sets the window's anchors and offset (TutorialStepData.position) in
+    /// full-screen canvas units: e.g. centre and −480 on X means "middle of the
+    /// left part of the screen". In a half the same offset pushed the window off the edge, and at the
+    /// seam the divider clipped it. The offset
+    /// is converted to a fraction of the half (the same relative point), and the window
+    /// is then clamped inside the half.
     /// </summary>
     [HarmonyPatch(typeof(TutorialPopup), nameof(TutorialPopup.Show))]
     internal static class CoopTutorial
@@ -27,10 +27,10 @@ namespace DredgeSplitScreen
                 if (!CoopBoat.IsActive || __instance == null || stepData == null) return;
                 var rt = (RectTransform)__instance.transform;
                 var half = rt.parent as RectTransform;
-                if (half == null || !half.name.StartsWith("CoopHalf_")) return;   // окна мини-игр стоят в своих окнах
+                if (half == null || !half.name.StartsWith("CoopHalf_")) return;   // minigame windows sit inside their own windows
                 float s = CoopUi.HalfScale;
                 if (s <= 0f) return;
-                // ширина половины в единицах холста — W/(2s), высота — H/s: та же доля
+                // half width in canvas units is W/(2s), height is H/s: same fraction
                 var (ox, oy) = CoopRules.TutorialOffsetInHalf(stepData.position.x, stepData.position.y, s);
                 rt.anchoredPosition = new Vector2(ox, oy);
                 Clamp(rt, half);
@@ -38,7 +38,7 @@ namespace DredgeSplitScreen
             catch (Exception e) { WinchCore.Log.Warn($"[SplitScreen] tutorial: placement failed: {e.Message}"); }
         }
 
-        /// <summary>Сдвинуть окно целиком внутрь половины (с отступом), если вылезает.</summary>
+        /// <summary>Move the whole window inside the half (with a margin) if it sticks out.</summary>
         private static void Clamp(RectTransform rt, RectTransform half)
         {
             Canvas.ForceUpdateCanvases();

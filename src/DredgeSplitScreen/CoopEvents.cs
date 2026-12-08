@@ -10,88 +10,88 @@ using Winch.Core;
 namespace DredgeSplitScreen
 {
     /// <summary>
-    /// Шина событий: кто слышит событие и от чьего имени.
+    /// Event bus: who hears an event and on whose behalf.
     ///
-    /// GameEvents (86 событий) и ApplicationEvents (23) — глобальные. Их слушают
-    /// и лодки, и UI, и мир. Без разводки каждое событие одного игрока слышали
-    /// компоненты обоих: включил фонарь P1 — иконка загорается в полосе P2,
-    /// бинокль P1 затемняет обе половины, открыл P1 инвентарь — реагирует
-    /// интерфейс P2.
+    /// GameEvents (86 events) and ApplicationEvents (23) are global. They are heard
+    /// by the boats, the UI and the world. Without routing, every event of one player
+    /// reached the components of both: P1 turns on the light — the icon lights up in P2's bar,
+    /// P1's spyglass darkens both halves, P1 opens the inventory — P2's
+    /// UI reacts.
     ///
-    /// Правило:
-    ///   1. СОБЫТИЕ ИГРОКА (список LocalEvents — причал, умения, окна, слой
-    ///      ввода, внешний вид лодки…), поднятое ЯВНО от имени игрока X, —
-    ///      компоненты другого игрока его не слышат.
-    ///   2. Всё остальное слышат все, но обработчик на компоненте игрока
-    ///      выполняется от ИМЕНИ ЕГО ВЛАДЕЛЬЦА. Пример: смену дня поднимает
-    ///      ничей TimeController — полоса P2 обрабатывает её как P2 и читает
-    ///      свои данные.
-    ///   Ничьи подписчики (мир, монстры, общий UI) всегда слышат всех, как в
-    ///   ванили: монстр должен реагировать на гудок любой лодки.
+    /// The rule:
+    ///   1. A PLAYER EVENT (the LocalEvents list — dock, abilities, windows, input
+    ///      layer, boat appearance…) raised EXPLICITLY on behalf of player X
+    ///      is not heard by the other player's components.
+    ///   2. Everything else is heard by everyone, but a handler on a player's component
+    ///      runs on behalf of ITS OWNER. Example: the day change is raised by the
+    ///      unowned TimeController — P2's bar handles it as P2 and reads
+    ///      its own data.
+    ///   Unowned subscribers (world, monsters, shared UI) always hear everyone, as in
+    ///   vanilla: a monster must react to any boat's foghorn.
     ///
-    /// «Явно» — в CoopContext открыта область: жизненный цикл компонента
-    /// игрока или его действие ввода. Событие игрока, поднятое неявно (ничьим
-    /// кодом), доставляется всем: чьё оно — неизвестно.
+    /// "Explicitly" means a scope is open in CoopContext: a player component's
+    /// lifecycle or its input action. A player event raised implicitly (by unowned
+    /// code) is delivered to everyone: whose it is is unknown.
     ///
-    /// Почему не наоборот (всё фильтровать): сюжетные умения общие, а событие
-    /// OnPlayerAbilitiesChanged поднимает действие игрока, сдавшего реликвию.
-    /// Под фильтром лодка второго об открытом умении не узнала бы.
+    /// Why not the other way round (filter everything): story abilities are shared, and
+    /// OnPlayerAbilitiesChanged is raised by the action of the player who handed in the relic.
+    /// With a filter, the second player's boat would never learn about the unlocked ability.
     ///
-    /// Механика — префиксы на аксессорах add_/remove_ каждого события.
-    /// Обработчик, чья цель — компонент, заменяется обёрткой, собранной через
-    /// Expression под точный тип делегата. Аксессоры field-like событий
-    /// содержат цикл CompareExchange, Mono их не встраивает — перехват
-    /// надёжен. В отличие от методов-триггеров вида OnX?.Invoke(): те крошечные
-    /// и встраиваются (так провалился первый перехват выхода в меню).
+    /// Mechanics: prefixes on the add_/remove_ accessors of every event.
+    /// A handler whose target is a component is replaced by a wrapper built via
+    /// Expression for the exact delegate type. Accessors of field-like events
+    /// contain a CompareExchange loop, Mono doesn't inline them — interception
+    /// is reliable. Unlike trigger methods like OnX?.Invoke(): those are tiny
+    /// and get inlined.
     /// </summary>
     internal static class CoopEvents
     {
         /// <summary>
-        /// Подсказки: «ничей» запрос (общее меню без хозяина — настройки, пауза) показывает
-        /// только панель того, кто ведёт общее меню (игровой тест 2026-12-07: две подсказки
-        /// «Режим игры»).
+        /// Tooltips: an unowned request (shared menu with no owner — settings, pause) is shown
+        /// only by the panel of whoever drives the shared menu (playtest 2026-12-07: two
+        /// "Game mode" tooltips).
         /// </summary>
         private static readonly HashSet<string> SharedUiEvents = new HashSet<string> { "OnUITooltipRequested", "OnUITooltipClearRequested" };
 
-        /// <summary>События, которые принадлежат игроку, поднявшему их.</summary>
+        /// <summary>Events that belong to the player who raised them.</summary>
         private static readonly HashSet<string> LocalEvents = new HashSet<string>
         {
-            // окна и режимы — у каждого свои
+            // windows and modes — per player
             "OnGameWindowToggled", "OnPopupWindowToggled", "OnTopUIToggleRequested",
             "OnMaintenanceModeToggled", "OnQuestGridViewChange", "OnDetailPopupShowChange",
             "OnUIWindowToggled", "OnDialogToggled", "OnUITooltipRequested", "OnUITooltipClearRequested",
             "OnInputActionLayerChanged",
-            // сетка предметов — у каждого свой курсор и свой инвентарь
+            // item grid — each player has their own cursor and inventory
             "OnItemPickedUp", "OnItemPlaceComplete", "OnItemQuickMoved", "OnItemHoveredChanged",
             "OnItemRotated", "OnFocusedGridCellChanged", "OnItemRemovedFromCursor",
             "OnCanInstallHoveredItemChanged",
-            // лодка и её состояние
+            // the boat and its state
             "OnPlayerDockedToggled", "OnHarvestModeToggled", "OnActivelyHarvestingChanged",
             "OnHarvestZoneBecomeActive", "OnPlayerInteractedWithPOI", "OnTeleportBegin", "OnTeleportComplete",
             "OnPlayerHitByMonster", "OnMonsterAttachedToPlayer", "OnPlayerEnteredOoze",
             "OnPlayerStatsChanged", "OnEquipmentDamageChanged", "OnPlayerDamageChanged",
             "OnUpgradesChanged", "OnBoatModelChanged", "OnIcebreakerEquipChanged",
             "OnFoghornStyleChanged", "OnBoatColorsChanged", "OnBoatBuntingChanged", "OnBoatFlagChanged",
-            // умения
+            // abilities
             "OnPlayerAbilitySelected", "OnPlayerAbilityToggled", "OnAbilityItemCycled",
             "OnRadialMenuShowingToggled",
-            // разговор — у каждого свой (цель 6)
+            // dialogue — per player (goal 6)
             "OnDialogueStarted", "OnDialogueCompleted",
-            // маленькие уведомления сбоку — только тому, с кем случилось (решение владельца 2026-12-06)
+            // small side notifications — only to the player they happened to (project owner's decision, 2026-12-06)
             "OnNotificationTriggered",
         };
 
         private sealed class Entry
         {
             public Component Target;
-            /// <summary>Владелец обработчика-«не компонента», определённый при подписке.</summary>
+            /// <summary>Owner of a non-component handler, determined at subscription.</summary>
             public Seat? PlainOwner;
             public bool Local;
             public string Event;
         }
 
-        // Исходный обработчик -> его обёртки. Стек: один обработчик бывает
-        // подписан дважды, если OnEnable сработал без OnDisable.
+        // Original handler -> its wrappers. A stack: one handler can be
+        // subscribed twice if OnEnable fired without OnDisable.
         private static readonly Dictionary<Delegate, Stack<Delegate>> Wrappers =
             new Dictionary<Delegate, Stack<Delegate>>();
 
@@ -144,11 +144,11 @@ namespace DredgeSplitScreen
 
         // ------------------------------------------------------------ patches
 
-        // Аргумент аксессора меняется через ref value. Префикс обобщённый и
-        // конструируется под тип делегата каждого события (MakeGenericMethod):
-        // HarmonyX не пишет изменения __args обратно — это показала
-        // самопроверка, поэтому нужен типизированный ref-параметр.
-        // __originalMethod говорит, какое это событие.
+        // The accessor argument is changed via ref value. The prefix is generic and
+        // constructed for each event's delegate type (MakeGenericMethod):
+        // HarmonyX does not write __args changes back — the
+        // self-test showed that, so a typed ref parameter is needed.
+        // __originalMethod tells which event this is.
         private static void AddPrefix<T>(ref T value, MethodBase __originalMethod) where T : class
         {
             if (!(value is Delegate handler) || handler.Target == null) return;
@@ -156,11 +156,11 @@ namespace DredgeSplitScreen
             Seat? plainOwner = null;
             if (c == null)
             {
-                // Обработчики-классы, принадлежащие игроку: режимы действий
-                // сетки (DefaultActionHandler и др.) создаёт GridManager игрока.
-                // Без владельца обработчик P2 добавлял свои «Положить / Вращать /
-                // Выбросить» в набор действий P1 — подсказки двоились, а геймпад
-                // P2 управлял предметом P1.
+        // Handler classes owned by a player: the grid action modes
+        // (DefaultActionHandler etc.) are created by the player's GridManager.
+        // Without an owner, P2's handler added its "Place / Rotate /
+        // Discard" to P1's action set — prompts were doubled, and P2's
+        // gamepad controlled P1's item.
                 if (!(handler.Target is BaseGridModeActionHandler)) return;
                 plainOwner = CoopBoat.IsActive ? CoopContext.Current : Seat.P1;
             }
@@ -187,8 +187,8 @@ namespace DredgeSplitScreen
         // ------------------------------------------------------------ dispatch
 
         /// <summary>
-        /// -1 — не вызывать; 0 — вызвать как есть; 1 — вызвать в контексте
-        /// владельца (после вызова — Exit).
+        /// -1 — don't call; 0 — call as is; 1 — call in the owner's
+        /// context (Exit after the call).
         /// </summary>
         private static int Enter(Entry e)
         {
@@ -210,10 +210,10 @@ namespace DredgeSplitScreen
         private static readonly Dictionary<string, int> ImplicitReports = new Dictionary<string, int>();
 
         /// <summary>
-        /// Событие игрока поднято «ничьим» кодом (вне области игрока) — его слышат
-        /// оба. Такие места — источник ошибок вида «P2 управляется кодом P1»:
-        /// первые три случая на событие пишутся в журнал со стеком, чтобы их было
-        /// видно в игре владельца.
+        /// A player event raised by unowned code (outside a player scope) is heard
+        /// by both. Such sites cause bugs like "P2 is controlled by P1's code":
+        /// the first three cases per event are logged with a stack trace so they
+        /// show up in the project owner's play sessions.
         /// </summary>
         private static void ReportImplicit(string ev)
         {
@@ -235,8 +235,8 @@ namespace DredgeSplitScreen
         private static readonly MethodInfo ExitMethod =
             typeof(CoopEvents).GetMethod(nameof(Exit), BindingFlags.NonPublic | BindingFlags.Static);
 
-        // Фабрика обёрток на каждый тип делегата: компилируется один раз, а
-        // подписок при загрузке сцены — тысячи.
+        // Wrapper factory per delegate type: compiled once, while
+        // there are thousands of subscriptions on scene load.
         private static readonly Dictionary<Type, Func<Delegate, Entry, Delegate>> Factories =
             new Dictionary<Type, Func<Delegate, Entry, Delegate>>();
 
@@ -282,14 +282,13 @@ namespace DredgeSplitScreen
                 Expression.Convert(inner, typeof(Delegate)), h, e).Compile();
         }
 
-        // ------------------------------------------------------- самопроверка
+        // ------------------------------------------------------- self-test
 
         /// <summary>
-        /// Работает ли механизм шины: сконструированный обобщённый префикс с
-        /// ref-параметром, переписывающий аргумент. Первая версия шины
-        /// опиралась на __args, и самопроверка показала, что HarmonyX его
-        /// обратно не пишет. Если и этот способ не работает — шина не
-        /// ставится, и это видно в логе, а не молча.
+        /// Whether the bus mechanism works: a constructed generic prefix with a
+        /// ref parameter that rewrites the argument (HarmonyX does not write
+        /// __args back). If this fails, the bus is not installed,
+        /// and that shows in the log rather than silently.
         /// </summary>
         public static bool ArgsWriteBackWorks(Harmony harmony)
         {

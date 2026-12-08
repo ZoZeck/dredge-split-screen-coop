@@ -4,29 +4,29 @@ using UnityEngine;
 namespace DredgeSplitScreen
 {
     /// <summary>
-    /// Шов посередине каждой половины на воде (замечание владельца 2026-12-06).
+    /// Seam down the middle of each half on the water (reported by the project owner, 2026-12-06).
     ///
-    /// PlanarReflections (отражения на воде, из URP Boat Attack) перед каждой
-    /// камерой рендерит отражение отдельной камерой в текстуру и отдаёт её
-    /// шейдеру воды. Камеру отражений он настраивает Camera.CopyFrom(камера
-    /// игрока) — и вместе со всем копирует rect половины экрана (0,0,½,1 или
-    /// ½,0,½,1). Отражение ложилось только в половину текстуры, а вода читает
-    /// текстуру целиком по координатам своей половины — посередине половины
-    /// получался стык, свет и отражения расходились.
+    /// PlanarReflections (water reflections, from URP Boat Attack) renders the
+    /// reflection with a separate camera into a texture before each camera and
+    /// hands it to the water shader. It sets up the reflection camera with
+    /// Camera.CopyFrom(player camera) — which also copies the half-screen rect
+    /// (0,0,½,1 or ½,0,½,1). The reflection filled only half the texture, while
+    /// the water reads the whole texture in its half's coordinates — so a seam
+    /// appeared mid-half and light and reflections didn't line up.
     ///
-    /// Здесь после настройки камере отражений возвращается полный кадр: текстура
-    /// и так создаётся по размеру половины (GetDescriptor берёт pixelWidth
-    /// камеры игрока), так что пропорции совпадают.
+    /// Here, after setup, the reflection camera gets the full frame back: the
+    /// texture is already created at the half's size (GetDescriptor takes the
+    /// player camera's pixelWidth), so the proportions match.
     /// </summary>
     [HarmonyPatch(typeof(PlanarReflections), "UpdateReflectionCamera")]
     internal static class CoopReflections
     {
-        // В игре поле статическое: одна камера отражений на всех.
+        // The game's field is static: one reflection camera shared by all.
         private static readonly AccessTools.FieldRef<Camera> ReflectionCamera =
             AccessTools.StaticFieldRefAccess<Camera>(AccessTools.Field(typeof(PlanarReflections), "_reflectionCamera"));
 
         public static Rect LastRect;
-        /// <summary>Тест: выключить исправление, чтобы сравнить.</summary>
+        /// <summary>Test: turn the fix off to compare.</summary>
         public static bool Enabled = true;
 
         private static void Postfix(PlanarReflections __instance)

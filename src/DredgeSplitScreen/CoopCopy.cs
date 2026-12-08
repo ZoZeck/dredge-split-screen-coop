@@ -11,12 +11,12 @@ using Object = UnityEngine.Object;
 namespace DredgeSplitScreen
 {
     /// <summary>
-    /// «Из одиночной» (решение владельца 2026-12-07): у пустого кооп-слота —
-    /// кнопка, которая копирует одиночное сохранение в этот кооп-слот.
-    /// Одиночное сохранение не меняется (копируются файлы dredge-saveN.bin и
-    /// .json Winch; резервные копии — нет). Вторая лодка появится при первой
-    /// загрузке: копия лодки 1 без улова и сюжетных предметов
-    /// (CoopBoatData.CreateFromP1), у того же причала на соседнем месте.
+    /// "From single-player" (project owner's decision, 2026-12-07): an empty co-op slot has
+    /// a button that copies a single-player save into that co-op slot.
+    /// The single-player save is not changed (dredge-saveN.bin and Winch's .json
+    /// are copied; backups are not). The second boat appears on the first
+    /// load: a copy of boat 1 without catch or story items
+    /// (CoopBoatData.CreateFromP1), at the same dock in the neighbouring slot.
     /// </summary>
     [HarmonyPatch]
     internal static class CoopCopy
@@ -68,16 +68,16 @@ namespace DredgeSplitScreen
             if (tmp != null) tmp.text = CoopMenu.Text(KeyButton);
             copy.SetActive(true);
             int slotNum = (int)AccessTools.Field(typeof(SaveSlotUI), "slotNum").GetValue(slot);
-            // Прямо на кнопку Unity — как у «Кооп» (CoopMenu): обработчик игры ждёт анимацию появления.
+            // Directly on the Unity button, as with "Co-op" (CoopMenu): the game's handler waits for the appear animation.
             var button = copy.GetComponentInChildren<UnityEngine.UI.Button>(true);
             if (button != null) button.onClick.AddListener(() => Pick(slot, slotNum));
             copy.GetComponent<BasicButtonWrapper>()?.SetCanBeClicked(true);
             return copy;
         }
 
-        // ------------------------------------------------------------ выбор и копия
+        // ------------------------------------------------------------ selection and copy
 
-        /// <summary>Одиночные слоты с сохранениями: номер и подпись «причал — день N».</summary>
+        /// <summary>Single-player slots with saves: number and a "dock — day N" label.</summary>
         public static List<(int slot, string label)> SingleSlots()
         {
             var list = new List<(int, string)>();
@@ -124,16 +124,16 @@ namespace DredgeSplitScreen
             buttons.Add(new DialogButtonOptions { buttonString = "prompt.cancel", id = -1, hideOnButtonPress = true, isBackOption = true });
             dm.ShowDialog(new DialogOptions { text = KeyPick, showScrim = true, buttonOptions = buttons.ToArray() }, r =>
             {
-                // Окно игры, закрываясь, никуда не возвращает выбор — геймпад «терял» меню
-                // (замечание 14). Выбор — на «Загрузить» нового слота или обратно на кнопку.
+                // The game's window doesn't return selection anywhere when it closes — the gamepad "lost" the menu.
+                // Selection goes to "Load" of the new slot or back to the button.
                 if (r.id < 0) { Focus(copyButtonOf(slotUi)); return; }
                 PickBoat(slotUi, r.id, coopSlot);
             });
         }
 
         /// <summary>
-        /// «Лодка второго игрока» (решение владельца 2026-12-07, по макету):
-        /// копия лодки 1 или новая лодка, как в начале игры.
+        /// "Second player's boat" (project owner's decision 2026-12-07, per the mockup):
+        /// a copy of boat 1 or a new boat, as at game start.
         /// </summary>
         private static void PickBoat(SaveSlotUI slotUi, int singleSlot, int coopSlot)
         {
@@ -159,7 +159,7 @@ namespace DredgeSplitScreen
         private static GameObject copyButtonOf(SaveSlotUI slot) =>
             Buttons.TryGetValue(slot, out var b) && b != null && b.activeInHierarchy ? b : SelectButton(slot);
 
-        /// <summary>Выбор интерфейса (навигация геймпадом) — на кнопку; через кадр, когда окно уже закрылось.</summary>
+        /// <summary>UI selection (gamepad navigation) goes to the button; one frame later, once the window has closed.</summary>
         public static void Focus(GameObject go)
         {
             if (go == null) return;
@@ -187,7 +187,7 @@ namespace DredgeSplitScreen
             return locales != null && locales.Count > 0 ? locales.Select(l => l.Identifier.Code) : new[] { "en", "ru" };
         }
 
-        /// <summary>Скопировать одиночный слот в кооп-слот. Одиночные файлы только читаются.</summary>
+        /// <summary>Copy a single-player slot into a co-op slot. Single-player files are only read.</summary>
         public static bool Copy(int singleSlot, int coopSlot, bool newBoat = false)
         {
             try
@@ -200,7 +200,7 @@ namespace DredgeSplitScreen
                 string srcJson = Path.ChangeExtension(src, ".json"), dstJson = Path.ChangeExtension(dst, ".json");
                 if (File.Exists(srcJson)) File.Copy(srcJson, dstJson, true);
                 string p2 = CoopSaves.P2Path(coopSlot);
-                if (File.Exists(p2)) File.Delete(p2);   // вторая лодка создаётся заново при первой загрузке
+                if (File.Exists(p2)) File.Delete(p2);   // the second boat is recreated on first load
                 string mark = CoopSaves.P2NewBoatMark(coopSlot);
                 if (newBoat) File.WriteAllText(mark, "new boat for player 2");
                 else if (File.Exists(mark)) File.Delete(mark);

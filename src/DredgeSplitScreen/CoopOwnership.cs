@@ -10,32 +10,32 @@ using Object = UnityEngine.Object;
 namespace DredgeSplitScreen
 {
     /// <summary>
-    /// Этап 3: откуда берётся контекст CoopContext.
+    /// Stage 3: where the CoopContext comes from.
     ///
-    /// Два вида патчей, оба ставятся во время выполнения, а не через атрибуты:
+    /// Two kinds of patches, both installed at runtime rather than via attributes:
     ///
-    /// 1. Жизненный цикл. Для каждого игрового типа MonoBehaviour, который
-    ///    встречается на лодке или на камере игрока, оборачиваются объявленные
-    ///    методы Start / OnEnable / OnDisable / Update / FixedUpdate / LateUpdate
-    ///    и OnTrigger* / OnCollision*. Префикс открывает область с владельцем
-    ///    компонента, финализатор её закрывает — финализатор выполняется и при
-    ///    исключении, так что стек не протекает.
+    /// 1. Lifecycle. For every game MonoBehaviour type that
+    ///    appears on a player's boat or camera, the declared
+    ///    Start / OnEnable / OnDisable / Update / FixedUpdate / LateUpdate
+    ///    and OnTrigger* / OnCollision* methods are wrapped. The prefix opens a scope with the
+    ///    component's owner, the finalizer closes it — the finalizer also runs on
+    ///    an exception, so the stack does not leak.
     ///
-    ///    Эти методы Unity зовёт из нативного цикла, то есть их невозможно
-    ///    встроить в вызывающий код — врезка надёжна.
+    ///    Unity calls these methods from its native loop, so they cannot be
+    ///    inlined into the caller — the hook is reliable.
     ///
-    ///    Типы, у которых в мире слишком много экземпляров вне лодок, не
-    ///    патчатся: каждый их Update платил бы за поиск владельца впустую. Они
-    ///    перечисляются в логе — если в списке окажется что-то важное для
-    ///    второй лодки, это видно сразу.
+    ///    Types with too many instances in the world outside the boats are
+    ///    not patched: each of their Updates would pay for the owner lookup for nothing. They
+    ///    are listed in the log — if something important for the second boat
+    ///    ends up there, it shows right away.
     ///
-    /// 2. Ввод. Update каждого подкласса DredgePlayerActionBase открывает
-    ///    область по набору биндингов: действие, развёрнутое на второй
-    ///    геймпад, выполняет свои обработчики (OnPressBegin и прочие) как P2.
-    ///    Update действий виртуальный — тоже не встраивается.
+    /// 2. Input. Update of every DredgePlayerActionBase subclass opens a
+    ///    scope by binding set: an action deployed to the second
+    ///    gamepad runs its handlers (OnPressBegin and others) as P2.
+    ///    Action Update is virtual — not inlined either.
     ///
-    /// Патчи остаются стоять и после выключения co-op: без второй лодки
-    /// владельцев нет, и префиксы ничего не меняют.
+    /// The patches stay in place after co-op is turned off: without a second boat
+    /// there are no owners, and the prefixes change nothing.
     /// </summary>
     internal static class CoopOwnership
     {
@@ -50,12 +50,12 @@ namespace DredgeSplitScreen
         private static readonly HashSet<MethodBase> Patched = new HashSet<MethodBase>();
         private static bool _actionsPatched;
 
-        // Действия второго набора — по ссылке на объект InControl.
+        // Actions of the second set — by reference to the InControl object.
         private static readonly HashSet<object> P2Controls =
             new HashSet<object>(ReferenceEqualityComparer.Instance);
 
-        // Компилированный доступ к полю: ActionPrefix зовётся на каждом
-        // действии каждый кадр, FieldInfo.GetValue там слишком дорог.
+        // Compiled field access: ActionPrefix is called on every
+        // action every frame, FieldInfo.GetValue is too expensive there.
         private static readonly AccessTools.FieldRef<DredgePlayerActionBase, InControl.IInputControl> Inner =
             AccessTools.FieldRefAccess<DredgePlayerActionBase, InControl.IInputControl>("playerAction");
 
@@ -135,9 +135,9 @@ namespace DredgeSplitScreen
             if (CoopBoat.IsActive && __instance != null)
             {
                 object inner = Inner(__instance);
-                // Действие второго геймпада — явно P2. Ванильное — явно P1 (или
-                // P2, пока он держит общий UI): события, поднятые нажатием,
-                // должны знать, чьи они (CoopEvents).
+                // A second-gamepad action is explicitly P2. A vanilla one is explicitly P1 (or
+                // P2 while it holds the shared UI): events raised by the press
+                // must know whose they are (CoopEvents).
                 if (inner != null)
                     seat = P2Controls.Contains(inner) || CoopInput.P2HasFocus ? Seat.P2 : Seat.P1;
             }
@@ -157,18 +157,15 @@ namespace DredgeSplitScreen
         private static float _nextRescan;
 
         /// <summary>
-        /// Все игровые типы на объектах игроков (лодки, интерфейсы, окна, подсказки,
-        /// рамки выбора, разговоры — все корни CoopContext): жизненный цикл,
-        /// корутины и методы, поднимающие события игрока, выполняются от имени
-        /// владельца экземпляра.
+        /// All game types on player objects (boats, UIs, windows, tooltips,
+        /// selection frames, dialogues — all CoopContext roots): lifecycle,
+        /// coroutines and methods raising player events run on behalf of
+        /// the instance's owner.
         ///
-        /// Раньше типы с большим числом «ничьих» экземпляров (кнопки UISelectable,
-        /// подсказки TextTooltipRequester…) пропускались, а корни, добавленные после
-        /// запуска (окна каюты, подсказка, рамка выбора), не просматривались. Их код
-        /// шёл «ничьим», то есть от имени P1: рамка выбора P2 зависала на экране
-        /// (замечание 23), окно P1 «оставалось открытым» в интерфейсе P2 и запрещало
-        /// его лодке ход (замечание 25). У ничьих экземпляров префикс контекст не
-        /// меняет — для них всё как в ванили.
+        /// Types with many ownerless instances (UISelectable buttons, tooltips…) and roots
+        /// added later (cabin windows, tooltip, selection frame) are covered too: otherwise
+        /// their code ran as P1 and, e.g., P2's selection frame got stuck on screen. For
+        /// ownerless instances the prefix does not change the context — as in vanilla.
         /// </summary>
         public static (int types, int added, int failed) PatchRoots()
         {
@@ -192,13 +189,11 @@ namespace DredgeSplitScreen
         private static bool _globalClosures;
 
         /// <summary>
-        /// Замыкания общих объектов игры (GridManager, способности…), поднимающие события
-        /// игрока или показывающие уведомление, — в контексте, где их создали. Пример
-        /// (игровой тест 2026-12-07): удар ночной рыбы по P2 — GridManager готовит
-        /// «повреждено снаряжение» с загрузкой названия предмета, обратный вызов шёл
-        /// «ничьим», и уведомление о повреждении лодки P2 показывалось у P1.
-        /// Вызывается после типов игроков: их замыкания с полем this уже идут от
-        /// имени владельца компонента и здесь не трогаются.
+        /// Closures of shared game objects (GridManager, abilities…) that raise player events
+        /// or show a notification run in the context where they were created (e.g. the
+        /// "equipment damaged" notification for P2 is shown from an item-name load callback).
+        /// Called after the player types: their closures with a this field already run on
+        /// behalf of the component's owner and are left alone here.
         /// </summary>
         private static int PatchGlobalClosures()
         {
@@ -228,7 +223,7 @@ namespace DredgeSplitScreen
             return n;
         }
 
-        /// <summary>Новые типы на объектах игроков (кнопки и окна, созданные позже) — раз в 10 с.</summary>
+        /// <summary>New types on player objects (buttons and windows created later) — every 10 s.</summary>
         public static void Tick()
         {
             if (!CoopBoat.IsActive || Time.unscaledTime < _nextRescan) return;
@@ -243,14 +238,14 @@ namespace DredgeSplitScreen
         }
 
         /// <summary>
-        /// Обернуть методы жизненного цикла и корутины типов областью владельца.
-        /// Для типов, которые появляются позже лодок (события мира, монстры).
+        /// Wrap the lifecycle methods and coroutines of types in an owner scope.
+        /// For types that appear after the boats (world events, monsters).
         /// </summary>
         public static (int added, int failed) PatchTypes(List<Type> accepted)
         {
             var gameAssembly = typeof(Player).Assembly;
             var ourAssembly = typeof(CoopOwnership).Assembly;
-            // Методы, объявленные на самом типе и на его игровых предках.
+            // Methods declared on the type itself and on its game ancestors.
             var methods = new HashSet<MethodInfo>();
             foreach (var t in accepted)
             {
@@ -274,9 +269,9 @@ namespace DredgeSplitScreen
             var prefix = new HarmonyMethod(typeof(CoopOwnership), nameof(LifecyclePrefix));
             var finalizer = new HarmonyMethod(typeof(CoopOwnership), nameof(ScopeFinalizer));
 
-            // Корутины: MoveNext сгенерированных машин состояний. Unity зовёт его
-            // из своего планировщика, вне всякой области — без патча корутина
-            // компонента P2 выполнялась бы от имени P1. Владелец — поле <>4__this.
+            // Coroutines: MoveNext of the generated state machines. Unity calls it
+            // from its scheduler, outside any scope — without the patch a P2 component's
+            // coroutine would run as P1. The owner is the <>4__this field.
             int coroutines = 0;
             var coPrefix = new HarmonyMethod(typeof(CoopOwnership), nameof(CoroutinePrefix));
             foreach (var t in accepted)
@@ -285,22 +280,21 @@ namespace DredgeSplitScreen
                 {
                     foreach (var nt in cur.GetNestedTypes(BindingFlags.NonPublic))
                     {
-                        // Лямбды и замыкания компонента (DisplayClass с полем this): их зовут
-                        // позже и откуда угодно — обратный вызов загрузки строки, таймер. Так
-                        // UIController.ShowNotification поднимал уведомление «ничьим», и его
-                        // видели оба игрока. Теперь — от имени владельца компонента.
+                        // Lambdas and closures of a component (DisplayClass with a this field) are called
+                        // later and from anywhere (a string-load callback, a timer) — run them on behalf
+                        // of the component's owner.
                         if (!typeof(System.Collections.IEnumerator).IsAssignableFrom(nt) &&
                             !typeof(System.Runtime.CompilerServices.IAsyncStateMachine).IsAssignableFrom(nt))
                         {
                             PatchClosure(nt, cur, finalizer, ref coroutines);
                             continue;
                         }
-                        // Асинхронные методы (IAsyncStateMachine) — как корутины: MoveNext после await.
+                        // Async methods (IAsyncStateMachine) — like coroutines: MoveNext after await.
                         var thisField = nt.GetField("<>4__this", BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic);
                         var move = nt.GetMethod("MoveNext", BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic);
                         if (move == null || nt.ContainsGenericParameters || !Patched.Add(move)) continue;
-                        // Корутина без обращения к this (UIController.RemoveWindow и т.п.):
-                        // владельца нет в полях — он запоминается при запуске (StartCoroutine).
+                        // A coroutine that does not touch this (UIController.RemoveWindow etc.):
+                        // the owner is not in its fields — it is remembered at start (StartCoroutine).
                         if (thisField != null) CoroutineThis[nt] = thisField;
                         else { NoThisCoroutines.Add(nt); PatchStartCoroutine(); }
                         try { Loader.HarmonyInstance.Patch(move, prefix: coPrefix, finalizer: finalizer); coroutines++; }
@@ -310,10 +304,10 @@ namespace DredgeSplitScreen
             }
             if (coroutines > 0) WinchCore.Log.Info($"[SplitScreen] context: {coroutines} coroutine state machines patched now");
 
-            // Методы компонентов, поднимающие события GameEvents / ApplicationEvents
-            // (окно показано/скрыто, подсказка, причал…): событие — владельца
-            // экземпляра, откуда бы метод ни был вызван (колбэк анимации, событие
-            // Unity, чужой код). Иначе «ничье» событие слышат оба игрока.
+            // Component methods raising GameEvents / ApplicationEvents events
+            // (window shown/hidden, tooltip, dock…): the event belongs to the instance's
+            // owner, wherever the method was called from (tween callback, Unity
+            // event, foreign code). Otherwise both players hear an "ownerless" event.
             foreach (var t in accepted)
                 for (var cur = t; cur != null && cur.Assembly == gameAssembly; cur = cur.BaseType)
                 {
@@ -347,7 +341,7 @@ namespace DredgeSplitScreen
 
         private static readonly Dictionary<Type, FieldInfo> ClosureThis = new Dictionary<Type, FieldInfo>();
 
-        /// <summary>Методы замыкания с полем this типа компонента — от имени владельца этого компонента.</summary>
+        /// <summary>Methods of a closure with a this field of a component type run on behalf of that component's owner.</summary>
         private static void PatchClosure(Type nt, Type outer, HarmonyMethod finalizer, ref int count)
         {
             if (nt.ContainsGenericParameters) return;
@@ -356,9 +350,9 @@ namespace DredgeSplitScreen
             bool hasThis = thisField != null && typeof(Component).IsAssignableFrom(thisField.FieldType);
             if (!hasThis)
             {
-                // Замыкание без ссылки на компонент (UIController.ShowNotification: тип
-                // уведомления и обратный вызов загрузки строки) — выполняется в том
-                // контексте, в котором его создали. Только замыкания, поднимающие события.
+                // A closure with no reference to a component (UIController.ShowNotification: the
+                // notification type and the string-load callback) runs in the
+                // context where it was created. Only closures that raise events.
                 if (!nt.Name.StartsWith("<>c__DisplayClass")) return;
                 var raisers = nt.GetMethods(FI).Where(m => !m.IsAbstract && !m.IsGenericMethod && RaisesEvents(m)).ToList();
                 if (raisers.Count == 0) return;
@@ -385,11 +379,10 @@ namespace DredgeSplitScreen
         private static readonly HashSet<MethodBase> Transpiled = new HashSet<MethodBase>();
 
         /// <summary>
-        /// Запомнить контекст, в котором создаётся замыкание. Патч на его конструктор
-        /// не годится: конструктор пустой, Mono его встраивает, и постфикс не
-        /// срабатывает (так уведомление об ударе по P2 изредка уходило P1, игровой
-        /// тест 2026-12-07). Поэтому правятся методы-создатели: сразу после
-        /// newobj замыкания вызывается ClosureCreated.
+        /// Remember the context in which a closure is created. A patch on its constructor
+        /// does not work: the constructor is empty, Mono inlines it, and the postfix does not
+        /// fire. So the creating methods are patched instead: right after
+        /// the closure's newobj, ClosureCreated is called.
         /// </summary>
         private static void CaptureAtCreation(Type nt)
         {
@@ -466,7 +459,7 @@ namespace DredgeSplitScreen
         private static readonly HashSet<MethodBase> Scanned = new HashSet<MethodBase>();
         private static readonly HashSet<MethodBase> Raisers = new HashSet<MethodBase>();
 
-        /// <summary>Вызывает ли метод что-то у GameEvents / ApplicationEvents (кроме подписки).</summary>
+        /// <summary>Whether the method calls anything on GameEvents / ApplicationEvents (other than subscribing).</summary>
         private static bool RaisesEvents(MethodInfo m)
         {
             if (!Scanned.Add(m)) return Raisers.Contains(m);
@@ -477,8 +470,8 @@ namespace DredgeSplitScreen
                 {
                     if (!(ins.operand is MethodInfo callee)) continue;
                     var dt = callee.DeclaringType;
-                    // показ уведомления — тоже событие игрока: UIController поднимает его позже,
-                    // из обратного вызова загрузки строки, в контексте, где его попросили
+                    // showing a notification is a player event too: UIController raises it later,
+                    // from the string-load callback, in the context where it was requested
                     if (dt == typeof(UIController) && callee.Name.StartsWith("ShowNotification")) { Raisers.Add(m); return true; }
                     if (dt != typeof(GameEvents) && dt != typeof(ApplicationEvents)) continue;
                     var n = callee.Name;
@@ -506,7 +499,7 @@ namespace DredgeSplitScreen
             CoopContext.Enter(seat);
         }
 
-        // ------------------------------------------------ корутины без this
+        // ------------------------------------------------ coroutines without this
 
         private sealed class SeatBox { public Seat? Seat; }
         private static readonly HashSet<Type> NoThisCoroutines = new HashSet<Type>();
@@ -515,11 +508,10 @@ namespace DredgeSplitScreen
         private static bool _startPatched;
 
         /// <summary>
-        /// Владелец корутины без поля this — компонент, который её запустил (или
-        /// явная область в момент запуска). Без этого UIController.RemoveWindow
-        /// окна P1 поднимал «окно закрыто» ничьим — событие доходило до P2 и
-        /// сбрасывало его слой ввода: окно улучшений P2 переставало закрываться
-        /// (замечание 15, 2026-12-07).
+        /// The owner of a coroutine without a this field is the component that started it (or
+        /// the explicit scope at start time). Otherwise, e.g., UIController.RemoveWindow
+        /// of a P1 window would raise "window closed" ownerless, reach P2 and
+        /// reset P2's input layer.
         /// </summary>
         private static void PatchStartCoroutine()
         {
@@ -547,11 +539,11 @@ namespace DredgeSplitScreen
         private static FieldInfo _tweenTarget;
 
         /// <summary>
-        /// Колбэки анимаций DOTween (OnComplete и прочие) выполняются вне всякой
-        /// области — то есть от имени P1. Закрытие инвентаря P2 возвращает слой
-        /// ввода как раз из такого колбэка, и без патча вернуло бы слой P1, а
-        /// не P2. Все колбэки идут через Tween.OnTweenCallback(callback, tween):
-        /// контекст берётся по владельцу цели анимации (tween.target).
+        /// DOTween animation callbacks (OnComplete and others) run outside any
+        /// scope — i.e. as P1. Closing P2's inventory restores the input
+        /// layer from exactly such a callback, and without the patch would restore P1's layer, not
+        /// P2's. All callbacks go through Tween.OnTweenCallback(callback, tween):
+        /// the context is taken from the owner of the animation target (tween.target).
         /// </summary>
         private static void PatchTweenCallbacks()
         {
@@ -588,14 +580,14 @@ namespace DredgeSplitScreen
             CoopContext.Enter(seat);
         }
 
-        /// <summary>Закрывает область и пробрасывает исключение как было.</summary>
+        /// <summary>Closes the scope and rethrows the exception as is.</summary>
         private static Exception ScopeFinalizer(Exception __exception)
         {
             CoopContext.Exit();
             return __exception;
         }
 
-        /// <summary>Сравнение по ссылке: у объектов InControl может быть свой Equals.</summary>
+        /// <summary>Reference comparison: InControl objects may have their own Equals.</summary>
         private sealed class ReferenceEqualityComparer : IEqualityComparer<object>
         {
             public static readonly ReferenceEqualityComparer Instance = new ReferenceEqualityComparer();

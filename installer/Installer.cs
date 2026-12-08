@@ -11,11 +11,11 @@ using System.Web.Script.Serialization;
 namespace DredgeCoopSetup
 {
     /// <summary>
-    /// Установка: Winch — в папку игры (как его ставит DREDGE Mod Manager), мод — в
-    /// Mods/&lt;ModGUID&gt;/, мод включается в mod_list.json. Мод — из последнего выпуска на
-    /// GitHub; Winch — всегда ровно проверенная версия (WinchPinned) по прямой ссылке, архив
-    /// сверяется по SHA-256 (новый выпуск Winch или подменённый файл мод не сломают).
-    /// Для проверки можно подложить свои архивы (--winch-zip, --mod-zip).
+    /// Install: Winch into the game folder (the way DREDGE Mod Manager installs it), the mod into
+    /// Mods/&lt;ModGUID&gt;/, and the mod is enabled in mod_list.json. The mod comes from the latest
+    /// GitHub release; Winch is always exactly the tested version (WinchPinned) via a direct link, and the archive
+    /// is verified by SHA-256 (a new Winch release or a tampered file won't break the mod).
+    /// For testing you can supply your own archives (--winch-zip, --mod-zip).
     /// </summary>
     internal sealed class Installer
     {
@@ -26,20 +26,20 @@ namespace DredgeCoopSetup
         public const string WinchRepo = "DREDGE-Mods/Winch";
         public const string WinchAsset = "Winch.zip";
 
-        public string WinchZip, ModZip;           // свои архивы вместо загрузки (для проверки)
+        public string WinchZip, ModZip;           // local archives instead of downloading (for testing)
         public bool InstallWinch = true;
         public Action<string, int> Progress = (s, p) => { };
 
-        /// <summary>Версия Winch, на которой мод проверен (= MinWinchVersion в mod_meta.json мода).
-        /// Новую версию Winch — сначала проверить, потом сменить здесь версию, ссылку и SHA-256
-        /// (SHA-256 GitHub показывает у файла выпуска: gh api repos/DREDGE-Mods/Winch/releases).</summary>
+        /// <summary>The Winch version the mod is tested on (= MinWinchVersion in the mod's mod_meta.json).
+        /// For a new Winch version: test it first, then change the version, link and SHA-256 here
+        /// (GitHub shows the SHA-256 for a release file: gh api repos/DREDGE-Mods/Winch/releases).</summary>
         public const string WinchPinned = "0.6.2";
         public const string WinchUrl = "https://github.com/DREDGE-Mods/Winch/releases/download/v0.6.2/Winch.zip";
         public const string WinchSha256 = "f3e0f70b2a134165a94180e94955a8b1023db93aa929c70eeee81be81c238019";
 
         public static string ModDir(string game) => Path.Combine(game, "Mods", ModGuid);
 
-        /// <summary>Версия установленного Winch: mod_meta.json в корне игры (ModGUID hacktix.winch); null — Winch нет.</summary>
+        /// <summary>Installed Winch version: mod_meta.json in the game root (ModGUID hacktix.winch); null if there is no Winch.</summary>
         public static string WinchVersion(string game)
         {
             if (!WinchInstalled(game)) return null;
@@ -52,8 +52,8 @@ namespace DredgeCoopSetup
             return "?";
         }
 
-        /// <summary>Установленный Winch против проверенного: None — нет или версия непонятна,
-        /// Older — старее, Same — та самая, Newer — новее (мод может работать с ошибками).</summary>
+        /// <summary>Installed Winch vs the tested one: None - missing or unknown version,
+        /// Older - older, Same - the same, Newer - newer (the mod may misbehave).</summary>
         public enum WinchStatus { None, Older, Same, Newer }
 
         public static WinchStatus Compare(string version)
@@ -84,7 +84,7 @@ namespace DredgeCoopSetup
                 return Process.GetProcessesByName("DREDGE").Any(p =>
                 {
                     try { return string.Equals(p.MainModule?.FileName, exe, StringComparison.OrdinalIgnoreCase); }
-                    catch { return true; }   // нет доступа к процессу — считаем, что это игра
+                    catch { return true; }   // no access to the process: assume it is the game
                 });
             }
             catch { return false; }
@@ -107,7 +107,7 @@ namespace DredgeCoopSetup
                 Progress(Text.T.InstallingMod, 85);
                 var dir = ModDir(game);
                 if (Directory.Exists(dir))
-                    foreach (var f in Directory.GetFiles(dir, "*.dll")) File.Delete(f);   // старая версия мода; сохранения не здесь
+                    foreach (var f in Directory.GetFiles(dir, "*.dll")) File.Delete(f);   // old mod version; saves are not here
                 Directory.CreateDirectory(dir);
                 Extract(mod, dir, stripSingleFolder: true);
                 EnableInModList(game, true);
@@ -127,7 +127,7 @@ namespace DredgeCoopSetup
             Progress(Text.T.Removed, 100);
         }
 
-        /// <summary>Скачать проверенный Winch по прямой ссылке и сверить SHA-256: не совпало — ничего не ставим.</summary>
+        /// <summary>Download the tested Winch via the direct link and verify SHA-256: on mismatch, install nothing.</summary>
         private string DownloadWinch(string temp)
         {
             var file = Path.Combine(temp, WinchAsset);
@@ -140,7 +140,7 @@ namespace DredgeCoopSetup
             return file;
         }
 
-        /// <summary>Скачать файл последнего выпуска репозитория GitHub.</summary>
+        /// <summary>Download a file from the latest release of a GitHub repository.</summary>
         private string Download(string repo, string asset, string temp, string what, int p0, int p1)
         {
             Progress(what, p0);
@@ -188,7 +188,7 @@ namespace DredgeCoopSetup
             return wc;
         }
 
-        /// <summary>Распаковать с заменой; если всё лежит в одной папке верхнего уровня — без неё.</summary>
+        /// <summary>Extract, overwriting; if everything is in a single top-level folder, extract without it.</summary>
         private static void Extract(string zip, string target, bool stripSingleFolder)
         {
             using (var z = ZipFile.OpenRead(zip))
@@ -205,14 +205,14 @@ namespace DredgeCoopSetup
                 {
                     var rel = e.FullName.Replace('\\', '/').Substring(prefix.Length);
                     var dest = Path.GetFullPath(Path.Combine(root, rel));
-                    if (!dest.StartsWith(root, StringComparison.OrdinalIgnoreCase)) continue;   // путь вне папки — пропустить
+                    if (!dest.StartsWith(root, StringComparison.OrdinalIgnoreCase)) continue;   // path outside the folder: skip
                     Directory.CreateDirectory(Path.GetDirectoryName(dest));
                     e.ExtractToFile(dest, true);
                 }
             }
         }
 
-        /// <summary>mod_list.json Winch: { "GUID": true, ... } — включить или убрать мод.</summary>
+        /// <summary>Winch's mod_list.json: { "GUID": true, ... }; enable or remove the mod.</summary>
         private static void EnableInModList(string game, bool on)
         {
             var path = Path.Combine(game, "mod_list.json");

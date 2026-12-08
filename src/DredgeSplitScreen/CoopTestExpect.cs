@@ -7,9 +7,9 @@ using Object = UnityEngine.Object;
 namespace DredgeSplitScreen
 {
     /// <summary>
-    /// Проверки для команды автотеста «expect &lt;условие&gt; [секунды]».
-    /// Каждая отвечает на один вопрос о том, что игрок видит или может сделать,
-    /// и смотрит на настоящее состояние игры, а не на флаги мода.
+    /// Checks for the autotest command "expect &lt;condition&gt; [seconds]".
+    /// Each answers one question about what a player sees or can do,
+    /// and looks at the real game state, not at the mod's flags.
     /// </summary>
     internal static class Expect
     {
@@ -22,7 +22,7 @@ namespace DredgeSplitScreen
             return Rect.MinMaxRect(C[0].x, C[0].y, C[2].x, C[2].y);
         }
 
-        /// <summary>Источник ввода игрока — геймпад (значки подсказок геймпадные).</summary>
+        /// <summary>The player's input source is a gamepad (prompt icons are gamepad ones).</summary>
         public static bool Gamepad(Seat seat)
         {
             var v = CoopFields.ValueFor("InputType", seat);
@@ -36,7 +36,7 @@ namespace DredgeSplitScreen
             return list != null && list.Cast<object>().Any(o => o is UIWindowType t && t == type);
         }
 
-        /// <summary>Карта игрока открыта и стоит в его половине.</summary>
+        /// <summary>The player's map is open and sits in their half.</summary>
         public static bool MapShowing(Seat seat)
         {
             foreach (var m in Object.FindObjectsOfType<MapWindow>(true))
@@ -49,7 +49,7 @@ namespace DredgeSplitScreen
             return false;
         }
 
-        /// <summary>Окно каюты/причала игрока открыто и целиком в его половине.</summary>
+        /// <summary>The player's cabin/dock window is open and entirely within their half.</summary>
         public static bool PopupInHalf<T>(Seat seat) where T : PopupWindow
         {
             foreach (var w in Object.FindObjectsOfType<T>(true))
@@ -69,7 +69,7 @@ namespace DredgeSplitScreen
             return false;
         }
 
-        /// <summary>Затемнение вокруг открытой карты закрывает всю половину игрока (как в оригинале — весь экран).</summary>
+        /// <summary>The dimming around the open map covers the player's whole half (in the original, the whole screen).</summary>
         public static bool MapScrimCoversHalf(Seat seat)
         {
             foreach (var m in Object.FindObjectsOfType<MapWindow>(true))
@@ -87,7 +87,7 @@ namespace DredgeSplitScreen
         private static readonly AccessTools.FieldRef<TooltipUI, CanvasGroup> TooltipGroup = AccessTools.FieldRefAccess<TooltipUI, CanvasGroup>("canvasGroup");
         private static readonly AccessTools.FieldRef<TooltipUI, RectTransform> TooltipRect = AccessTools.FieldRefAccess<TooltipUI, RectTransform>("containerRect");
 
-        /// <summary>Подсказка видна и целиком в половине своего игрока.</summary>
+        /// <summary>The tooltip is visible and entirely within its player's half.</summary>
         public static bool TooltipShowing(TooltipUI t)
         {
             if (t == null) return false;
@@ -101,7 +101,7 @@ namespace DredgeSplitScreen
 
         private static readonly AccessTools.FieldRef<TooltipUI, RectTransform> TooltipCursor = AccessTools.FieldRefAccess<TooltipUI, RectTransform>("cachedCursorRef");
 
-        /// <summary>Подсказка видна и не закрывает ячейку под курсором.</summary>
+        /// <summary>The tooltip is visible and doesn't cover the cell under the cursor.</summary>
         public static bool TooltipClearOfCursor(TooltipUI t)
         {
             if (!TooltipShowing(t)) return false;
@@ -115,7 +115,7 @@ namespace DredgeSplitScreen
 
         private static readonly AccessTools.FieldRef<UIFocusObject, GameObject> FocusTarget = AccessTools.FieldRefAccess<UIFocusObject, GameObject>("targetObject");
 
-        /// <summary>Список открытых окон интерфейса игрока пуст (иначе игра не даёт лодке плыть).</summary>
+        /// <summary>The player's UI has no open windows (otherwise the game won't let the boat move).</summary>
         public static bool NoWindows(Seat seat)
         {
             var ui = seat == Seat.P2 ? CoopUi.P2Ui : CoopSingletons.RawUi;
@@ -124,7 +124,7 @@ namespace DredgeSplitScreen
 
         private static readonly AccessTools.FieldRef<UIFocusObject, RectTransform> FocusContainer = AccessTools.FieldRefAccess<UIFocusObject, RectTransform>("container");
 
-        /// <summary>Рамка выбора видна, а её цели нет или цель скрыта — рамка «висит» на экране (замечание 23).</summary>
+        /// <summary>The selection frame is visible but its target is gone or hidden — the frame is left hanging on screen.</summary>
         public static bool FrameStale(UIFocusObject f)
         {
             if (f == null) return false;
@@ -135,8 +135,8 @@ namespace DredgeSplitScreen
         }
 
         /// <summary>
-        /// Объекты мира рядом с лодкой (пояс 0 от ближайшей лодки) включены — у лодки
-        /// не гаснет мир, как бы далеко ни был напарник (замечание 29).
+        /// World objects near the boat (band 0 from the nearest boat) are enabled — the world
+        /// around a boat doesn't vanish, however far away the partner is.
         /// </summary>
         public static bool NearVisible(Player boat, System.Action<string> log)
         {
@@ -147,7 +147,7 @@ namespace DredgeSplitScreen
                 var mate = boat == CoopBoat.Secondary ? CoopBoat.Primary : CoopBoat.Secondary;
                 float dMe = Vector3.Distance(cu.transform.position, boat.transform.position);
                 if (mate != null && Vector3.Distance(cu.transform.position, mate.transform.position) <= dMe) continue;
-                if (CoopCulling.DistanceBand(cu, -1) != 0) continue;   // ближний пояс по порогам игры
+                if (CoopCulling.DistanceBand(cu, -1) != 0) continue;   // near band, by the game's thresholds
                 near++;
                 if (!cu.gameObject.activeSelf) { log?.Invoke($"[SplitScreen] TEST culled near {boat.name}: {cu.name}"); return false; }
             }
@@ -155,7 +155,7 @@ namespace DredgeSplitScreen
             return near > 0;
         }
 
-        /// <summary>У ближайшей к лодке точки лова (до 20 м) включены и идут частицы — точку видно (замечание 29).</summary>
+        /// <summary>The fishing spot nearest the boat (within 20 m) has its particles on and playing — the spot is visible.</summary>
         public static bool PoiParticles(Player boat, System.Action<string> log)
         {
             if (boat == null) return false;
@@ -172,7 +172,7 @@ namespace DredgeSplitScreen
             return best.gameObject.activeInHierarchy && live > 0;
         }
 
-        /// <summary>Рамка выбора игрока стоит на кнопке из его интерфейса.</summary>
+        /// <summary>The player's selection frame is on a button from their own UI.</summary>
         public static bool FocusIn(UIFocusObject f, string pathPart)
         {
             if (f == null) return false;
@@ -183,8 +183,8 @@ namespace DredgeSplitScreen
             return false;
         }
 
-        /// <summary>Уведомления обоих игроков — у левого края своей половины и не наезжают
-        /// ни на общие часы, ни на свой компас.</summary>
+        /// <summary>Both players' notifications sit at the left edge of their half and overlap
+        /// neither the shared clock nor their own compass.</summary>
         public static bool P2NotesClearOfClock()
         {
             var go = GameObject.Find("CoopSharedClock");
@@ -214,7 +214,7 @@ namespace DredgeSplitScreen
             return any;
         }
 
-        /// <summary>Общие часы по центру экрана.</summary>
+        /// <summary>The shared clock is centered on screen.</summary>
         public static bool ClockCentered()
         {
             var go = GameObject.Find("CoopSharedClock");
@@ -232,7 +232,7 @@ namespace DredgeSplitScreen
             return back;
         }
 
-        /// <summary>Окно лова целиком в своей половине и не заходит на трюм.</summary>
+        /// <summary>The fishing window is entirely within its half and doesn't overlap the hold.</summary>
         public static bool FishWindowBesideInventory(Seat seat)
         {
             var canvas = seat == Seat.P1 ? CoopUi.P1Canvas : CoopUi.P2Canvas;
@@ -247,7 +247,7 @@ namespace DredgeSplitScreen
 
         private static readonly AccessTools.FieldRef<HarvestMinigameView, GameObject> Tray = AccessTools.FieldRefAccess<HarvestMinigameView, GameObject>("storageTrayContainer");
 
-        /// <summary>Лоток улова виден, на экране и левее трюма.</summary>
+        /// <summary>The catch tray is visible, on screen and to the left of the hold.</summary>
         public static bool TrayBesideInventory(Seat seat)
         {
             var canvas = seat == Seat.P1 ? CoopUi.P1Canvas : CoopUi.P2Canvas;
@@ -260,8 +260,8 @@ namespace DredgeSplitScreen
         }
 
         /// <summary>
-        /// Значок над местом действия свой у каждого (замечание 30): у P2 — отдельный
-        /// экземпляр в его интерфейсе, у каждого — слой, который видит только своя камера.
+        /// Each player has their own interact-point icon: P2 has a separate
+        /// instance in their UI, each on a layer only their own camera sees.
         /// </summary>
         public static bool InteractSplit(System.Action<string> log)
         {
@@ -284,7 +284,7 @@ namespace DredgeSplitScreen
 
 namespace DredgeSplitScreen
 {
-    /// <summary>Тест: сколько уведомлений получила панель уведомлений каждой половины.</summary>
+    /// <summary>Test: how many notifications each half's notification panel received.</summary>
     [HarmonyPatch(typeof(NotificationsUI), "OnNotificationTriggered")]
     internal static class CoopTestNotes
     {
@@ -308,9 +308,9 @@ namespace DredgeSplitScreen
 namespace DredgeSplitScreen
 {
     /// <summary>
-    /// Тест: нет ли светлой полоски на стыке половин (затемнение карты).
-    /// Кадр берётся в конце отрисовки (ScreenCapture), сравниваются столбцы у
-    /// середины экрана с соседними слева и справа на нескольких высотах.
+    /// Test: is there a light strip at the seam between halves (map dimming)?
+    /// The frame is captured at end of rendering (ScreenCapture); columns at the
+    /// screen's middle are compared with neighbours left and right at several heights.
     /// </summary>
     internal sealed class SeamProbe : UnityEngine.MonoBehaviour
     {
@@ -327,22 +327,22 @@ namespace DredgeSplitScreen
 
         private System.Collections.IEnumerator Capture()
         {
-            // Как команда shot: снимок в файл, затем чтение файла. Захват текстуры
-            // прямо в кадре (CaptureScreenshotAsTexture) иногда ловил чужой кадр.
+            // Like the shot command: screenshot to a file, then read the file. Capturing a texture
+            // in-frame (CaptureScreenshotAsTexture) sometimes caught the wrong frame.
             string path = System.IO.Path.Combine(UnityEngine.Application.temporaryCachePath, "coop-seam-probe.png");
             if (System.IO.File.Exists(path)) System.IO.File.Delete(path);
             UnityEngine.ScreenCapture.CaptureScreenshot(path);
             float until = UnityEngine.Time.unscaledTime + 5f;
             while (!System.IO.File.Exists(path) && UnityEngine.Time.unscaledTime < until) yield return null;
-            yield return new UnityEngine.WaitForSecondsRealtime(0.3f);   // файл дописан
+            yield return new UnityEngine.WaitForSecondsRealtime(0.3f);   // let the file finish writing
             var tex = new UnityEngine.Texture2D(2, 2);
             try { UnityEngine.ImageConversion.LoadImage(tex, System.IO.File.ReadAllBytes(path)); }
             catch (System.Exception e) { Detail = "seam probe: " + e.Message; Closed = false; yield break; }
             int w = tex.width, h = tex.height, mid = w / 2;
-            // Шов — столбец у середины, который светлее (или темнее) ОБОИХ соседей через
-            // пиксель, и так по всей высоте. Края картинки мира (ель в одной половине,
-            // небо в другой) отличаются только от одного соседа — их отсекает min/max,
-            // а случайные строки — медиана по высоте.
+            // A seam is a column near the middle that is lighter (or darker) than BOTH neighbours
+            // two pixels away, along the whole height. Edges in the world image (a spruce in one half,
+            // sky in the other) differ from only one neighbour — min/max rejects them,
+            // and the median over height rejects stray rows.
             float L(int x, int y) { var c = tex.GetPixel(x, y); return (0.299f * c.r + 0.587f * c.g + 0.114f * c.b) * 255f; }
             float worst = 0f;
             for (int col = mid - 1; col <= mid; col++)
@@ -357,7 +357,7 @@ namespace DredgeSplitScreen
                 worst = UnityEngine.Mathf.Max(worst, devs[devs.Count / 2]);
             }
             Destroy(tex);
-            // было: незакрытая полоска +60…80; полпикселя полутона на стыке (до ~12) глазом не видно
+            // an open strip scores +60…80; a half-pixel halftone at the seam (up to ~12) is invisible
             Closed = worst < 10f;
             Detail = $"seam column differs from its half by {worst:F1}";
             Winch.Core.WinchCore.Log.Info($"[SplitScreen] TEST SEAM {Detail}");
@@ -367,7 +367,7 @@ namespace DredgeSplitScreen
 
 namespace DredgeSplitScreen
 {
-    /// <summary>Тест: кто и от чьего имени просит показать уведомление (отладка маршрута уведомлений).</summary>
+    /// <summary>Test: who asks to show a notification, and as which player (notification routing debug).</summary>
     [HarmonyLib.HarmonyPatch]
     internal static class CoopTestNoteSource
     {
@@ -392,7 +392,7 @@ namespace DredgeSplitScreen
 
 namespace DredgeSplitScreen
 {
-    /// <summary>Тест: обо что ударилась лодка (отладка автопилота).</summary>
+    /// <summary>Test: what the boat bumped into (autopilot debug).</summary>
     [HarmonyLib.HarmonyPatch(typeof(PlayerCollider), "OnCollisionEnter")]
     internal static class CoopTestCollisionLog
     {

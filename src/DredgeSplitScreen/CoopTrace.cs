@@ -11,22 +11,22 @@ using Winch.Core;
 namespace DredgeSplitScreen
 {
     /// <summary>
-    /// Подробная запись — отдельно от журнала Winch (решение владельца 2026-12-07:
-    /// «сжимать, но все данные важны»).
+    /// Detailed trace — separate from the Winch log (project owner's decision, 2026-12-07:
+    /// "compress, but all data matters").
     ///
-    /// Журнал Winch — только события (пауза, сон, сохранение, удары, ошибки). Всё
-    /// частое — стики, путь ввода P2, скорость и место лодок, отсечение мира,
-    /// радиальное меню, сводка контекста — пишется сюда, без потерь:
+    /// The Winch log gets only events (pause, sleep, save, hits, errors). Everything
+    /// frequent — sticks, P2 input path, boat speed and position, world culling,
+    /// radial menu, context summary — is written here, losslessly:
     ///
-    ///   # coop-trace v1 start=… mod=… game=…      заголовок; время строк — секунды от start
-    ///   S 12.25 s1=0.00,0.98 v1=3.6               замер раз в 0,25 с: только изменившиеся поля;
-    ///                                             замера нет — ничего не изменилось
-    ///   N 12.40 culling requeried (bands)         заметка категории
-    ///   R 15.00 culling 7                         та же заметка повторилась ещё 7 раз к 15.00
+    ///   # coop-trace v1 start=… mod=… game=…      header; line times are seconds since start
+    ///   S 12.25 s1=0.00,0.98 v1=3.6               sample every 0.25 s: only changed fields;
+    ///                                             no sample — nothing changed
+    ///   N 12.40 culling requeried (bands)         note in a category
+    ///   R 15.00 culling 7                         the same note repeated 7 more times by 15.00
     ///
-    /// Файл: Logs/coop-trace/coop-trace-&lt;дата-время&gt;.txt; при выходе из игры (и при
-    /// следующем запуске, если игра упала) сжимается в .txt.gz; хранятся последние 5.
-    /// Развернуть в полную таблицу: tools/trace.py.
+    /// File: Logs/coop-trace/coop-trace-&lt;date-time&gt;.txt; on game exit (and on
+    /// the next launch if the game crashed) it is compressed to .txt.gz; the last 5 are kept.
+    /// Expand into a full table: tools/trace.py.
     /// </summary>
     internal static class CoopTrace
     {
@@ -44,7 +44,7 @@ namespace DredgeSplitScreen
         private static readonly StringBuilder Line = new StringBuilder(256);
         private static readonly Dictionary<string, Vector2> Written = new Dictionary<string, Vector2>();
 
-        /// <summary>Стадия выпуска: мод в бете (решение владельца 2026-12-07).</summary>
+        /// <summary>Release stage: the mod is in beta (project owner's decision, 2026-12-07).</summary>
         public const string Stage = "beta";
 
         public static string ModVersion
@@ -65,8 +65,8 @@ namespace DredgeSplitScreen
         }
 
         /// <summary>
-        /// Первая строка мода в журнале при каждом запуске: версии мода, игры, Winch, Unity,
-        /// система и язык системы. Язык игры и дополнения известны позже — EnvironmentLine.
+        /// The mod's first log line on every launch: mod, game, Winch, Unity versions,
+        /// OS and OS language. Game language and DLCs are known later — EnvironmentLine.
         /// </summary>
         public static string StartLine() =>
             $"==== DREDGE Split-Screen Co-op {ModVersion} ({Stage}) | game {Application.version}{(CoopRules.GameVersionSupported(Application.version) ? " (supported)" : " (NOT supported: co-op disabled)")} | Winch {WinchVersion()} | " +
@@ -75,8 +75,8 @@ namespace DredgeSplitScreen
         private static bool _envLogged;
 
         /// <summary>
-        /// Один раз за запуск, когда главное меню готово: язык игры и дополнения —
-        /// в журнал Winch и в запись.
+        /// Once per launch, when the main menu is ready: game language and DLCs —
+        /// to the Winch log and to the trace.
         /// </summary>
         public static void LogEnvironment()
         {
@@ -102,7 +102,7 @@ namespace DredgeSplitScreen
             try
             {
                 Directory.CreateDirectory(Dir);
-                foreach (var old in Directory.GetFiles(Dir, "coop-trace-*.txt")) Compress(old);   // после падения
+                foreach (var old in Directory.GetFiles(Dir, "coop-trace-*.txt")) Compress(old);   // after a crash
                 Prune();
                 var start = DateTime.Now;
                 _path = Path.Combine(Dir, "coop-trace-" + start.ToString("yyyy-MM-dd-HH_mm_ss", CultureInfo.InvariantCulture) + ".txt");
@@ -125,7 +125,7 @@ namespace DredgeSplitScreen
 
         private static string Str(float f) => f.ToString("0.00", CultureInfo.InvariantCulture);
 
-        /// <summary>Заметка категории. Та же, что прошлая в этой категории, — только счётчик повторов.</summary>
+        /// <summary>A note in a category. If it equals the previous one in this category, only the repeat counter goes up.</summary>
         public static void Note(string cat, string text)
         {
             if (_w == null) return;
@@ -151,12 +151,12 @@ namespace DredgeSplitScreen
             _w.WriteLine($"R {T} {cat} {n}");
         }
 
-        /// <summary>Поле очередного замера (вызывается из Sample).</summary>
+        /// <summary>A field of the current sample (called from Sample).</summary>
         private static void Field(string key, string value) => Cur[key] = value;
 
         private static string V2(Vector2 v) => Str(v.x) + "," + Str(v.y);
 
-        /// <summary>Каждый кадр: замер раз в 0,25 с, сброс на диск раз в 2 с.</summary>
+        /// <summary>Every frame: sample every 0.25 s, flush to disk every 2 s.</summary>
         public static void Tick()
         {
             if (_w == null) return;
@@ -194,7 +194,7 @@ namespace DredgeSplitScreen
                 Last[kv.Key] = kv.Value;
                 Line.Append(' ').Append(kv.Key).Append('=').Append(kv.Value);
             }
-            // поле пропало (кооп выключен) — пишем «-», чтобы развёртка не тянула старое
+            // the field disappeared (co-op off) — write "-" so the expansion does not carry the old value
             foreach (var k in Last.Keys.Where(k => !Cur.ContainsKey(k) && Last[k] != "-").ToList())
             {
                 Last[k] = "-";
@@ -207,8 +207,8 @@ namespace DredgeSplitScreen
         private static void Boat(string n, Player p)
         {
             if (p == null) return;
-            // место — с точностью до метра; качка на волне у границы округления не пишется:
-            // новое значение, только когда лодка ушла от записанной точки на метр
+            // position — to the meter; bobbing on a wave at the rounding boundary is not written:
+            // a new value only when the boat moved a meter away from the recorded point
             var pos = new Vector2(p.transform.position.x, p.transform.position.z);
             if (!Written.TryGetValue(n, out var w) || (pos - w).magnitude >= 1f) Written[n] = w = pos;
             Field("pos" + n, Mathf.Round(w.x).ToString("0", CultureInfo.InvariantCulture) + "," + Mathf.Round(w.y).ToString("0", CultureInfo.InvariantCulture));

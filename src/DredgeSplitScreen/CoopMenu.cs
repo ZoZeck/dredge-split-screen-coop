@@ -11,13 +11,13 @@ using Object = UnityEngine.Object;
 namespace DredgeSplitScreen
 {
     /// <summary>
-    /// Главное меню (решения владельца 2026-12-07, макеты «Кооп-сохранения»):
-    ///   • кнопка «Кооп (2 игрока)» под «Загрузить / Новая» — копия игровой
-    ///     кнопки; открывает то же окно слотов, но над папкой saves-coop;
-    ///   • «Продолжить» и «Загрузить / Новая» — всегда одиночные;
-    ///   • «Загрузить» у занятого кооп-слота — сначала «Кто сегодня играет?»:
-    ///     Вдвоём / Один: лодка 1 / Один: лодка 2.
-    /// Кооп включается сам после загрузки кооп-сохранения (CoopSession).
+    /// Main menu (project owner's decisions, 2026-12-07, "Co-op saves" mockups):
+    ///   • a "Co-op (2 players)" button below "Load / New" — a copy of the game's
+    ///     button; opens the same slot window, but over the saves-coop folder;
+    ///   • "Continue" and "Load / New" are always single-player;
+    ///   • "Load" on an occupied co-op slot first asks "Who is playing today?":
+    ///     Together / Solo: boat 1 / Solo: boat 2.
+    /// Co-op turns on by itself after a co-op save loads (CoopSession).
     /// </summary>
     [HarmonyPatch]
     internal static class CoopMenu
@@ -56,10 +56,10 @@ namespace DredgeSplitScreen
             return code.StartsWith("ru", StringComparison.OrdinalIgnoreCase);
         }
 
-        /// <summary>Строка мода на языке игры (русский — для ru, иначе английский).</summary>
+        /// <summary>A mod string in the game's language (Russian for ru, otherwise English).</summary>
         public static string Text(string key) => Texts.TryGetValue(key, out var t) ? (IsRussian() ? t.ru : t.en) : key;
 
-        /// <summary>Строки мода — в таблицу переводов Winch (для диалогов игры, которые берут ключи).</summary>
+        /// <summary>Mod strings go into Winch's translation table (for game dialogs that take keys).</summary>
         public static void RegisterStrings()
         {
             try
@@ -74,7 +74,7 @@ namespace DredgeSplitScreen
             catch (Exception e) { WinchCore.Log.Warn($"[SplitScreen] menu: strings not registered: {e.Message}"); }
         }
 
-        /// <summary>Строка, собранная на ходу (с подставленными значениями), — во все языки.</summary>
+        /// <summary>A string built on the fly (with values filled in) — into all languages.</summary>
         public static void SetRuntimeString(string key, string text)
         {
             var locales = LocalizationSettings.AvailableLocales?.Locales;
@@ -82,7 +82,7 @@ namespace DredgeSplitScreen
             foreach (var code in codes) Winch.Util.LocalizationUtil.AddLocalizedString(code, key, text);
         }
 
-        // ------------------------------------------------------------ кнопка
+        // ------------------------------------------------------------ button
 
         private static PopupWindow _slotWindow;
         private static bool _launching;
@@ -91,7 +91,7 @@ namespace DredgeSplitScreen
         [HarmonyPostfix, HarmonyPatch(typeof(TitleController), "Awake")]
         private static void TitleAwake(TitleController __instance)
         {
-            // Главное меню всегда начинает с одиночных слотов.
+            // The main menu always starts with the single-player slots.
             _launching = false;
             CoopSession.Reset();
             CoopSaves.SetMode(CoopSaves.SaveMode.Single);
@@ -99,8 +99,8 @@ namespace DredgeSplitScreen
             try
             {
                 _slotWindow = AccessTools.Field(typeof(TitleController), "saveSlotWindow").GetValue(__instance) as PopupWindow;
-                // Образец — «Настройки»: эта кнопка есть всегда («Загрузить / Новая» игра
-                // убирает, если одиночных сохранений нет). Её собственный обработчик снимается.
+                // Template is "Settings": that button is always there (the game removes "Load / New"
+                // if there are no single-player saves). Its own handler is removed.
                 var settings = __instance.transform.root.GetComponentsInChildren<SettingsButton>(true).FirstOrDefault()?.gameObject;
                 var load = __instance.transform.root.GetComponentsInChildren<LoadGameButton>(true).FirstOrDefault()?.gameObject;
                 if (settings == null) { WinchCore.Log.Warn("[SplitScreen] menu: no Settings button to copy"); return; }
@@ -115,13 +115,13 @@ namespace DredgeSplitScreen
                 var loc = tmp != null ? tmp.GetComponent<UnityEngine.Localization.Components.LocalizeStringEvent>() : null;
                 if (loc != null) Object.DestroyImmediate(loc);
                 if (tmp != null) tmp.text = Text(KeyMenu);
-                // Под «Загрузить / Новая», а если её нет — перед «Настройками».
+                // Below "Load / New", or before "Settings" if it's missing.
                 int at = load != null && load.transform.parent == settings.transform.parent ? load.transform.GetSiblingIndex() + 1 : settings.transform.GetSiblingIndex();
                 copy.transform.SetSiblingIndex(at);
                 copy.SetActive(true);
-                // Прямо на кнопку Unity: обработчик игры (BasicButtonWrapper) пускает нажатие
-                // только после своей анимации появления, а у копии после возврата в меню
-                // она могла не завершиться — кнопка не нажималась.
+                // Straight onto the Unity button: the game's handler (BasicButtonWrapper) lets a press through
+                // only after its appear animation, and for the copy after returning to the menu
+                // that animation might not finish — the button couldn't be pressed.
                 var button = copy.GetComponentInChildren<UnityEngine.UI.Button>(true);
                 if (button != null) button.onClick.AddListener(OnCoopClicked);
                 var wrapper = copy.GetComponent<BasicButtonWrapper>();
@@ -135,7 +135,6 @@ namespace DredgeSplitScreen
 
         public static void OnCoopClicked()
         {
-            // незнакомая версия игры — объяснение вместо кооп-слотов
             if (!CoopVersionGate.Supported) { CoopVersionGate.ShowBlocked(); return; }
             if (_slotWindow == null || _slotWindow.IsShowing)
             {
@@ -147,14 +146,14 @@ namespace DredgeSplitScreen
             WinchCore.Log.Info("[SplitScreen] menu: coop slots shown");
         }
 
-        // «Загрузить / Новая» и «Продолжить» — одиночные.
+        // "Load / New" and "Continue" are single-player.
         [HarmonyPrefix, HarmonyPatch(typeof(LoadGameButton), "OnClick")]
         private static void LoadClicked() => CoopSaves.SetMode(CoopSaves.SaveMode.Single);
 
         [HarmonyPrefix, HarmonyPatch(typeof(ContinueOrNewButton), "OnClick")]
         private static void ContinueClicked() => CoopSaves.SetMode(CoopSaves.SaveMode.Single);
 
-        // Окно слотов закрыли, ничего не загрузив, — обратно к одиночным.
+        // The slot window was closed without loading anything — back to single-player.
         [HarmonyPostfix, HarmonyPatch(typeof(TitleController), "OnSaveSlotWindowHideComplete")]
         private static void SlotWindowHidden()
         {
@@ -162,11 +161,11 @@ namespace DredgeSplitScreen
             if (CoopButton != null && CoopSaves.IsCoop == false) { }
         }
 
-        // ------------------------------------------------------------ «кто играет»
+        // ------------------------------------------------------------ "who plays"
 
-        // Winch сам перехватывает OnClicked (своим префиксом грузит игру), поэтому
-        // вопрос задаётся раньше — в обработчике кнопки слота: обработчик игры
-        // OnClicked заменён на свой, который после ответа зовёт OnClicked.
+        // Winch intercepts OnClicked itself (its prefix loads the game), so the
+        // question is asked earlier — in the slot button's handler: the game's OnClicked
+        // handler is replaced with ours, which calls OnClicked after the answer.
         private static readonly HashSet<SaveSlotUI> Rewired = new HashSet<SaveSlotUI>();
 
         [HarmonyPostfix, HarmonyPatch(typeof(SaveSlotUI), "SetupUI")]
@@ -188,7 +187,7 @@ namespace DredgeSplitScreen
             int slotNum = (int)AccessTools.Field(typeof(SaveSlotUI), "slotNum").GetValue(slot);
             bool has = GameManager.Instance.SaveManager.HasSaveFile(slotNum);
             WinchCore.Log.Info($"[SplitScreen] menu: coop slot {slotNum} clicked, has save {has}");
-            if (!has) { CoopSession.Start(CoopSession.Players.Both); original(); return; }   // новая кооп-игра — вдвоём
+            if (!has) { CoopSession.Start(CoopSession.Players.Both); original(); return; }   // new co-op game — together
             AskWhoPlays(choice =>
             {
                 if (choice == null) { CoopCopy.Focus(w != null ? w.gameObject : null); return; }
@@ -236,9 +235,9 @@ namespace DredgeSplitScreen
             AccessTools.FieldRefAccess<PopupDialog, Transform>("buttonContainer");
 
         /// <summary>
-        /// «Кто сегодня играет?» — вариант В (решение владельца 2026-12-07): четыре кнопки
-        /// в ряд не помещались и налезали друг на друга. Сверху крупная «Вдвоём», под ней
-        /// две «Один»; «Отмена» спрятана — её делает «Назад» (B), как и раньше.
+        /// "Who is playing today?" (project owner's decision, 2026-12-07): four buttons
+        /// in a row didn't fit and overlapped. A large "Together" on top, below it
+        /// two "Solo"; "Cancel" is hidden — "Back" (B) does it, as before.
         /// </summary>
         private static void LayoutWhoPlays(DialogOptions opts)
         {
@@ -272,7 +271,7 @@ namespace DredgeSplitScreen
             Size(solo2, 240f, 50f);
             cancel.gameObject.SetActive(false);
 
-            // навигация: «Вдвоём» вниз — «Один: лодка 1»; ряд «Один» — влево/вправо и вверх
+            // navigation: "Together" down — "Solo: boat 1"; the "Solo" row — left/right and up
             var sb = both.GetComponentInChildren<UnityEngine.UI.Selectable>(true);
             var s1 = solo1.GetComponentInChildren<UnityEngine.UI.Selectable>(true);
             var s2 = solo2.GetComponentInChildren<UnityEngine.UI.Selectable>(true);
@@ -282,8 +281,8 @@ namespace DredgeSplitScreen
                 Nav(s1, null, s2, sb, null);
                 Nav(s2, s1, null, sb, null);
             }
-            // ряд кнопок стал двухэтажным: полоса кнопок (прижата к низу окна, 100) и
-            // само окно (1000×500 по центру) — выше, иначе нижний ряд лежит на рамке
+            // the button row became two-tier: the button strip (pinned to the window bottom, 100) and
+            // the window itself (1000×500, centred) are taller, otherwise the bottom row sits on the frame
             box.sizeDelta = new Vector2(box.sizeDelta.x, 150f);
             v.padding = new RectOffset(0, 0, 4, 24);
             if (box.parent is RectTransform frame) frame.sizeDelta += new Vector2(0f, 70f);
@@ -309,7 +308,7 @@ namespace DredgeSplitScreen
         }
     }
 
-    /// <summary>Кто играет в загружаемом кооп-сохранении.</summary>
+    /// <summary>Who plays in the co-op save being loaded.</summary>
     internal static class CoopSession
     {
         public enum Players { None, Both, SoloP1, SoloP2 }

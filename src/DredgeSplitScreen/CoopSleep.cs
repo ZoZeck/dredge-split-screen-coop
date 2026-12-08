@@ -6,22 +6,22 @@ using Winch.Core;
 namespace DredgeSplitScreen
 {
     /// <summary>
-    /// Сон в коопе (решение владельца 2026-12-06): спят, только когда ОБА у
-    /// причала (любых) и ОБА выбрали сон.
+    /// Sleep in co-op (project owner's decision, 2026-12-06): players sleep only when BOTH
+    /// are docked (at any docks) and BOTH chose to sleep.
     ///
-    /// В игре сон — пункт «Отдых» у причала: RestDestinationUI.ShowMainUI
-    /// показывает экран отдыха и зовёт TimeController.ForcefullyPassTime до
-    /// 6 утра (сообщение "feedback.pass-time-rest"); экран закрывается, когда
-    /// ускорение времени кончится (OnTimeForcefullyPassingChanged).
+    /// In the game, sleep is the "Rest" option at a dock: RestDestinationUI.ShowMainUI
+    /// shows the rest screen and calls TimeController.ForcefullyPassTime until
+    /// 6 AM (message "feedback.pass-time-rest"); the screen closes when the
+    /// time skip ends (OnTimeForcefullyPassingChanged).
     ///
-    /// Здесь это «рукопожатие»:
-    ///  - выбравший сон первым ждёт: время не ускоряется, экран отдыха открыт;
-    ///    ему — уведомление «второй игрок должен быть у причала» или «ждём,
-    ///    пока второй выберет сон», напарнику — приглашение; напоминания раз
-    ///    в 10 с;
-    ///  - когда второй тоже выбирает сон и оба у причалов, время ускоряется —
-    ///    экраны отдыха обоих закроются по его окончании (событие общее);
-    ///  - «Уйти» с экрана отдыха отменяет ожидание.
+    /// Here this becomes a "handshake":
+    ///  - whoever chooses sleep first waits: time does not speed up, the rest screen stays open;
+    ///    they get a notification "the other player must be at a dock" or "waiting
+    ///    for the other player to choose sleep", the partner gets an invitation; reminders every
+    ///    10 s;
+    ///  - when the second player also chooses sleep and both are docked, time speeds up;
+    ///    both rest screens close when it ends (the event is shared);
+    ///  - "Leave" on the rest screen cancels the wait.
     /// </summary>
     [HarmonyPatch]
     internal static class CoopSleep
@@ -30,11 +30,11 @@ namespace DredgeSplitScreen
         public static readonly bool[] Wants = new bool[2];
         private static readonly float[] NextReminder = new float[2];
         private static Seat? _restSeat;
-        // ночь идёт от сна вдвоём (а не от другого ускорения времени)
+        // the night comes from sleeping together (not from some other time skip)
         private static bool _night;
         private static readonly bool[] _wasDown = new bool[2];
 
-        /// <summary>Кто последним разбудил обоих (диагностика теста).</summary>
+        /// <summary>Who last woke both players up (test diagnostics).</summary>
         public static string WokenBy = "";
 
         public static void Reset()
@@ -56,7 +56,7 @@ namespace DredgeSplitScreen
             using (CoopContext.As(seat)) GameEvents.Instance.TriggerNotification(type, text);
         }
 
-        // Экран отдыха — от имени его владельца (половина P1 или P2).
+        // The rest screen runs on its owner's behalf (P1's or P2's half).
         [HarmonyPrefix, HarmonyPatch(typeof(RestDestinationUI), "ShowMainUI")]
         private static void ShowPrefix(RestDestinationUI __instance, out bool __state)
         {
@@ -116,7 +116,7 @@ namespace DredgeSplitScreen
             Wants[(int)seat] = false;
         }
 
-        /// <summary>Каждый кадр: напоминание ждущему раз в 10 с; ожидание снимается, если он ушёл от причала.</summary>
+        /// <summary>Every frame: remind the waiting player every 10 s; the wait is cancelled if they leave the dock.</summary>
         public static void Tick()
         {
             if (!CoopBoat.IsActive) return;
@@ -131,10 +131,10 @@ namespace DredgeSplitScreen
         }
 
         /// <summary>
-        /// Экран сна вдвоём общий; «Проснуться» (B) игра слушает только на геймпаде
-        /// того, кто лёг вторым. Решение владельца 2026-12-07: сон останавливает
-        /// любой из двоих, не важно, кто лёг первым. Пока идёт ночь от сна вдвоём,
-        /// B слушается на обоих геймпадах.
+        /// The shared-sleep screen is shared; the game listens for "Wake up" (B) only on the gamepad
+        /// of whoever went to bed second. Project owner's decision (2026-12-07): either player
+        /// can stop the sleep, no matter who went to bed first. During a shared-sleep night,
+        /// B is listened for on both gamepads.
         /// </summary>
         private static void WakeTick()
         {
@@ -147,8 +147,8 @@ namespace DredgeSplitScreen
                 using (CoopContext.As(seat))
                 {
                     var a = gm.Input?.Controls?.GetPlayerAction(DredgeControlEnum.BACK);
-                    // будим по ОТПУСКАНИЮ B: по нажатию та же B доходила до «Отчалить» на
-                    // появившемся экране причала, и лодка уходила в море
+                    // wake on B RELEASE: on press, the same B would reach "Cast off" on the
+                    // dock screen that appears, and the boat would sail out to sea
                     bool down = a != null && (a.IsPressed || a.WasPressed);
                     pressed = !down && _wasDown[(int)seat];
                     _wasDown[(int)seat] = down;

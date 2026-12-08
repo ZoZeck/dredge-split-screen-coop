@@ -6,9 +6,9 @@ using System.Reflection;
 namespace DredgeSplitScreen
 {
     /// <summary>
-    /// Быстрые тесты правил коопа (CoopRules) — без игры и без пакетов.
-    /// Каждый метод с атрибутом [Test] — одна проверка правила, принятого
-    /// владельцем. Запуск: tools/run-unit-tests.sh (код выхода 1 при провале).
+    /// Fast tests of the co-op rules (CoopRules) — no game, no packages.
+    /// Each [Test] method checks one rule decided by the
+    /// project owner. Run: tools/run-unit-tests.sh (exit code 1 on failure).
     /// </summary>
     internal static partial class Program
     {
@@ -37,7 +37,7 @@ namespace DredgeSplitScreen
             return fail == 0 ? 0 : 1;
         }
 
-        // ------------------------------------------------ угрозы
+        // ------------------------------------------------ threats
 
         [Test] static void Threats_GhostBoatsAreOneFamily()
         {
@@ -87,7 +87,7 @@ namespace DredgeSplitScreen
             Eq(0, CoopRules.NearestSeat(0, 50, 40, 15), "P2 ближе на 10 м — остаётся P1");
         }
 
-        // ------------------------------------------------ камни
+        // ------------------------------------------------ rocks
 
         [Test] static void GhostRocks_NeededByOneVisibleToBoth()
         {
@@ -110,7 +110,7 @@ namespace DredgeSplitScreen
             Eq((false, false), CoopRules.LoreGlow(false, false, true), "никому не нужно");
         }
 
-        // ------------------------------------------------ погода
+        // ------------------------------------------------ weather
 
         [Test] static void Weather_WorldWeatherStaysWhileSomeoneHasIt()
         {
@@ -118,7 +118,7 @@ namespace DredgeSplitScreen
             False(CoopRules.WorldWeatherMayStay(false, false), "невозможна ни у кого — меняется");
         }
 
-        // ------------------------------------------------ причал
+        // ------------------------------------------------ dock
 
         private static readonly List<(float x, float z)> GreaterMarrow = new List<(float, float)> { (2f, 1f), (2f, 6f), (5.5f, 3.5f) };
 
@@ -145,7 +145,7 @@ namespace DredgeSplitScreen
             Eq((0, -1), CoopRules.StartDockSlots(new List<(float, float)> { (0f, 0f) }, 0f, 0f), "одно место — P2 в воде");
         }
 
-        // ------------------------------------------------ сон
+        // ------------------------------------------------ sleep
 
         [Test] static void Sleep_OnlyWhenBothDockedAndBothChose()
         {
@@ -171,14 +171,14 @@ namespace DredgeSplitScreen
             False(wants[0], "P1 ушёл от причала — не ждёт");
         }
 
-        // ------------------------------------------------ интерфейс
+        // ------------------------------------------------ UI
 
         [Test] static void Tooltip_SideByHalfCenter()
         {
-            // половина P1: 0..960, трюм справа (курсор x = 700)
+            // P1's half: 0..960, hold on the right (cursor x = 700)
             False(CoopRules.TooltipGoesRight(700, 0, 960), "курсор правее середины половины — подсказка слева");
             True(CoopRules.TooltipGoesRight(300, 0, 960), "левее — справа");
-            // половина P2: 960..1920
+            // P2's half: 960..1920
             False(CoopRules.TooltipGoesRight(1660, 960, 1920), "у P2 трюм справа — подсказка слева");
             Eq(1920f, CoopRules.TooltipSplitWidth(0, 960) * 2, "удвоенная середина половины P1");
         }

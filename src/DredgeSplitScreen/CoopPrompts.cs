@@ -8,19 +8,19 @@ using Object = UnityEngine.Object;
 namespace DredgeSplitScreen
 {
     /// <summary>
-    /// Подсказки управления внизу справа («Отчалить (B)», «Уйти (B)») — у каждого
-    /// игрока свои.
+    /// Control prompts in the bottom right ("Undock (B)", "Leave (B)") are per
+    /// player.
     ///
-    /// Панель (Canvas/ControlPromptPanel, ControlPromptUI) одна на экран и
-    /// показывает действия активного набора ввода. Она лежала в правом нижнем
-    /// углу — то есть в половине P2 — и показывала подсказки P1. Теперь:
-    ///   * панель P1 переезжает в «половину» P1 (тот же приём, что у GameCanvas:
-    ///     виртуальный экран шириной CoopUi.LayoutWidth, уменьшенный до половины);
-    ///   * у P2 копия панели в его половине, разбуженная от имени P2 — читает его
-    ///     активный набор и рисует значки его геймпада;
-    ///   * смена набора действий (DredgeInputManager.OnPlayerActionSetChanged —
-    ///     обычное поле-делегат, мимо шины событий) доходит до панели только если
-    ///     набор её игрока, и обрабатывается от его имени.
+    /// The panel (Canvas/ControlPromptPanel, ControlPromptUI) is one per screen and
+    /// shows the actions of the active input set. In the bottom-right corner it sat
+    /// in P2's half while showing P1's prompts. So:
+    ///   * P1's panel moves into P1's "half" (same trick as GameCanvas:
+    ///     a virtual screen CoopUi.LayoutWidth wide, scaled down to a half);
+    ///   * P2 gets a copy of the panel in their half, woken up on behalf of P2 — it reads
+    ///     P2's active set and draws P2's gamepad icons;
+    ///   * an action set change (DredgeInputManager.OnPlayerActionSetChanged —
+    ///     a plain delegate field, bypassing the event bus) reaches a panel only if
+    ///     the set belongs to its player, and is handled on that player's behalf.
     /// </summary>
     internal static class CoopPrompts
     {
@@ -39,8 +39,8 @@ namespace DredgeSplitScreen
                                      && (CoopUi.P2Canvas == null || !c.transform.IsChildOf(CoopUi.P2Canvas.transform)));
             if (ui == null) { WinchCore.Log.Warn("[SplitScreen] prompts: ControlPromptPanel not found"); return; }
 
-            // «Набор действий изменился» — у каждого игрока свой флаг: иначе
-            // флаг P2 съедал проход P1 и рассылал набор P1.
+            // "Action set changed" is a per-player flag: otherwise
+            // P2's flag swallowed P1's pass and broadcast P1's set.
             CoopFields.AddSlot("Input._isDirty",
                 () => GameManager.Instance.Input == null ? (object)false : InputP2Pass.Dirty(GameManager.Instance.Input),
                 v => { if (GameManager.Instance.Input != null && v is bool b) InputP2Pass.Dirty(GameManager.Instance.Input) = b; },
@@ -62,9 +62,9 @@ namespace DredgeSplitScreen
             holder.SetActive(false);
             P2Panel = Object.Instantiate(P1Panel, holder.transform, false);
             P2Panel.name = "ControlPromptPanel_P2";
-            // Строки подсказок копия унаследовала объектами, а список
-            // controlPrompts не сериализуется — сама она их не уберёт
-            // («Отчалить» P1 висело у P2). Чистим контейнер до пробуждения.
+            // The copy inherited the prompt rows as objects, but the
+            // controlPrompts list isn't serialized — the copy won't remove them itself
+            // (P1's "Undock" showed up for P2). Clear the container before waking it.
             var p2ui = P2Panel.GetComponent<ControlPromptUI>();
             if (p2ui != null && AccessTools.Field(typeof(ControlPromptUI), "controlPromptEntryContainer")?.GetValue(p2ui) is GameObject cont)
                 foreach (Transform child in cont.transform) Object.Destroy(child.gameObject);
@@ -99,7 +99,7 @@ namespace DredgeSplitScreen
             return rt;
         }
 
-        /// <summary>Размер окна изменился — половины панели подсказок по новому размеру.</summary>
+        /// <summary>Window size changed — re-layout the prompt panel halves for the new size.</summary>
         public static void Resize()
         {
             if (!(_origParent is RectTransform parent)) return;
@@ -138,7 +138,7 @@ namespace DredgeSplitScreen
                 var owner = CoopContext.OwnerOf(__instance);
                 if (owner == null) return true;
                 var setSeat = SeatOfSet(__0);
-                if (setSeat != null && setSeat != owner) return false;   // чужой набор
+                if (setSeat != null && setSeat != owner) return false;
                 if (owner != CoopContext.Current) { CoopContext.Enter(owner); __state = true; }
                 return true;
             }

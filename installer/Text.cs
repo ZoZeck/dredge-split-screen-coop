@@ -2,7 +2,7 @@ using System.Globalization;
 
 namespace DredgeCoopSetup
 {
-    /// <summary>Тексты окна: русский — если Windows на русском, иначе английский.</summary>
+    /// <summary>Window texts: Russian if Windows is in Russian, otherwise English.</summary>
     internal sealed class Text
     {
         public static readonly Text T = CultureInfo.CurrentUICulture.TwoLetterISOLanguageName == "ru" ? Ru() : En();

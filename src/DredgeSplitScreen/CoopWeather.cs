@@ -7,24 +7,24 @@ using Winch.Core;
 namespace DredgeSplitScreen
 {
     /// <summary>
-    /// Погода одна на мир (решение владельца 2026-12-06): рядом у двоих всегда
-    /// одинаковая; если мировая погода (например, снег) невозможна в зоне
-    /// игрока, у этого игрока её нет.
+    /// Weather is one for the whole world (project owner's decision, 2026-12-06): near each other
+    /// both always have the same; if the world weather (e.g. snow) is impossible in a
+    /// player's zone, that player doesn't get it.
     ///
-    /// В игре WeatherController выбирает погоду по времени, а если она не может
-    /// быть в зоне игрока (WeatherData.permittedZones), выбирает другую. Дождь —
-    /// частицы на FollowCamera (следует за камерой P1), снег и молнии — на
-    /// FollowPlayer (за лодкой P1); облака, сияние, пена — глобальные параметры
-    /// шейдеров.
+    /// In the game WeatherController picks weather by time, and if it can't
+    /// exist in the player's zone (WeatherData.permittedZones), picks another. Rain is
+    /// particles on FollowCamera (follows P1's camera), snow and lightning are on
+    /// FollowPlayer (follows P1's boat); clouds, aurora, foam are global shader
+    /// parameters.
     ///
-    /// Здесь:
-    ///  - мировая погода меняется из-за зоны, только если она невозможна ни у
-    ///    одного из двоих;
-    ///  - у P2 свои копии частиц дождя и снега, которые идут за его камерой и
-    ///    лодкой; оригиналы видит только камера P1, копии — только камера P2
-    ///    (слои камер игроков); настройки копий каждый кадр берутся с оригиналов;
-    ///  - игрок, в чьей зоне погода невозможна, не получает частиц, а облака,
-    ///    сияние и пена в его половине — как у запасной погоды (_fallbackWeather).
+    /// Here:
+    ///  - the world weather changes because of the zone only if it is impossible for
+    ///    both players;
+    ///  - P2 has its own copies of the rain and snow particles that follow P2's camera and
+    ///    boat; the originals are seen only by P1's camera, the copies only by P2's camera
+    ///    (player camera layers); the copies' settings are taken from the originals every frame;
+    ///  - a player in whose zone the weather is impossible gets no particles, and clouds,
+    ///    aurora and foam in that player's half are those of the fallback weather (_fallbackWeather).
     /// </summary>
     [HarmonyPatch]
     internal static class CoopWeather
@@ -93,7 +93,7 @@ namespace DredgeSplitScreen
             return det == null || w.permittedZones.HasFlag(det.GetCurrentZone());
         }
 
-        /// <summary>Мировая погода остаётся, пока она возможна хотя бы у одного.</summary>
+        /// <summary>World weather stays while it is possible for at least one player.</summary>
         [HarmonyPostfix, HarmonyPatch(typeof(WeatherController), "CanCurrentWeatherExistInCurrentZone")]
         private static void CanExistPostfix(WeatherController __instance, ref bool __result)
         {
@@ -102,7 +102,7 @@ namespace DredgeSplitScreen
             __result = CoopRules.WorldWeatherMayStay(PermittedFor(Seat.P1, w), PermittedFor(Seat.P2, w));
         }
 
-        /// <summary>После погоды игры: копии частиц за P2, запрет по зоне каждого.</summary>
+        /// <summary>After the game's weather: P2's particle copies, per-player zone restriction.</summary>
         [HarmonyPostfix, HarmonyPatch(typeof(WeatherController), "Update")]
         private static void UpdatePostfix(WeatherController __instance)
         {
@@ -114,7 +114,7 @@ namespace DredgeSplitScreen
             foreach (var p in Pairs)
             {
                 if (p.orig == null || p.copy == null) continue;
-                // Корень копии сдвинут так же, как цель P2 относительно цели P1.
+                // The copy's root is offset the same way P2's target is offset from P1's target.
                 Transform t1 = p.followsCamera ? (CoopBoat.Cam1 != null ? CoopBoat.Cam1.transform : null) : CoopBoat.Primary?.transform;
                 Transform t2 = p.followsCamera ? (CoopBoat.Cam2 != null ? CoopBoat.Cam2.transform : null) : CoopBoat.Secondary?.transform;
                 if (t1 != null && t2 != null)
@@ -161,7 +161,7 @@ namespace DredgeSplitScreen
         private static readonly System.Reflection.FieldInfo AuroraField = AccessTools.Field(typeof(WeatherController), "_auroraAmount");
         private static readonly System.Reflection.FieldInfo FoamField = AccessTools.Field(typeof(WeatherController), "_foamAmount");
 
-        /// <summary>Для тестов: частиц сейчас у оригинала и у копии P2.</summary>
+        /// <summary>For tests: current particle counts of the original and of P2's copy.</summary>
         public static (int p1, int p2) ParticleCounts()
         {
             int a = 0, b = 0;

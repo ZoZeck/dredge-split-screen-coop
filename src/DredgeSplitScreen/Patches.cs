@@ -5,10 +5,10 @@ using Winch.Core;
 namespace DredgeSplitScreen
 {
     /// <summary>
-    /// Player.Awake ставит сам себя в GameManager.Player. Для клона это означало бы
-    /// угон синглтона, поэтому записи блокируются (см. GameManagerSingletonPatches).
-    /// Здесь — только диагностика.
-    /// Имена методов строками: Awake/OnEnable приватные.
+    /// Player.Awake assigns itself to GameManager.Player. For the clone that would mean
+    /// hijacking the singleton, so the writes are blocked (see GameManagerSingletonPatches).
+    /// This is diagnostics only.
+    /// Method names are strings: Awake/OnEnable are private.
     /// </summary>
     [HarmonyPatch(typeof(Player), "Awake")]
     internal static class PlayerAwakePatch
@@ -18,7 +18,7 @@ namespace DredgeSplitScreen
             WinchCore.Log.Info($"[SplitScreen] Player.Awake -> GameObject \"{__instance.name}\"");
 
 #if COOPTEST
-            // Клон пробуждается внутри Instantiate — дамп тогда не нужен.
+            // The clone wakes inside Instantiate — no dump is needed then.
             if (!CoopBoat.SuppressSingletonWrites)
                 SplitScreenBehaviour.RequestDump("Player.Awake", 2f);
 #endif
@@ -35,7 +35,7 @@ namespace DredgeSplitScreen
     }
 
     /// <summary>
-    /// Защита синглтонов: вторая лодка и её камера не должны подменять
+    /// Singleton guard: the second boat and its camera must not replace
     /// GameManager.Player / GameManager.PlayerCamera.
     /// </summary>
     [HarmonyPatch(typeof(GameManager), "set_Player")]
@@ -58,19 +58,19 @@ namespace DredgeSplitScreen
     }
 
     /// <summary>
-    /// Отсечение: ProcessCullable(cullable, isVisible, distanceIndex) гасит объект
-    /// через GameObject.SetActive, а isVisible приходит из CullingGroup.IsVisible,
-    /// то есть из фрустума ОДНОЙ камеры — первой. В сплит-скрине это гасит мир
-    /// второму игроку всякий раз, когда первый отвернулся.
+    /// Culling: ProcessCullable(cullable, isVisible, distanceIndex) turns an object off
+    /// via GameObject.SetActive, and isVisible comes from CullingGroup.IsVisible,
+    /// i.e. from the frustum of ONE camera — the first. In split screen this turns the world
+    /// off for the second player whenever the first one looks away.
     ///
-    /// Пока co-op активен, isVisible — по фрустумам обеих камер, а пояс дальности
-    /// distanceIndex — от ближайшей лодки по исходным порогам игры
-    /// (CoopCulling.DistanceBand, CoopRules.CullBand): у каждой лодки мир вокруг
-    /// как в одиночной игре, сколько бы лодки ни разошлись.
-    /// Обнулять targetCamera вместо этого НЕЛЬЗЯ — тогда IsVisible вернёт false
-    /// для всего и мир погаснет целиком.
+    /// While co-op is active, isVisible uses the frustums of both cameras, and the distance band
+    /// distanceIndex is measured from the nearest boat with the game's original thresholds
+    /// (CoopCulling.DistanceBand, CoopRules.CullBand): around each boat the world is
+    /// as in single-player, however far apart the boats are.
+    /// Nulling targetCamera instead is NOT an option — IsVisible would then return false
+    /// for everything and the whole world would go dark.
     ///
-    /// Позиционное имя __1: ProcessCullable приватный, сигнатура
+    /// Positional name __1: ProcessCullable is private, signature
     /// Void(Cullable, Boolean, Int32).
     /// </summary>
     [HarmonyPatch(typeof(CullingBrain), "ProcessCullable")]
@@ -85,14 +85,14 @@ namespace DredgeSplitScreen
     }
 
     /// <summary>
-    /// PlayerCamera.OnEnable пишет себя в GameManager.PlayerCamera. У клона
-    /// OnEnable срабатывает внутри Instantiate (там работает SuppressSingletonWrites),
-    /// но объект может включиться и позже — при первом же таком включении
-    /// синглтон уехал бы на вторую камеру, и всё, что ходит через
-    /// GameManager.PlayerCamera (рецентровка, режим стыковки, FOV ускорения,
-    /// сглаживание укачивания), стало бы применяться к ригу второго игрока,
-    /// а камера первого осталась бы без этого — ровно симптом
-    /// «камера P2 верная, камера P1 сломана».
+    /// PlayerCamera.OnEnable writes itself to GameManager.PlayerCamera. For the clone
+    /// OnEnable fires inside Instantiate (where SuppressSingletonWrites applies),
+    /// but the object may also be enabled later — on the first such enable the
+    /// singleton would move to the second camera, and everything that goes through
+    /// GameManager.PlayerCamera (recentring, docking mode, boost FOV,
+    /// motion-sickness smoothing) would apply to the second player's rig,
+    /// while the first player's camera would lose it — exactly the symptom
+    /// "P2's camera is right, P1's camera is broken".
     /// </summary>
     [HarmonyPatch(typeof(GameManager), "set_PlayerCamera")]
     internal static class GameManagerSetPlayerCameraPatch
@@ -113,18 +113,18 @@ namespace DredgeSplitScreen
         }
     }
 
-    // Префиксов на геттерах GameManager.Player / PlayerCamera / PlayerAbilities
-    // и DredgeInputManager.Controls больше нет: Mono встраивает такие геттеры
-    // мимо Harmony. Вместо них — подмена самих полей при смене места
+    // There are no more prefixes on the getters GameManager.Player / PlayerCamera / PlayerAbilities
+    // and DredgeInputManager.Controls: Mono inlines such getters
+    // past Harmony. Instead the fields themselves are swapped when the seat changes
     // (CoopFields).
 
     /// <summary>
-    /// Выбор умения — глобальное событие GameEvents.OnPlayerAbilitySelected,
-    /// его слушают менеджер, панель и каждое умение ОБЕИХ лодок. Без разводки
-    /// выбор одного игрока переключал бы умение и у другого.
+    /// Ability selection is the global event GameEvents.OnPlayerAbilitySelected,
+    /// heard by the manager, the panel and every ability of BOTH boats. Without routing,
+    /// one player's selection would switch the ability for the other too.
     ///
-    /// Менеджер P2 лежит на неактивном объекте и на событие не подписан, поэтому
-    /// событие, поднятое в контексте P2, менеджер P1 переадресует ему.
+    /// P2's manager sits on an inactive object and isn't subscribed to the event, so
+    /// an event raised in P2's context is forwarded to it by P1's manager.
     /// </summary>
     [HarmonyPatch(typeof(PlayerAbilityManager), "OnPlayerAbilitySelected")]
     internal static class PlayerAbilityManagerSelectedPatch
@@ -146,20 +146,17 @@ namespace DredgeSplitScreen
     }
 
     /// <summary>
-    /// «Радиаль открыта» — у каждого игрока свой флаг: поле
-    /// UIController.&lt;IsShowingRadialMenu&gt;k__BackingField подменяется при смене
-    /// места (CoopFields), так что обработчик и геттер в контексте P2 сами
-    /// работают с флагом P2. Здесь — только чтение флагов обоих мест.
-    ///
-    /// Было: один флаг на двоих, а AbilityRadial.HideRadial начинается с его
-    /// проверки, — радиаль P2 оставалась на экране без действий.
+    /// "Radial open" is a per-player flag: the field
+    /// UIController.&lt;IsShowingRadialMenu&gt;k__BackingField is swapped when the seat
+    /// changes (CoopFields), so the handler and the getter in P2's context
+    /// work with P2's flag on their own. This only reads both seats' flags.
     /// </summary>
     internal static class CoopRadialState
     {
-        /// <summary>Значение Time.timeScale, которое ставит открытая радиаль.</summary>
+        /// <summary>The Time.timeScale value set by an open radial.</summary>
         public static float SlowTimeScale = -1f;
 
-        // У каждого игрока свой UIController (этап 5) — флаг читается из него.
+        // Each player has their own UIController (stage 5) — the flag is read from it.
         private static readonly HarmonyLib.AccessTools.FieldRef<UIController, bool> Flag =
             HarmonyLib.AccessTools.FieldRefAccess<UIController, bool>("<IsShowingRadialMenu>k__BackingField");
         public static bool P1Showing => CoopSingletons.RawUiP1 != null && Flag(CoopSingletons.RawUiP1);
@@ -181,12 +178,12 @@ namespace DredgeSplitScreen
     }
 
     /// <summary>
-    /// Замедление при открытой радиали — общее для обоих, так и задумано
-    /// (решение пользователя). Но ShowRadial/HideRadial ставят Time.timeScale
-    /// каждая сама по себе: если открыты обе радиали и одна закрывается, её
-    /// HideRadial вернул бы нормальную скорость, хотя второй игрок ещё в меню.
-    /// Поэтому после закрытия замедление восстанавливается, пока открыта
-    /// радиаль другого игрока. Заодно каждое открытие и закрытие пишется в лог.
+    /// The slowdown while a radial is open is shared by both, as intended
+    /// (project owner's decision). But ShowRadial/HideRadial each set Time.timeScale
+    /// on their own: if both radials are open and one closes, its
+    /// HideRadial would restore normal speed while the other player is still in the menu.
+    /// So after closing, the slowdown is restored while the other player's radial
+    /// is open. Every open and close is also logged.
     /// </summary>
     [HarmonyPatch(typeof(AbilityRadial), "ShowRadial")]
     internal static class RadialShowTimePatch
@@ -215,14 +212,14 @@ namespace DredgeSplitScreen
     }
 
     /// <summary>
-    /// Сохранение игры — всегда данными первого игрока, плюс файл-спутник лодки P2.
+    /// The game is always saved with the first player's data, plus a companion file for P2's boat.
     ///
-    /// SaveData пишется через BinaryFormatter целиком. Если сохранение случится,
-    /// пока подставлены данные P2 (P2 причалил — игра сохраняется из его
-    /// контекста), его трюм записался бы в сейв как трюм P1. Поэтому на время
-    /// сохранения открывается явная область P1 — подмены возвращают значения
-    /// первого игрока, — а после успешного сохранения пишется файл лодки P2.
-    /// SaveGameFile и Save — не крошечные методы, Mono их не встраивает.
+    /// SaveData is written whole via BinaryFormatter. If a save happened
+    /// while P2's data is swapped in (P2 docked — the game saves from P2's
+    /// context), P2's hold would be written to the save as P1's hold. So for the
+    /// duration of the save an explicit P1 scope is opened — the swaps return the first
+    /// player's values — and after a successful save P2's boat file is written.
+    /// SaveGameFile and Save are not tiny methods, Mono doesn't inline them.
     /// </summary>
     [HarmonyPatch]
     internal static class SaveAsP1Patch
@@ -249,15 +246,15 @@ namespace DredgeSplitScreen
     }
 
     /// <summary>
-    /// Отчаливание завершается от имени владельца лодки.
+    /// Undocking completes on behalf of the boat's owner.
     ///
-    /// Player.Undock подписывает OnUndockSaveComplete на SaveManager.OnSaveComplete
-    /// и сохраняет игру; SaveManager вызывает подписчиков синхронно, изнутри
-    /// сохранения — а сохранение мод выполняет от имени P1 (SaveAsP1Patch). Поэтому
-    /// событие «отчалил» (GameEvents.TogglePlayerDocked(null)), поднятое лодкой P2,
-    /// уходило компонентам P1: у P2 контроллер не снимал заморозку физики с
-    /// причала — лодка «выезжала не полностью» и застревала, а P1 у причала
-    /// получал ложное «отчалил». Найдено в игре владельца 2026-12-06.
+    /// Player.Undock subscribes OnUndockSaveComplete to SaveManager.OnSaveComplete
+    /// and saves the game; SaveManager calls subscribers synchronously, from inside
+    /// the save — and the mod runs the save as P1 (SaveAsP1Patch). So
+    /// the "undocked" event (GameEvents.TogglePlayerDocked(null)) raised by P2's boat
+    /// would reach P1's components: P2's controller wouldn't lift the physics freeze from
+    /// the dock — the boat wouldn't fully pull out and would get stuck, and P1 at the dock
+    /// would get a false "undocked".
     /// </summary>
     [HarmonyPatch(typeof(Player), "OnUndockSaveComplete")]
     internal static class UndockAsOwnerPatch
@@ -278,17 +275,16 @@ namespace DredgeSplitScreen
     }
 
     /// <summary>
-    /// Наборы действий P2 обновляются отдельным проходом.
+    /// P2's action sets are updated in a separate pass.
     ///
-    /// DredgeInputManager.Update / LateUpdate обновляют ТРИ набора:
-    /// постоянные SYSTEM и PERSISTENT — всегда, и набор активного слоя.
-    /// Поля playerActionSets и activeActionLayer подменяются по местам
-    /// (CoopFields), поэтому ванильный проход — это проход P1. Сразу после него
-    /// те же наборы из массива P2 обновляются в контексте P2. Действия P1 при этом
-    /// не обновляются дважды: они в другом массиве.
+    /// DredgeInputManager.Update / LateUpdate update THREE sets:
+    /// the permanent SYSTEM and PERSISTENT — always, plus the active layer's set.
+    /// The fields playerActionSets and activeActionLayer are swapped per seat
+    /// (CoopFields), so the vanilla pass is P1's pass. Right after it
+    /// the same sets from P2's array are updated in P2's context. P1's actions
+    /// are not updated twice: they are in another array.
     ///
-    /// Первая версия обновляла у P2 только активный набор — и кнопка инвентаря
-    /// второго игрока не работала: вкладка регистрирует её в постоянном слое.
+    /// PERSISTENT matters too: e.g. the inventory button is registered in the persistent layer.
     /// </summary>
     internal static class InputP2Pass
     {
@@ -305,10 +301,10 @@ namespace DredgeSplitScreen
         public static void Run(DredgeInputManager im, bool late)
         {
             if (!CoopBoat.IsActive || _inside || im == null) return;
-            // Пауза (общее меню) — действия P2 не обрабатываются: иначе его крестовина
-            // открывала карту и энциклопедию за меню вместо навигации по нему
-            // (замечание владельца 2026-12-07). Паузу снимает тот, кто поставил, —
-            // через ванильный набор (CoopPause), он здесь не участвует.
+            // Pause (shared menu) — P2's actions are not processed: otherwise P2's D-pad
+            // opened the map and encyclopedia behind the menu instead of navigating it
+            // (reported by the project owner, 2026-12-07). Pause is lifted by whoever set it —
+            // through the vanilla set (CoopPause), which doesn't take part here.
             if (!CoopRules.PlayerInputRuns(1, GameManager.Instance != null && (GameManager.Instance.IsPaused || CoopPause.SettingsShown))) return;
             _inside = true;
             try
@@ -323,9 +319,9 @@ namespace DredgeSplitScreen
                     if (active != (int)ActionLayer.SYSTEM && active != (int)ActionLayer.PERSISTENT)
                         Step(sets, active, late);
 
-                    // Как в конце DredgeInputManager.Update: набор P2 изменился —
-                    // сообщить подписчикам (панель подсказок P2). Флаг _isDirty
-                    // у каждого места свой (слот CoopFields, ставит CoopPrompts).
+                    // As at the end of DredgeInputManager.Update: P2's set changed —
+                    // notify subscribers (P2's prompt panel). The _isDirty flag
+                    // is per seat (a CoopFields slot, set by CoopPrompts).
                     if (!late && Dirty(im))
                     {
                         Dirty(im) = false;

@@ -7,12 +7,12 @@ using Route = DredgeSplitScreen.CoopRules.Route;
 namespace DredgeSplitScreen
 {
     /// <summary>
-    /// Правила «чей код» и сценарии на их модели — без игры.
-    /// Места: 0 = P1, 1 = P2, null — ничей / вне области.
+    /// "Whose code" rules and scenarios on their model — without the game.
+    /// Seats: 0 = P1, 1 = P2, null — nobody's / outside any scope.
     /// </summary>
     internal static partial class Program
     {
-        // ------------------------------------------------ доставка событий
+        // ------------------------------------------------ event delivery
 
         [Test]
         private static void Own_PlayerEventOfP1_NotHeardByP2()
@@ -24,7 +24,7 @@ namespace DredgeSplitScreen
         [Test]
         private static void Own_SharedEvent_HeardByBoth_AsOwner()
         {
-            // смену дня поднимает ничей TimeController: полоса P2 обрабатывает её как P2
+            // the day change is raised by the unowned TimeController: P2's bar handles it as P2
             Eq(Route.AsOwner, CoopRules.EventRoute(owner: 1, local: false, ctx: null), "общее событие у P2");
             Eq(Route.AsOwner, CoopRules.EventRoute(owner: 1, local: false, ctx: 0), "общее событие, поднятое P1, у P2");
             Eq(Route.AsIs, CoopRules.EventRoute(owner: null, local: true, ctx: 1), "ничей подписчик (мир) слышит всех");
@@ -33,7 +33,7 @@ namespace DredgeSplitScreen
         [Test]
         private static void Own_ImplicitPlayerEvent_HeardByBoth()
         {
-            // «ничье» событие игрока слышат оба — поэтому места подъёма должны быть от владельца (Static_PlayerEventRaiseSitesReviewed)
+            // an unowned player event is heard by both — so raise sites must run as the owner (Static_PlayerEventRaiseSitesReviewed)
             Eq(Route.AsOwner, CoopRules.EventRoute(owner: 1, local: true, ctx: null), "ничье событие игрока у P2");
         }
 
@@ -46,12 +46,12 @@ namespace DredgeSplitScreen
             Eq((int?)null, CoopRules.CoroutineSeat(null, null, null), "иначе ничья");
         }
 
-        // ------------------------------------------------ модель: окна интерфейса (замечание 25)
+        // ------------------------------------------------ model: UI windows
 
         /// <summary>
-        /// Модель двух интерфейсов: у каждого список открытых окон (UIController.showingWindowTypes).
-        /// Событие «окно показано/скрыто» — событие игрока; доставка — CoopRules.EventRoute.
-        /// Лодка игрока может ходить, только если список пуст (PlayerController.OnGameWindowToggled).
+        /// Model of two UIs: each has its own list of open windows (UIController.showingWindowTypes).
+        /// The "window shown/hidden" event is a player event; delivery is CoopRules.EventRoute.
+        /// A player's boat can move only if the list is empty (PlayerController.OnGameWindowToggled).
         /// </summary>
         private sealed class UiModel
         {
@@ -81,8 +81,8 @@ namespace DredgeSplitScreen
         [Test]
         private static void Model_ImplicitOpen_ExplicitClose_StucksP2()
         {
-            // Как было в замечании 25: открытие «ничье» (слышат оба), закрытие — от P1.
-            // Модель показывает, почему место подъёма обязано быть от владельца.
+            // The original bug: opening was unowned (both hear it), closing came from P1.
+            // The model shows why the raise site must run as the owner.
             var ui = new UiModel();
             ui.Toggle("HARVEST", true, ctx: null);
             ui.Toggle("HARVEST", false, ctx: 0);
@@ -102,24 +102,23 @@ namespace DredgeSplitScreen
             True(ui.CanMove(1), "P2 закрыл свою");
         }
 
-        // ------------------------------------------------ пауза (замечание 26)
+        // ------------------------------------------------ pause
 
         [Test]
         private static void Pause_OnlyPauserDrivesMenu()
         {
-            // P1 поставил паузу
+            // P1 paused
             True(CoopRules.PlayerInputRuns(0, paused: true), "ванильный набор P1 работает");
             False(CoopRules.PlayerInputRuns(1, paused: true), "действия P2 на паузе не работают (крестовина не открывает карту)");
             False(CoopRules.OwnEventSystemRuns(1, paused: true, p2HasFocus: false), "своя система выбора P2 на паузе стоит");
             Eq(0, CoopRules.SharedUiPad(false), "меню ведёт геймпад P1");
-            // P2 поставил паузу: общий интерфейс отдан ему
+            // P2 paused: the shared UI is handed to P2
             Eq(1, CoopRules.SharedUiPad(true), "меню ведёт геймпад P2");
             False(CoopRules.OwnEventSystemRuns(1, paused: true, p2HasFocus: true), "своя система P2 не дублирует общую");
-            // без паузы всё работает
             True(CoopRules.PlayerInputRuns(1, paused: false) && CoopRules.OwnEventSystemRuns(1, false, false), "без паузы P2 управляет");
         }
 
-        /// <summary>Подсказка общего меню (без хозяина) — у одной панели: того, кто ведёт меню (замечание 38).</summary>
+        /// <summary>A tooltip of the shared (unowned) menu is shown by one panel only: whoever drives the menu.</summary>
         [Test]
         private static void Pause_MenuTooltipOnlyForDriver()
         {
@@ -131,17 +130,17 @@ namespace DredgeSplitScreen
             Eq(CoopRules.Route.Skip, CoopRules.EventRoute(1, true, 0, sharedUi: true, sharedSeat: 0), "подсказка P1 у P2 не показывается — как раньше");
         }
 
-        // ------------------------------------------------ окно обучения (замечание 17)
+        // ------------------------------------------------ tutorial window
 
         [Test]
         private static void Tutorial_StepsStayInHalf()
         {
-            const float s = 0.75f;                 // масштаб половины
-            float halfUnits = 960f / s;            // ширина половины в её единицах
+            const float s = 0.75f;                 // scale of the half
+            float halfUnits = 960f / s;            // width of the half in its own units
             foreach (var px in new[] { -480f, 480f, 0f })
             {
                 var (x, _) = CoopRules.TutorialOffsetInHalf(px, 0f, s);
-                // та же доля: px / 1920 == x / (ширина половины в единицах)
+                // same fraction: px / 1920 == x / (half width in units)
                 True(Math.Abs(px / 1920f - x / halfUnits) < 1e-4f, $"доля сдвига {px}");
             }
             Eq(46f, CoopRules.ClampShift(-30f, 281f, 0f, 960f, 16f), "сдвиг внутрь слева (как было: окно −30…281)");
@@ -150,18 +149,18 @@ namespace DredgeSplitScreen
             Eq(0f, CoopRules.ClampShift(0f, 1000f, 0f, 960f, 16f), "шире половины — не двигать");
         }
 
-        // ------------------------------------------------ баннеры игры (замечание 35)
+        // ------------------------------------------------ game banners
 
         [Test]
         private static void Banner_InPlayersHalf()
         {
-            // холст 1920 единиц: центр левой половины −480, правой +480; на стыке (0) — никогда
+            // 1920-unit canvas: left half centre −480, right +480; never at the seam (0)
             Eq(-480f, CoopRules.BannerX(0, 1920f), "P1 — центр левой половины");
             Eq(480f, CoopRules.BannerX(1, 1920f), "P2 — центр правой половины");
             True(CoopRules.BannerX(1, 2400f) > 0f && CoopRules.BannerX(0, 2400f) < 0f, "другая ширина холста — те же стороны");
         }
 
-        // ------------------------------------------------ экран причала напарника (замечания 31, 32)
+        // ------------------------------------------------ partner's dock screen
 
         [Test]
         private static void Dock_RebuildOnlyWhenIdleAtDock()
@@ -174,7 +173,7 @@ namespace DredgeSplitScreen
             False(CoopRules.DockRebuildAllowed(true, false, true, false, false), "причал не известен — нет");
         }
 
-        // ------------------------------------------------ старт коопа (замечания 19–21)
+        // ------------------------------------------------ co-op start
 
         [Test]
         private static void Start_WaitsForIntro()
@@ -197,7 +196,7 @@ namespace DredgeSplitScreen
             False(CoopRules.TopPanelNeedsShow(false, false, false), "у P1 тоже скрыта (вступление) — не трогать");
         }
 
-        // ------------------------------------------------ лодка 2
+        // ------------------------------------------------ boat 2
 
         [Test]
         private static void Boat2_Source()
@@ -207,9 +206,9 @@ namespace DredgeSplitScreen
             Eq(CoopRules.Boat2Source.CopyOfBoat1, CoopRules.Boat2From(false, false), "по умолчанию — копия лодки 1");
         }
 
-        // ------------------------------------------------ мод действительно зовёт правила
+        // ------------------------------------------------ the mod really calls the rules
 
-        /// <summary>Каждое правило из CoopRules, которое проверяют тесты выше, вызывается кодом мода (а не осталось только в тестах).</summary>
+        /// <summary>Every CoopRules rule checked by the tests above is called by mod code (not left only in tests).</summary>
         [Test]
         private static void Static_ModUsesRules()
         {

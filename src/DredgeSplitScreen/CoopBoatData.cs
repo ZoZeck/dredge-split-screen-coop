@@ -12,47 +12,46 @@ using Object = UnityEngine.Object;
 namespace DredgeSplitScreen
 {
     /// <summary>
-    /// Цель 5: своя лодка у второго игрока — трюм, трал, корпус, улучшения,
-    /// раскраска, флаг — и всё это переживает перезапуск игры.
+    /// Goal 5: the second player has their own boat — hold, trawl, hull, upgrades,
+    /// paint, flag — and all of it survives a game restart.
     ///
-    /// Как устроено в игре. Всё лежит в одном SaveData:
-    ///   Inventory  = grids[GridKey.INVENTORY]      трюм И снаряжение: двигатели,
-    ///   TrawlNet   = grids[GridKey.TRAWL_NET]      удочки, фонари — это предметы сетки
-    ///   HullTier, LastSelectedAbility, цвета, флаг — записи словарей переменных
-    ///   купленные улучшения — список upgradeIdsOwned
-    /// PlayerStats считает скорость, свет и прочее перебором предметов
+    /// How the game does it. Everything lives in one SaveData:
+    ///   Inventory  = grids[GridKey.INVENTORY]      hold AND equipment: engines,
+    ///   TrawlNet   = grids[GridKey.TRAWL_NET]      rods, lights are grid items
+    ///   HullTier, LastSelectedAbility, colours, flag — entries in variable dictionaries
+    ///   purchased upgrades — the upgradeIdsOwned list
+    /// PlayerStats computes speed, light etc. by iterating the items of
     /// SaveData.Inventory.
     ///
-    /// Общими остаются (решение пользователя): деньги, склад (grids[STORAGE]),
-    /// открытые по сюжету умения, всё состояние мира.
+    /// Shared (user's decision): money, storage (grids[STORAGE]),
+    /// story-unlocked abilities, the whole world state.
     ///
-    /// Механизм — тот же, что у синглтонов (CoopFields): при переходе в место P2
-    /// записи словарей и список подменяются данными второй лодки, при выходе —
-    /// возвращаются. Любой код, читающий SaveData.Inventory от имени P2 — его
-    /// PlayerController, его Harvester, интерфейс ловли под его фокусом, — видит
-    /// трюм второй лодки. Встроенные Mono геттеры не мешают: подменяется сама
-    /// запись словаря.
+    /// Same mechanism as for singletons (CoopFields): on entering P2's seat
+    /// the dictionary entries and the list are swapped for the second boat's data,
+    /// and restored on exit. Any code reading SaveData.Inventory on behalf of P2 — its
+    /// PlayerController, its Harvester, the fishing UI under its focus — sees
+    /// the second boat's hold. Inlined Mono getters don't matter: the dictionary
+    /// entry itself is swapped.
     ///
-    /// Хранение. Игра пишет SaveData целиком через BinaryFormatter. Данные P2 —
-    /// те же сериализуемые типы, поэтому пишутся тем же способом в файл-спутник
-    /// рядом с модом, p2-slot{N}.bin, в момент сохранения игры (патч на
-    /// SaveManager). Только граф из типов игры и mscorlib: тип из сборки мода
-    /// BinaryFormatter при чтении мог бы не найти.
+    /// Storage. The game writes the whole SaveData via BinaryFormatter. P2's data
+    /// uses the same serializable types, so it is written the same way to a sidecar file
+    /// next to the mod, p2-slot{N}.bin, when the game saves (patch on
+    /// SaveManager). Only a graph of game and mscorlib types: a type from the mod
+    /// assembly might not be found by BinaryFormatter on read.
     ///
-    /// Первое включение co-op на слоте: лодка P2 — копия снаряжения и корпуса
-    /// лодки P1 с пустым трюмом и пустым тралом (рабочее допущение, см.
-    /// HANDOFF-2.md).
+    /// First co-op start on a slot: P2's boat is a copy of P1's equipment and hull
+    /// with an empty hold and empty trawl (working assumption).
     /// </summary>
     internal static class CoopBoatData
     {
-        private const int FormatVersion = CoopRules.P2FormatVersion;   // 2: + причал и место лодки P2
+        private const int FormatVersion = CoopRules.P2FormatVersion;   // 2: + dock and position of P2's boat
 
-        /// <summary>Причал и место P2 из файла (null — файла не было: P2 встаёт рядом с P1).</summary>
+        /// <summary>P2's dock and position from the file (null — no file: P2 spawns next to P1).</summary>
         public static string SavedDockId { get; private set; }
         public static int SavedDockSlot { get; private set; } = -1;
 
-        // Переменные SaveData, принадлежащие лодке. Имена полей-констант
-        // SaveData; сами ключи читаются из них во время выполнения.
+        // SaveData variables that belong to the boat. Names of SaveData constant
+        // fields; the keys themselves are read from them at runtime.
         private static readonly string[] BoatVarFields =
         {
             "VAR_HULL_TIER_NAME", "VAR_LAST_SELECTED_ABILITY",
@@ -63,7 +62,7 @@ namespace DredgeSplitScreen
         private static readonly string[] VarDicts =
             { "intVariables", "boolVariables", "stringVariables", "floatVariables", "decimalVariables" };
 
-        /// <summary>«Переменной нет» — для слотов CoopFields, где null значит «не готово».</summary>
+        /// <summary>"No such variable" — for CoopFields slots, where null means "not ready".</summary>
         private sealed class Absent { public static readonly Absent Value = new Absent(); }
 
         private static readonly AccessTools.FieldRef<SaveData, Dictionary<GridKey, SerializableGrid>> Grids =
@@ -71,12 +70,12 @@ namespace DredgeSplitScreen
         private static readonly AccessTools.FieldRef<SaveData, List<string>> Upgrades =
             AccessTools.FieldRefAccess<SaveData, List<string>>("upgradeIdsOwned");
 
-        // ---- данные второй лодки ----
+        // ---- second boat's data ----
         private static SerializableGrid _inventory, _trawl;
         private static List<string> _upgrades;
         private static Dictionary<string, object> _vars;
 
-        // кэш на случай F11/F10 в пределах одной загруженной игры
+        // cache for F11/F10 within one loaded game
         private static SaveData _cachedFor;
         private static int _cachedSlot = -1;
 
@@ -87,12 +86,12 @@ namespace DredgeSplitScreen
 
         private static SaveData Sd => GameManager.Instance?.SaveData;
 
-        // =========================================================== подготовка
+        // =========================================================== setup
 
         /// <summary>
-        /// Загрузить или создать данные лодки P2 и зарегистрировать подмены.
-        /// Звать после CoopFields.Install и ДО клонирования лодки: её Awake уже
-        /// должен видеть корпус и раскраску P2.
+        /// Load or create P2's boat data and register the swaps.
+        /// Call after CoopFields.Install and BEFORE cloning the boat: its Awake must
+        /// already see P2's hull and paint.
         /// </summary>
         public static void Prepare()
         {
@@ -100,15 +99,15 @@ namespace DredgeSplitScreen
             if (sd == null) throw new Exception("no SaveData");
             int slot = ActiveSlot();
 
-            // Причал, у которого стоит лодка (куда она вернётся после загрузки и
-            // где воскреснет), — у каждого свой. Player.Dock пишет его в общий
-            // SaveData от имени причалившего: P2 причалил последним — после
-            // перезапуска лодка P1 оказывалась у причала P2. В файл уходят
-            // значения P1 (сохранение идёт от имени P1, SaveAsP1Patch); P2
-            // начинает с причала P1 — так же, как появляется рядом с ним.
+            // The dock the boat is moored at (where it returns after loading and
+            // respawns) is per player. Player.Dock writes it to the shared
+            // SaveData on behalf of whoever docked: if P2 docked last, after a
+            // restart P1's boat ended up at P2's dock. The file gets P1's
+            // values (saving runs as P1, SaveAsP1Patch); P2
+            // starts at P1's dock — just as it spawns next to P1.
             string dockId0 = sd.dockId;
             int dockSlot0 = sd.dockSlotIndex;
-            // Причал P2 из файла — значения берутся при переходе в место P2 (после загрузки файла ниже).
+            // P2's dock from the file — values are taken on entering P2's seat (after the file is loaded below).
             Func<object> p2Dock = () => SavedDockId ?? dockId0;
             Func<object> p2Slot = () => SavedDockId != null ? SavedDockSlot : dockSlot0;
             CoopFields.AddSlot("Save.dockId",
@@ -158,9 +157,9 @@ namespace DredgeSplitScreen
             }
         }
 
-        // =============================================== первая лодка для P2
+        // =============================================== first boat for P2
 
-        /// <summary>Первая лодка P2: копия лодки 1 или, если при «Из одиночной» выбрана «Новая лодка», — как в начале игры.</summary>
+        /// <summary>P2's first boat: a copy of boat 1 or, if "New boat" was chosen under "From single-player", as at game start.</summary>
         private static void CreateInitial(SaveData sd, int slot)
         {
             string mark = CoopSaves.IsCoop && slot >= 0 ? CoopSaves.P2NewBoatMark(slot) : null;
@@ -169,10 +168,10 @@ namespace DredgeSplitScreen
         }
 
         /// <summary>
-        /// Новая лодка, как в начале игры (решение владельца 2026-12-07): трюм, трал,
-        /// корпус и переменные лодки — из шаблона новой игры (SaveDataTemplate, так же
-        /// создаёт сохранение SaveManager.CreateSaveData), без улучшений. Сетка трюма —
-        /// под корпус шаблона.
+        /// New boat as at game start (project owner's decision, 2026-12-07): hold, trawl,
+        /// hull and boat variables come from the new-game template (SaveDataTemplate, the same
+        /// way SaveManager.CreateSaveData creates a save), no upgrades. The hold grid
+        /// matches the template's hull.
         /// </summary>
         private static bool CreateFresh(SaveData sd)
         {
@@ -197,7 +196,7 @@ namespace DredgeSplitScreen
                     foreach (var name in VarDicts)
                         if (AccessTools.Field(typeof(SaveData), name)?.GetValue(fresh) is System.Collections.IDictionary d && d.Contains(key))
                         { _vars[key] = d[key]; break; }
-                // корпус — явно, даже если шаблон полагается на значение по умолчанию
+                // hull set explicitly, even if the template relies on the default value
                 var tierKey = ReadVarName("VAR_HULL_TIER_NAME");
                 if (!string.IsNullOrEmpty(tierKey) && !_vars.ContainsKey(tierKey)) _vars[tierKey] = tier;
 
@@ -233,10 +232,10 @@ namespace DredgeSplitScreen
         }
 
         /// <summary>
-        /// Лодка 2 по умолчанию другого цвета (решение владельца 2026-12-07):
-        /// корпус — цвет палитры игры, сильнее всего отличный от корпуса лодки 1;
-        /// крыша — как у лодки 1. Перекрасить можно у корабельщика, одинаковые
-        /// цвета не запрещены.
+        /// Boat 2 gets a different colour by default (project owner's decision, 2026-12-07):
+        /// hull — the game palette colour most different from boat 1's hull;
+        /// roof — same as boat 1. Can be repainted at the shipwright; identical
+        /// colours are allowed.
         /// </summary>
         private static void AssignDistinctColour(SaveData sd)
         {
@@ -292,17 +291,17 @@ namespace DredgeSplitScreen
             catch { return false; }
         }
 
-        // ============================================================ хранение
+        // ============================================================ storage
 
-        /// <summary>Записать файл-спутник. Зовётся из патча сохранения игры.</summary>
+        /// <summary>Write the sidecar file. Called from the game's save patch.</summary>
         public static void SaveSidecar()
         {
             if (!CoopFields.Active || !Ready) return;
-            if (!CoopSaves.IsCoop) return;   // одиночная игра вторую лодку не хранит
+            if (!CoopSaves.IsCoop) return;
             int slot = ActiveSlot();
             try
             {
-                // Значения места P2 — не трогая полей (сохранение идёт как P1).
+                // P2 seat values, without touching the fields (saving runs as P1).
                 var inv = CoopFields.ValueFor("Grid.INVENTORY", Seat.P2) as SerializableGrid ?? _inventory;
                 var trawl = CoopFields.ValueFor("Grid.TRAWL_NET", Seat.P2) as SerializableGrid ?? _trawl;
                 var ups = CoopFields.ValueFor("Upgrades", Seat.P2) as List<string> ?? _upgrades;
@@ -319,7 +318,7 @@ namespace DredgeSplitScreen
                 string path = SidecarPath(slot);
                 using (var fs = File.Create(path))
                     new BinaryFormatter().Serialize(fs, payload);
-                // Лодка 2 записана — метка «новая лодка» больше не нужна.
+                // Boat 2 written — the "new boat" mark is no longer needed.
                 string mark = CoopSaves.P2NewBoatMark(slot);
                 if (File.Exists(mark)) File.Delete(mark);
 
@@ -332,7 +331,7 @@ namespace DredgeSplitScreen
             }
         }
 
-        /// <summary>Копия файла лодки 2 рядом с ним; null — не вышло.</summary>
+        /// <summary>Copy of boat 2's file next to it; null on failure.</summary>
         private static string KeepCopy(string path, string why)
         {
             try
@@ -358,9 +357,9 @@ namespace DredgeSplitScreen
                     throw new Exception($"unknown format (version {(payload.Length > 0 ? payload[0] : "none")}, {payload.Length} fields)");
                 if (status == CoopRules.P2File.Newer)
                 {
-                    // Мод откатили: файл записан более новой версией. Читаем известные поля;
-                    // следующее сохранение запишет файл в этом формате без новых полей —
-                    // поэтому сперва копия файла как есть.
+                    // Mod rolled back: file written by a newer version. Read the known fields;
+                    // the next save will write this format without the new fields,
+                    // so first keep a copy of the file as is.
                     KeepCopy(path, "newer");
                     WinchCore.Log.Warn($"[SplitScreen] boat data: {Path.GetFileName(path)} is from a newer mod version ({payload[0]} > {FormatVersion}); reading known fields, copy kept");
                 }
@@ -386,8 +385,8 @@ namespace DredgeSplitScreen
             }
             catch (Exception e)
             {
-                // Лодку создадим заново, а следующее сохранение перепишет файл: сперва копия,
-                // чтобы трюм и улучшения лодки 2 не пропали.
+                // The boat will be recreated and the next save overwrites the file: copy it first
+                // so boat 2's hold and upgrades are not lost.
                 string kept = KeepCopy(path, "unreadable");
                 WinchCore.Log.Error($"[SplitScreen] boat data: load of {Path.GetFileName(path)} failed, recreating from P1 (file kept as {kept ?? "-"}): {e.Message}");
                 Clear();
@@ -398,9 +397,9 @@ namespace DredgeSplitScreen
         // ======================================================== PlayerStats
 
         /// <summary>
-        /// Свой PlayerStats для P2: копия настроек P1, пробуждённая от имени P2.
-        /// В OnEnable он подписывается на события сетки SaveData.Inventory — а в
-        /// контексте P2 это уже трюм второй лодки.
+        /// P2's own PlayerStats: a copy of P1's settings, woken up on behalf of P2.
+        /// In OnEnable it subscribes to SaveData.Inventory grid events — and in
+        /// P2's context that is already the second boat's hold.
         /// </summary>
         public static GameObject CreateStats()
         {
@@ -423,14 +422,14 @@ namespace DredgeSplitScreen
             return _statsObject;
         }
 
-        // ========================================================== выключение
+        // ========================================================== shutdown
 
         public static void Teardown()
         {
             if (_statsObject != null) Object.Destroy(_statsObject);
             _statsObject = null;
             P2Stats = null;
-            // Данные остаются в памяти: повторный F10 в той же игре их подхватит.
+            // Data stays in memory: pressing F10 again in the same game picks it up.
         }
 
         private static void Clear()
@@ -439,7 +438,7 @@ namespace DredgeSplitScreen
             _cachedFor = null; _cachedSlot = -1;
         }
 
-        // ============================================================ помощь
+        // ============================================================ helpers
 
         private static object GetGrid(GridKey key)
         {
@@ -455,9 +454,9 @@ namespace DredgeSplitScreen
             Grids(sd)[key] = g;
         }
 
-        // Словари переменных SaveData — кэш на экземпляр SaveData. GetVar/SetVar
-        // зовутся на каждом переходе P1<->P2, а переходов десятки тысяч в
-        // секунду: искать поля рефлексией там нельзя.
+        // SaveData variable dictionaries — cached per SaveData instance. GetVar/SetVar
+        // run on every P1<->P2 switch, and there are tens of thousands of switches per
+        // second: no reflection field lookups there.
         private static SaveData _dictsFor;
         private static System.Collections.IDictionary[] _dicts;
         private static readonly Dictionary<Type, System.Collections.IDictionary> DictByValueType =
@@ -537,14 +536,14 @@ namespace DredgeSplitScreen
             }
         }
 
-        // ---- инициализация сетки так же, как её делает SaveData.Init ----
+        // ---- grid initialization, same as SaveData.Init does it ----
 
         private static bool? _initFlag;
 
         /// <summary>
-        /// Второй аргумент SerializableGrid.Init(GridConfiguration, bool) берётся
-        /// из самой игры: в IL SaveData.Init ищется вызов Init, и константа
-        /// перед ним (ldc.i4.0 / ldc.i4.1) — то, что передаёт игра после загрузки.
+        /// The second argument of SerializableGrid.Init(GridConfiguration, bool) is taken
+        /// from the game itself: the Init call is located in SaveData.Init's IL, and the constant
+        /// before it (ldc.i4.0 / ldc.i4.1) is what the game passes after loading.
         /// </summary>
         private static bool InitFlag()
         {
@@ -591,12 +590,12 @@ namespace DredgeSplitScreen
             return (int)(AccessTools.Field(typeof(SaveManager), "activeSaveSlot")?.GetValue(sm) ?? -1);
         }
 
-        /// <summary>Файл второй лодки: только у кооп-слотов (в saves-coop/), у одиночных — нет.</summary>
+        /// <summary>Second boat's file: only for co-op slots (in saves-coop/), not for single-player ones.</summary>
         private static string SidecarPath(int slot) => CoopSaves.IsCoop && slot >= 0 ? CoopSaves.P2Path(slot) : null;
 
-        // ============================================== игра одному (CoopSolo)
+        // ============================================== solo play (CoopSolo)
 
-        /// <summary>Данные одной лодки в SaveData: трюм, трал, улучшения, переменные, причал.</summary>
+        /// <summary>One boat's data in SaveData: hold, trawl, upgrades, variables, dock.</summary>
         internal sealed class Boat
         {
             public SerializableGrid Inv, Trawl;
@@ -609,7 +608,7 @@ namespace DredgeSplitScreen
             public bool Bool(string field) => Vars != null && Vars.TryGetValue(ReadVarName(field) ?? "", out var v) && v is bool b && b;
         }
 
-        /// <summary>Лодка 1, отложенная, пока играют лодкой 2 (игра одному).</summary>
+        /// <summary>Boat 1, parked while boat 2 is being played (solo play).</summary>
         public static Boat Parked1 { get; private set; }
         private static Boat _liveBoat2;
 
@@ -644,7 +643,7 @@ namespace DredgeSplitScreen
             if (b.DockId != null) { sd.dockId = b.DockId; sd.dockSlotIndex = b.DockSlot; }
         }
 
-        /// <summary>Игра одному лодкой 2: после загрузки поставить в SaveData лодку 2, лодку 1 отложить.</summary>
+        /// <summary>Solo play with boat 2: after loading, put boat 2 into SaveData and park boat 1.</summary>
         public static void SwapInBoat2(SaveData sd, int slot)
         {
             Parked1 = ReadBoat(sd);
@@ -658,18 +657,18 @@ namespace DredgeSplitScreen
                 DockId = SavedDockId ?? sd.dockId, DockSlot = SavedDockId != null ? SavedDockSlot : sd.dockSlotIndex,
             };
             WriteBoat(sd, b2);
-            _cachedFor = null;   // кэш вдвоём не годится: в SaveData теперь лодка 2
+            _cachedFor = null;   // two-player cache doesn't apply: SaveData now holds boat 2
             WinchCore.Log.Info($"[SplitScreen] solo: playing boat 2 (dock {b2.DockId} slot {b2.DockSlot}); boat 1 parked at {Parked1.DockId} slot {Parked1.DockSlot}");
         }
 
-        /// <summary>Перед записью файла (игра лодкой 2): в SaveData — лодка 1, текущая лодка 2 запоминается.</summary>
+        /// <summary>Before writing the file (playing boat 2): SaveData gets boat 1, the current boat 2 is remembered.</summary>
         public static void SwapOutForWrite(SaveData sd)
         {
             _liveBoat2 = ReadBoat(sd);
             WriteBoat(sd, Parked1);
         }
 
-        /// <summary>После записи: файл лодки 2 — из её текущих данных, в SaveData — снова лодка 2.</summary>
+        /// <summary>After writing: boat 2's file from its current data, SaveData holds boat 2 again.</summary>
         public static void SwapBackAfterWrite(SaveData sd, int slot)
         {
             var b2 = _liveBoat2;
@@ -685,7 +684,7 @@ namespace DredgeSplitScreen
             catch (Exception e) { WinchCore.Log.Error($"[SplitScreen] solo: boat 2 save failed: {e}"); }
         }
 
-        /// <summary>Лодка 2 из её файла, ничего не меняя (для пришвартованной лодки при игре лодкой 1).</summary>
+        /// <summary>Boat 2 from its file without changing anything (for the moored boat while playing boat 1).</summary>
         public static Boat PeekBoat2(int slot)
         {
             try
@@ -696,7 +695,7 @@ namespace DredgeSplitScreen
                 using (var fs = File.OpenRead(path))
                     payload = (object[])new BinaryFormatter().Deserialize(fs);
                 if (CoopRules.P2FileStatus(payload.Length > 0 ? payload[0] : null, payload.Length) == CoopRules.P2File.Unreadable) return null;
-                // версия 1 — без причала: лодка 2 стоит у причала лодки 1 (как при загрузке)
+                // version 1 has no dock: boat 2 is at boat 1's dock (as on loading)
                 bool dock = CoopRules.P2FileHasDock(payload[0], payload.Length);
                 return new Boat { Vars = payload[4] as Dictionary<string, object>, DockId = dock ? payload[5] as string : null, DockSlot = dock && payload[6] is int sl ? sl : 0 };
             }
@@ -705,7 +704,7 @@ namespace DredgeSplitScreen
 
         public static void ResetSolo() { Parked1 = null; _liveBoat2 = null; }
 
-        /// <summary>Свести данные P2 из подмен в кэш (перед выключением co-op).</summary>
+        /// <summary>Collect P2's data from the swaps into the cache (before co-op shutdown).</summary>
         public static void SyncFromSlots()
         {
             if (!CoopFields.Active || !Ready) return;

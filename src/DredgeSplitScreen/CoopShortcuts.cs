@@ -7,14 +7,14 @@ using Object = UnityEngine.Object;
 namespace DredgeSplitScreen
 {
     /// <summary>
-    /// Быстрые действия крестовиной (карта, журнал, энциклопедия, сообщения) — свои у P2.
+    /// D-pad shortcuts (map, journal, encyclopedia, messages) — P2 has its own.
     ///
-    /// В игре их слушает один ShortcutResponder: в Awake он берёт окна из
-    /// GameManager.UI и кнопки из GameManager.Input.Controls, в OnEnable вешает
-    /// действия на ввод. Он создан от имени P1 — крестовина второго геймпада до
-    /// него не доходила (замечание 18, 2026-12-07). У P2 — свой экземпляр,
-    /// включённый от имени P2: окна — его копии (CoopPopups), кнопки — его
-    /// геймпада, действия — на его вводе.
+    /// In the game they are handled by a single ShortcutResponder: in Awake it takes windows from
+    /// GameManager.UI and buttons from GameManager.Input.Controls, in OnEnable it hooks
+    /// the actions to input. It is created on behalf of P1, so the second gamepad's d-pad
+    /// never reached it. P2 gets its own instance,
+    /// enabled on behalf of P2: windows are its copies (CoopPopups), buttons are from its
+    /// gamepad, actions are on its input.
     /// </summary>
     internal static class CoopShortcuts
     {
@@ -47,7 +47,7 @@ namespace DredgeSplitScreen
         public static void Teardown()
         {
             if (_p2 == null) return;
-            // OnDisable снимает действия с ввода P2 — от его имени.
+            // OnDisable removes the actions from P2's input — so it runs on P2's behalf.
             using (CoopContext.As(Seat.P2))
                 _p2.SetActive(false);
             Object.Destroy(_p2);

@@ -10,22 +10,22 @@ using Object = UnityEngine.Object;
 namespace DredgeSplitScreen
 {
     /// <summary>
-    /// Монстры мест — один на двоих и идут за ближайшей лодкой
-    /// (решение владельца 2026-12-06).
+    /// Area monsters are shared by both players and follow the nearest boat
+    /// (project owner's decision, 2026-12-06).
     ///
-    /// Ночная рыба Отмелей, змей Скал, монстры Хребта и Прядей, ледяной
-    /// монстр, крокодилы и их спавнеры живут в своих местах, в том же
-    /// количестве, что в одиночной игре. В оригинале они смотрят только на
-    /// GameManager.Player и на сохранённое поле Player (то есть на P1).
+    /// The Marrows night fish, the Gale Cliffs serpent, the Devil's Spine and Twisted Strand monsters, the ice
+    /// monster, the crocodiles and their spawners live in their areas, in the same
+    /// numbers as in single player. Originally they only look at
+    /// GameManager.Player and at a stored Player field (i.e. at P1).
     ///
-    /// Здесь их Update, FixedUpdate, Start, OnEnable и корутины выполняются от
-    /// имени игрока, чья лодка ближе к монстру (или к его спавнеру), а поля
-    /// типа Player переставляются на эту лодку. Цель меняется только когда
-    /// другая лодка ближе на Hysteresis метров — монстр не мечется.
+    /// Here their Update, FixedUpdate, Start, OnEnable and coroutines run on behalf
+    /// of the player whose boat is closer to the monster (or its spawner), and fields
+    /// of type Player are repointed to that boat. The target changes only when
+    /// the other boat is closer by Hysteresis meters, so the monster does not flip-flop.
     ///
-    /// Спавнер ночной рыбы (MonsterManager) стоит в центре мира, «ближайший»
-    /// для него не имеет смысла: попытка появиться делается за каждого игрока,
-    /// а лимит «одна рыба на маршрут» общий — рыб не становится больше.
+    /// The night fish spawner (MonsterManager) sits at the world center, so "nearest"
+    /// makes no sense for it: a spawn attempt is made for each player,
+    /// but the "one fish per route" limit is shared, so there are no more fish.
     /// </summary>
     internal static class CoopNearest
     {
@@ -94,7 +94,7 @@ namespace DredgeSplitScreen
 
         private static Player PlayerOf(Seat s) => s == Seat.P2 ? CoopBoat.Secondary : CoopBoat.Primary;
 
-        /// <summary>Чья лодка ближе к монстру — с запасом, чтобы цель не металась.</summary>
+        /// <summary>Whose boat is closer to the monster, with a margin so the target does not flip-flop.</summary>
         public static Seat NearestSeat(Component c)
         {
             var p1 = CoopBoat.Primary; var p2 = CoopBoat.Secondary;
@@ -110,9 +110,9 @@ namespace DredgeSplitScreen
         }
 
         /// <summary>
-        /// Перед разборкой коопа (гибель, выход) — все монстры снова охотятся за лодкой
-        /// P1. Иначе монстр, нацеленный на P2, держал ссылку на удалённую лодку, и его
-        /// Update падал каждый кадр (игровой тест 2026-12-07, экран гибели).
+        /// Before co-op is torn down (death, exit), all monsters hunt P1's boat
+        /// again. Otherwise a monster targeting P2 keeps a reference to the destroyed boat and its
+        /// Update throws every frame.
         /// </summary>
         public static void BeforeTeardown()
         {
@@ -151,11 +151,10 @@ namespace DredgeSplitScreen
                 if (cur != null && cur != want && (cur == CoopBoat.Primary || cur == CoopBoat.Secondary)) f.SetValue(o, want);
             }
 
-            // Ссылки на части лодки (точка обзора, точка крепления, коллайдер…):
-            // маленькие огненные рыбы Хребта ищут лодку по playerDetectTransform,
-            // который спавнер выдаёт от лодки P1, — второго игрока они не видели
-            // и не атаковали (замечание владельца 2026-12-07). Переводим на ту же
-            // часть ближайшей лодки.
+            // References to boat parts (look point, attach point, collider…):
+            // e.g. the small Devil's Spine fire fish find the boat via playerDetectTransform,
+            // which the spawner hands out from P1's boat, so they would never see or attack
+            // the second player. Repoint them to the same part of the nearest boat.
             if (!PartFields.TryGetValue(t, out var ps))
             {
                 var list = new List<FieldInfo>();
@@ -181,7 +180,7 @@ namespace DredgeSplitScreen
         private static readonly Dictionary<long, Object> PartMap = new Dictionary<long, Object>();
         private static readonly List<int> PathBuf = new List<int>();
 
-        /// <summary>Та же часть (по пути от корня лодки и номеру компонента) в другой лодке; null — не часть лодки from.</summary>
+        /// <summary>The same part (by path from the boat root and component index) in another boat; null if it is not part of boat from.</summary>
         private static Object MapPart(Object v, Transform from, Transform to)
         {
             var tr = v is Component vc ? vc.transform : v is GameObject vg ? vg.transform : null;
@@ -231,7 +230,7 @@ namespace DredgeSplitScreen
             return __exception;
         }
 
-        // --------------------------------------------- спавн ночной рыбы за каждого
+        // --------------------------------------------- night fish spawn for each player
 
         private static void SpawnPrefix(out bool __state)
         {

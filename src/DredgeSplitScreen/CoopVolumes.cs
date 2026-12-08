@@ -11,25 +11,25 @@ using Object = UnityEngine.Object;
 namespace DredgeSplitScreen
 {
     /// <summary>
-    /// Эффекты постобработки — у каждой камеры свои.
+    /// Post-processing effects are per camera.
     ///
-    /// Бинокль одного игрока рисовал линзы-виньетку в обеих половинах. Эффект
-    /// бинокля даёт расширение CinemachineVolumeSettings на камере бинокля:
-    /// CinemachineVolumeSettings.GetDynamicBrainVolumes(brain, n) создаёт под
-    /// камерой СКРЫТЫЙ объект (HideAndDontSave — обычный поиск его не видит) с
-    /// глобальными Volume и ставит ему слой — младший бит volumeLayerMask
-    /// камеры. У обеих камер маска 0x1, так что эффекты бинокля обеих камер
-    /// ложились на слой 0 и действовали на обе.
+    /// One player's spyglass drew the lens vignette in both halves. The spyglass
+    /// effect comes from the CinemachineVolumeSettings extension on the spyglass
+    /// camera: CinemachineVolumeSettings.GetDynamicBrainVolumes(brain, n) creates
+    /// a HIDDEN object under the camera (HideAndDontSave, invisible to normal search)
+    /// with global Volumes and gives it a layer: the lowest bit of the camera's
+    /// volumeLayerMask. Both cameras have mask 0x1, so both cameras' spyglass
+    /// effects landed on layer 0 and affected both.
     ///
-    /// То же с HasteVolume на Player VCam каждой лодки: глобальный, слой 0 —
-    /// буст одного затемнял края у другого.
+    /// Same with HasteVolume on each boat's Player VCam: global, layer 0, so
+    /// one player's boost darkened the edges for the other.
     ///
-    /// Лечение: у каждой камеры личный слой эффектов (берутся слои виртуальных
-    /// камер игрока — на тех объектах нет рендереров). Маска камеры —
-    /// «исходная + свой слой». Постфикс на GetDynamicBrainVolumes переносит
-    /// скрытые эффекты камеры на её слой; Volume лодки — на слой её игрока.
-    /// Сцена (общий PostProcessing, местные эффекты регионов) остаётся на слое 0
-    /// и видна обеим.
+    /// Fix: each camera gets its own effects layer (the player's virtual camera
+    /// layers are used; those objects have no renderers). Camera mask is
+    /// "original + own layer". A postfix on GetDynamicBrainVolumes moves the
+    /// camera's hidden effects to its layer; the boat's Volumes go to its player's
+    /// layer. The scene (shared PostProcessing, local region effects) stays on
+    /// layer 0 and is visible to both.
     /// </summary>
     internal static class CoopVolumes
     {
@@ -62,7 +62,7 @@ namespace DredgeSplitScreen
             SetMask(cam2, layer2, layer1);
 
             int moved = MoveVolumes(p1Root, layer1) + MoveVolumes(p2Root, layer2);
-            // скрытые эффекты, уже созданные до включения co-op
+            // hidden effects already created before co-op started
             moved += MoveVolumes(cam1.gameObject, layer1) + MoveVolumes(cam2.gameObject, layer2);
 
             WinchCore.Log.Info($"[SplitScreen] volumes: camera volume layers P1={layer1} P2={layer2}, {moved} volumes moved");
@@ -89,12 +89,12 @@ namespace DredgeSplitScreen
             _maskProp.SetValue(data, (LayerMask)mask);
         }
 
-        /// <summary>Перенести объекты с Volume (без рендереров) на слой.</summary>
+        /// <summary>Move objects with a Volume (and no renderers) to the layer.</summary>
         private static int MoveVolumes(GameObject root, int layer)
         {
             if (root == null) return 0;
             int n = 0;
-            // Resources — чтобы видеть и скрытые дочерние объекты Cinemachine.
+            // Resources, to also see Cinemachine's hidden child objects.
             foreach (var v in Resources.FindObjectsOfTypeAll(_volumeType).OfType<Component>())
             {
                 if (v == null || !v.gameObject.scene.IsValid()) continue;
@@ -119,7 +119,7 @@ namespace DredgeSplitScreen
             WinchCore.Log.Info("[SplitScreen] volumes: CinemachineVolumeSettings.GetDynamicBrainVolumes patched");
         }
 
-        /// <summary>Скрытые эффекты камеры — на её личный слой (CM только что поставил младший бит маски).</summary>
+        /// <summary>Camera's hidden effects go to its own layer (CM has just set the mask's lowest bit).</summary>
         private static void DynamicVolumesPostfix(Component __0, IList __result)
         {
             if (__0 == null || __result == null || !BrainLayer.TryGetValue(__0.gameObject, out int layer)) return;

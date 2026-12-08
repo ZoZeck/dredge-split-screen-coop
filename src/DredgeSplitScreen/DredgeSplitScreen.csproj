@@ -15,10 +15,10 @@
   </PropertyGroup>
 
   <!--
-    Две сборки:
-    - Test (tools/build.sh, автотесты): с тестовым режимом autotest.txt, autorun.txt,
-      выгрузками интерфейса и сцены, отладочными клавишами F7-F11 (символ COOPTEST);
-    - Release (tools/release.sh, для игроков): без всего этого.
+    Two builds:
+    - Test (tools/build.sh, autotests): with the autotest.txt / autorun.txt test mode,
+      UI and scene dumps, debug keys F7-F11 (COOPTEST symbol);
+    - Release (tools/release.sh, for players): without any of that.
   -->
   <PropertyGroup Condition="'$(Configuration)' == 'Test'">
     <DefineConstants>$(DefineConstants);COOPTEST</DefineConstants>

@@ -8,8 +8,8 @@ using Winch.Core;
 namespace DredgeSplitScreen
 {
     /// <summary>
-    /// Диагностика этапа 1: разводит ввод по двум геймпадам и показывает в логе,
-    /// что стики двух наборов биндингов читаются независимо.
+    /// Stage 1 diagnostics: splits input between two gamepads and shows in the log
+    /// that the sticks of the two binding sets are read independently.
     /// </summary>
     public class SplitScreenBehaviour : MonoBehaviour
     {
@@ -23,7 +23,7 @@ namespace DredgeSplitScreen
         private static float _dumpAt = -1f;
         private static string _dumpReason;
 
-        /// <summary>Снять дамп сцены через delaySec секунд.</summary>
+        /// <summary>Take a scene dump in delaySec seconds.</summary>
         public static void RequestDump(string reason, float delaySec)
         {
             _dumpAt = Time.unscaledTime + delaySec;
@@ -37,7 +37,7 @@ namespace DredgeSplitScreen
             WinchCore.Log.Info("[SplitScreen] SplitScreenBehaviour.Awake()");
         }
 
-        // Выход из игры: Application.quitting в DREDGE не приходит — запись закрывается здесь.
+        // Quitting the game: Application.quitting doesn't arrive in DREDGE — the trace is closed here.
         private void OnApplicationQuit() => CoopTrace.Close();
 
         private void OnDestroy()
@@ -71,7 +71,7 @@ namespace DredgeSplitScreen
 
         private float _padHintAt = -1f;
 
-        /// <summary>Кооп-сохранение «вдвоём» — кооп включается сам, без F10.</summary>
+        /// <summary>A "together" co-op save — co-op turns on by itself, without F10.</summary>
         private float _readySince = -1f;
 
         private static readonly HarmonyLib.AccessTools.FieldRef<DockUI, bool> DockShowPending =
@@ -79,7 +79,7 @@ namespace DredgeSplitScreen
         private static readonly HarmonyLib.AccessTools.FieldRef<DockUI, System.Collections.Generic.List<GameObject>> DockButtons =
             HarmonyLib.AccessTools.FieldRefAccess<DockUI, System.Collections.Generic.List<GameObject>>("destinationButtonObjects");
 
-        /// <summary>Игра «устоялась»: ролик и вступительный разговор закончились, у причала видны кнопки.</summary>
+        /// <summary>The game has "settled": the cutscene and intro conversation are over, dock buttons are visible.</summary>
         private static float _playingSince = -1f;
 
         private static bool CoopStartReady(GameManager gm)
@@ -115,10 +115,10 @@ namespace DredgeSplitScreen
             if (!CoopSaves.IsCoop || CoopSession.Current != CoopSession.Players.Both || CoopSession.AutoStarted || CoopBoat.IsActive) return;
             var gm = GameManager.Instance;
             if (gm == null || gm.Player == null || !gm.IsPlaying) { _playingSince = -1f; return; }
-            // Новая игра: ролик, затем вступительный разговор причала. Кооп — только
-            // когда всё это позади и стоит полсекунды подряд: собранный посреди
-            // вступления кооп копировал P2 скрытые компас и глаз паники и запускал
-            // вступление и у P2 (замечания 19, 21, 2026-12-07).
+            // New game: a cutscene, then the dock's intro conversation. Co-op starts only
+            // when all that is over and has held for half a second in a row: co-op assembled in
+            // the middle of the intro copied the hidden compass and panic eye to P2 and started
+            // the intro for P2 too (2026-12-07).
             if (!CoopStartReady(gm)) { _readySince = -1f; return; }
             if (_readySince < 0f) _readySince = Time.unscaledTime;
             if (Time.unscaledTime - _readySince < 0.5f) return;
@@ -138,11 +138,11 @@ namespace DredgeSplitScreen
         private void Update()
         {
 #if COOPTEST
-            // Отладочные клавиши — только в тестовой сборке (-c Test).
-            // F8  — сравнить две лодки по всем множителям тяги и состоянию ригов.
-            // F9  — снять дамп сцены вручную.
-            // F10 — включить co-op (вторая лодка + разделённый экран).
-            // F11 — выключить co-op.
+            // Debug keys — only in the test build (-c Test).
+            // F8  — compare the two boats by all thrust multipliers and rig state.
+            // F9  — take a scene dump manually.
+            // F10 — turn co-op on (second boat + split screen).
+            // F11 — turn co-op off.
             if (UnityEngine.Input.GetKeyDown(KeyCode.F8))
             {
                 WinchCore.Log.Info("[SplitScreen] compare (F8): " + CoopBoat.CompareBoats());
@@ -150,11 +150,11 @@ namespace DredgeSplitScreen
                 WinchCore.Log.Info("[SplitScreen] context (F8): " + CoopContext.Stats.Snapshot());
             }
             if (UnityEngine.Input.GetKeyDown(KeyCode.F9)) RequestDump("F9", 0f);
-            // F7 — счётчик FPS на экране (средний за полсекунды и худший кадр).
+            // F7 — on-screen FPS counter (average over half a second and the worst frame).
             if (UnityEngine.Input.GetKeyDown(KeyCode.F7)) _showFps = !_showFps;
             FpsSample();
-            // F10/F11 — только для отладки: одиночная игра всегда одиночная, кооп
-            // включается сам при загрузке кооп-сохранения (решение владельца 2026-12-07).
+            // F10/F11 are for debugging only: a single-player game is always single-player, co-op
+            // turns on by itself when a co-op save loads (project owner's decision, 2026-12-07).
             if (UnityEngine.Input.GetKeyDown(KeyCode.F10) && !CoopSaves.IsCoop && !CoopTest.Active)
                 WinchCore.Log.Info("[SplitScreen] F10 ignored: single-player save");
             else if (UnityEngine.Input.GetKeyDown(KeyCode.F10))
@@ -206,9 +206,9 @@ namespace DredgeSplitScreen
         private float _nextContextLog;
 
         /// <summary>
-        /// Раз в 10 секунд, пока co-op активен, — счётчики контекста (в CoopTrace). По ним
-        /// видно, срабатывает ли подмена синглтонов из игрового кода и не
-        /// протекает ли стек областей (depth должен быть 0 между кадрами).
+        /// Every 10 seconds while co-op is active — context counters (into CoopTrace). They
+        /// show whether the singleton swap fires from game code and whether
+        /// the scope stack leaks (depth must be 0 between frames).
         /// </summary>
         private void LogContextPeriodically()
         {
@@ -224,7 +224,7 @@ namespace DredgeSplitScreen
             _lastDeviceCount = count;
             LogDevices();
 
-            // Устройство отвалилось — разводку надо собрать заново.
+            // A device dropped off — the routing must be rebuilt.
             if (CoopInput.IsReady && (CoopInput.Player2Device == null || !CoopInput.Player2Device.IsAttached))
             {
                 WinchCore.Log.Warn("[SplitScreen] P2 device detached, tearing down split");
@@ -259,9 +259,9 @@ namespace DredgeSplitScreen
         }
 
         /// <summary>
-        /// Оба стика отклонены почти до упора — момент, когда две лодки сравнимы
-        /// напрямую: множители тяги и риги — в запись CoopTrace (повторы схлопываются).
-        /// Стики и путь ввода P2 пишет сам CoopTrace раз в 0,25 с.
+        /// Both sticks pushed nearly all the way — a moment when the two boats can be compared
+        /// directly: thrust multipliers and rigs go to the CoopTrace log (repeats are collapsed).
+        /// CoopTrace itself logs P2's sticks and input path every 0.25 s.
         /// </summary>
         private void LogSticks()
         {

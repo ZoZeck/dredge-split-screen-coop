@@ -5,16 +5,16 @@ using Winch.Core;
 namespace DredgeSplitScreen
 {
     /// <summary>
-    /// Телепорт (умение «manifest» к острову Коллекционера и якорь телепорта)
-    /// переносит только лодку того, кто его применил (решение владельца
-    /// 2026-12-07). Это даёт сама игра: умение срабатывает в контексте своего
-    /// игрока, PlayerTeleport и его корутина — компоненты своей лодки
-    /// (CoopOwnership), камера телепорта — своя.
+    /// Teleport (the "manifest" ability to the Collector's island, and the teleport anchor)
+    /// moves only the boat of whoever used it (project owner's decision,
+    /// 2026-12-07). The game itself provides this: the ability fires in its own
+    /// player's context, PlayerTeleport and its coroutine are components of that player's boat
+    /// (CoopOwnership), and the teleport camera is that player's own.
     ///
-    /// Здесь — только точка прибытия: у умения она одна на всех (метка на
-    /// острове), и второй игрок появлялся внутри лодки напарника — лодки
-    /// сталкивались и получали урон. Если напарник ближе MinGap к точке
-    /// прибытия, лодка ставится рядом на свободную воду.
+    /// Only the arrival point is handled here: the ability has one for everyone (a marker on
+    /// the island), so the second player would appear inside the partner's boat and the boats
+    /// would collide and take damage. If the partner is closer than MinGap to the arrival
+    /// point, the boat is placed nearby on open water.
     /// </summary>
     internal static class CoopTeleport
     {
@@ -74,7 +74,7 @@ namespace DredgeSplitScreen
                 if (c != null && !Physics.GetIgnoreLayerCollision(boatLayer, c.gameObject.layer) && !Ours(c, me, mate)) return true;
             foreach (var hit in Physics.RaycastAll(new Vector3(p.x, water + 500f, p.z), Vector3.down, 520f, ~0, QueryTriggerInteraction.Ignore))
                 if (hit.point.y > water + 0.3f && !Physics.GetIgnoreLayerCollision(boatLayer, hit.collider.gameObject.layer) && !Ours(hit.collider, me, mate)) return true;
-            // от точки прибытия до места — по воде, не через берег
+            // from the arrival point to the spot: over water, not across the shore
             var a = new Vector3(from.x, water + 1.5f, from.z); var b = new Vector3(p.x, water + 1.5f, p.z);
             foreach (var hit in Physics.RaycastAll(a, (b - a).normalized, Vector3.Distance(a, b), ~0, QueryTriggerInteraction.Ignore))
                 if (!Physics.GetIgnoreLayerCollision(boatLayer, hit.collider.gameObject.layer) && !Ours(hit.collider, me, mate)) return true;

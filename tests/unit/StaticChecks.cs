@@ -8,11 +8,11 @@ using Mono.Cecil.Cil;
 namespace DredgeSplitScreen
 {
     /// <summary>
-    /// Проверки кода игры и мода без запуска игры — чтением DLL (Mono.Cecil).
+    /// Checks of the game and mod code without running the game, by reading the DLLs (Mono.Cecil).
     ///
-    /// DLL игры: DREDGE_MANAGED (папка DREDGE_Data/Managed), по умолчанию — Steam на Z:.
-    /// DLL мода: DS_MOD_DLL, по умолчанию local/buildcheck/DredgeSplitScreen.dll
-    /// (собирает tools/run-unit-tests.sh). Нет DLL — проверка падает с понятной причиной.
+    /// Game DLLs: DREDGE_MANAGED (the DREDGE_Data/Managed folder), otherwise DREDGE_Data/Managed inside DREDGE_DIR.
+    /// Mod DLL: DS_MOD_DLL, default local/buildcheck/DredgeSplitScreen.dll
+    /// (built by tools/run-unit-tests.sh). No DLL: the check fails with a clear reason.
     /// </summary>
     internal static partial class Program
     {
@@ -60,7 +60,7 @@ namespace DredgeSplitScreen
         private static IEnumerable<TypeDefinition> AllGameTypes() => Game().Types.SelectMany(AllNested);
         private static IEnumerable<TypeDefinition> AllModTypes() => Mod().Types.SelectMany(AllNested);
 
-        /// <summary>Тип и его предки из той же сборки игры.</summary>
+        /// <summary>A type and its ancestors from the same game assembly.</summary>
         private static IEnumerable<TypeDefinition> SelfAndBases(TypeDefinition t)
         {
             for (var cur = t; cur != null; )
@@ -79,15 +79,15 @@ namespace DredgeSplitScreen
         private static bool IsGameType(TypeReference r) => r != null && r.Scope != null &&
             (r.Scope.Name == "Assembly-CSharp" || r.Scope.Name == "Assembly-CSharp.dll");
 
-        // ============================================== 1. цели патчей и имена по строкам
+        // ============================================== 1. patch targets and names given as strings
 
         private sealed class NameUse { public string Where, Type, Name; }
 
         /// <summary>
-        /// Все обращения мода к игре по имени: [HarmonyPatch(typeof(X), "имя")] и
-        /// AccessTools.Field/Method/Property/FieldRefAccess(typeof(X), "имя") /
-        /// FieldRefAccess&lt;X, …&gt;("имя"). Опечатка или изменение игры — провал теста,
-        /// а не тихо не сработавший патч в игре.
+        /// Every by-name reference from the mod to the game: [HarmonyPatch(typeof(X), "name")] and
+        /// AccessTools.Field/Method/Property/FieldRefAccess(typeof(X), "name") /
+        /// FieldRefAccess&lt;X, …&gt;("name"). A typo or a game change fails the test
+        /// instead of a patch silently not working in the game.
         /// </summary>
         private static List<NameUse> ModNameUses()
         {
@@ -108,7 +108,7 @@ namespace DredgeSplitScreen
                 foreach (var m in t.Methods.Where(x => x.HasBody))
                     uses.AddRange(ReflectionByName(t, m));
             }
-            // один и тот же патч на класс даёт по записи на каждый метод — оставить уникальные
+            // a patch on a class yields one entry per method: keep unique ones
             return uses.Where(u => IsGameTypeName(u.Type)).GroupBy(u => u.Type + "::" + u.Name + "@" + u.Where).Select(g => g.First()).ToList();
         }
 
@@ -135,7 +135,7 @@ namespace DredgeSplitScreen
                 var cn = call.Name;
                 if (!(cn == "Field" || cn == "Method" || cn == "Property" || cn == "PropertyGetter" || cn == "FieldRefAccess" ||
                       cn == "DeclaredField" || cn == "DeclaredMethod" || cn == "StaticFieldRefAccess")) continue;
-                // ldstr "имя" перед вызовом (возможно, после загрузки массива типов аргументов)
+                // ldstr "name" before the call (possibly after loading the argument type array)
                 string name = null; TypeReference type = null;
                 for (int k = i - 1; k >= 0 && k >= i - 12; k--)
                 {
@@ -158,13 +158,13 @@ namespace DredgeSplitScreen
             if (missing.Count > 0) throw new Exception($"в игре нет {missing.Count} имён: " + string.Join("; ", missing));
         }
 
-        // ============================================== 2. события игрока
+        // ============================================== 2. player events
 
         private static List<string> ModLocalEvents()
         {
             var t = AllModTypes().First(x => x.Name == "CoopEvents");
             var cctor = t.Methods.First(m => m.Name == ".cctor");
-            // строки инициализатора LocalEvents — до первого не-строкового хранилища набора
+            // LocalEvents initializer strings, up to the set's first non-string store
             return cctor.Body.Instructions.Where(i => i.OpCode.Code == Code.Ldstr).Select(i => (string)i.Operand)
                         .Where(s => s.StartsWith("On")).ToList();
         }
@@ -182,9 +182,9 @@ namespace DredgeSplitScreen
             if (missing.Count > 0) throw new Exception("в игре нет событий: " + string.Join(", ", missing));
         }
 
-        // ============================================== 3. где поднимаются события игрока
+        // ============================================== 3. where player events are raised
 
-        /// <summary>Метод-триггер GameEvents/ApplicationEvents -> какие события он поднимает (по полю события).</summary>
+        /// <summary>GameEvents/ApplicationEvents trigger method -> which events it raises (by event field).</summary>
         private static Dictionary<string, HashSet<string>> TriggerMap()
         {
             var map = new Dictionary<string, HashSet<string>>();
@@ -219,7 +219,7 @@ namespace DredgeSplitScreen
             return false;
         }
 
-        /// <summary>Все места в игре, где поднимается событие игрока, и как мод определяет их владельца.</summary>
+        /// <summary>Every place in the game that raises a player event, and how the mod determines its owner.</summary>
         internal static List<RaiseSite> PlayerEventRaiseSites()
         {
             var local = new HashSet<string>(ModLocalEvents());
@@ -233,8 +233,8 @@ namespace DredgeSplitScreen
                     foreach (var i in m.Body.Instructions)
                     {
                         if (!(i.Operand is MethodReference call)) continue;
-                        // показ уведомления: UIController поднимает OnNotificationTriggered позже, из
-                        // обратного вызова, в контексте, где его попросили (игровой тест 2026-12-07)
+                        // showing a notification: UIController raises OnNotificationTriggered later, from
+                        // a callback, in the context that requested it
                         if (call.DeclaringType.Name == "UIController" && call.Name.StartsWith("ShowNotification") && t.Name != "UIController")
                         {
                             if (local.Contains("OnNotificationTriggered"))
@@ -261,12 +261,12 @@ namespace DredgeSplitScreen
                                 t.Interfaces.Any(x => x.InterfaceType.Name == "IEnumerator" || x.InterfaceType.Name == "IAsyncStateMachine");
             if (stateMachine)
                 return thisField != null ? RaiseCover.CoroutineWithThis : RaiseCover.CoroutineNoThis;
-            // лямбды и DisplayClass: с полем this компонента мод входит от имени владельца (CoopOwnership.PatchClosure)
+            // lambdas and DisplayClass: with a component `this` field the mod enters on the owner's behalf (CoopOwnership.PatchClosure)
             if (nested && t.Name.StartsWith("<"))
             {
                 if (thisIsComponent) return RaiseCover.ClosureWithThis;
-                // замыкание без this (любого класса) — в контексте, где создано: мод правит
-                // методы-создатели (CoopOwnership.CaptureAtCreation, PatchGlobalClosures)
+                // a closure without `this` (of any class) runs in the context where it was created: the mod patches
+                // the creating methods (CoopOwnership.CaptureAtCreation, PatchGlobalClosures)
                 if (t.Name.StartsWith("<>c__DisplayClass")) return RaiseCover.ClosureCaptured;
                 return RaiseCover.Closure;
             }
@@ -275,10 +275,10 @@ namespace DredgeSplitScreen
         }
 
         /// <summary>
-        /// Места, где событие игрока поднимает код, владельца которого мод сам не
-        /// определяет: лямбды, статические методы, обычные классы. Владелец у них —
-        /// у вызывающего кода. Каждое просмотрено (docs/ru/ownership.md); новое место
-        /// в игре или в списке событий — провал, пока его не разберут.
+        /// Places where a player event is raised by code whose owner the mod does not
+        /// determine itself: lambdas, static methods, plain classes. Their owner comes
+        /// from the calling code. Each one is reviewed (docs/en/ownership.md); a new place
+        /// in the game or in the event list fails until it is reviewed.
         /// </summary>
         [Test]
         private static void Static_PlayerEventRaiseSitesReviewed()

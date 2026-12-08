@@ -11,32 +11,32 @@ namespace DredgeSplitScreen
     }
 
     /// <summary>
-    /// Этап 3: «от чьего имени сейчас выполняется код».
+    /// Stage 3: "which player the code is currently running as".
     ///
-    /// GameManager.Player / PlayerCamera — синглтоны, к которым игра обращается
-    /// в 334 и десятках мест. Править места вызова нельзя, поэтому
-    /// контекстно-зависимыми делаются сами геттеры (Patches.cs): в контексте P2
-    /// они отдают вторую лодку и её камеру.
+    /// GameManager.Player / PlayerCamera are singletons the game accesses
+    /// in 334 and dozens of places respectively. Call sites can't be edited, so
+    /// the getters themselves are made context-dependent (Patches.cs): in P2's context
+    /// they return the second boat and its camera.
     ///
-    /// Откуда берётся контекст, в порядке приоритета:
-    ///   1. Явная область — Enter/Exit. Её ставят:
-    ///      * патчи жизненного цикла (CoopOwnership) — по владельцу компонента:
-    ///        компонент в иерархии лодки P2 работает как P2, лодки P1 — как P1;
-    ///      * патчи Update действий ввода — по набору биндингов: действие
-    ///        второго геймпада выполняет свои обработчики как P2;
-    ///      * активация клона — его Awake/OnEnable идут как P2.
-    ///   2. Значение по умолчанию — тот, кто держит общий полноэкранный UI:
-    ///      пока сетку добычи или радиаль открыл второй игрок, всё ничьё
-    ///      (общий UI, мир) работает как P2. В остальное время — P1.
+    /// Where the context comes from, by priority:
+    ///   1. An explicit scope — Enter/Exit. It is opened by:
+    ///      * lifecycle patches (CoopOwnership) — by component owner:
+    ///        a component in P2's boat hierarchy runs as P2, in P1's boat as P1;
+    ///      * Update patches of input actions — by binding set: an action of the
+    ///        second gamepad runs its handlers as P2;
+    ///      * clone activation — its Awake/OnEnable run as P2.
+    ///   2. The default — whoever holds the shared full-screen UI:
+    ///      while the second player has the catch grid or radial open, everything unowned
+    ///      (shared UI, world) runs as P2. Otherwise — P1.
     ///
-    /// Значение по умолчанию P1 принципиально: любой код, до которого контекст
-    /// не дотянулся, ведёт себя ровно как в ванили, а не падает.
+    /// The P1 default is deliberate: any code the context doesn't reach
+    /// behaves exactly as in vanilla instead of failing.
     ///
-    /// Всё однопоточное: Unity зовёт игровой код из главного потока.
+    /// Everything is single-threaded: Unity calls game code from the main thread.
     /// </summary>
     internal static class CoopContext
     {
-        // null — «явной области нет, бери значение по умолчанию».
+        // null — "no explicit scope, use the default".
         private static Seat? _current;
         private static readonly Stack<Seat?> Saved = new Stack<Seat?>(64);
 
@@ -46,12 +46,12 @@ namespace DredgeSplitScreen
 
         public static bool IsP2 => CoopBoat.IsActive && Current == Seat.P2;
 
-        /// <summary>Открыта ли явная область (а не значение по умолчанию).</summary>
+        /// <summary>Whether an explicit scope is open (rather than the default).</summary>
         public static bool IsExplicit => _current.HasValue;
 
         /// <summary>
-        /// Открыть область. seat == null — область без смены контекста (нужна,
-        /// чтобы Exit всегда был парным, даже когда владелец не определён).
+        /// Open a scope. seat == null — a scope without a context change (needed
+        /// so that Exit always has a pair, even when the owner is unknown).
         /// </summary>
         public static void Enter(Seat? seat)
         {
@@ -65,8 +65,8 @@ namespace DredgeSplitScreen
 
         public static void Exit()
         {
-            // Несбалансированный Exit — ошибка в патчах. Не роняем игру, а
-            // сбрасываем к умолчанию и считаем.
+            // An unbalanced Exit is a bug in the patches. Don't crash the game;
+            // reset to the default and count it.
             if (Saved.Count == 0) { _current = null; Stats.Unbalanced++; CoopFields.Reapply(); return; }
             _current = Saved.Pop();
             CoopFields.Reapply();
@@ -84,7 +84,7 @@ namespace DredgeSplitScreen
             public void Dispose() => Exit();
         }
 
-        /// <summary>Сброс — при выключении co-op и на случай утечки областей.</summary>
+        /// <summary>Reset — when co-op is turned off, and in case scopes leak.</summary>
         public static void Reset()
         {
             Saved.Clear();
@@ -93,19 +93,18 @@ namespace DredgeSplitScreen
             CoopFields.Reapply();
         }
 
-        // ------------------------------------------------------- владельцы
+        // ------------------------------------------------------- owners
 
-        // instanceID компонента -> владелец (-1 — ничей). Кэш: IsChildOf идёт
-        // по родителям, а вызывается на каждом Update каждого компонента лодки.
+        // component instanceID -> owner (-1 — unowned). A cache: IsChildOf walks
+        // the parents and is called on every Update of every boat component.
         private static readonly Dictionary<int, sbyte> Owners = new Dictionary<int, sbyte>(1024);
 
         private static readonly List<Transform> RootsP1 = new List<Transform>();
         private static readonly List<Transform> RootsP2 = new List<Transform>();
 
-        // Корни, добавленные по одному (AddRoot): холсты подсказки, окон каюты,
-        // рамки выбора и т.п. Живут до ClearRoots — SetRoots их не трогает.
-        // Раньше SetRoots (установка владельцев при запуске коопа) стирал их, и
-        // окна каюты P2 оставались «ничьими».
+        // Roots added one at a time (AddRoot): canvases of the tooltip, cabin windows,
+        // selection frame, etc. They live until ClearRoots — SetRoots (at co-op start)
+        // must leave them alone, or P2's cabin windows end up unowned.
         private static readonly List<Transform> ExtraP1 = new List<Transform>();
         private static readonly List<Transform> ExtraP2 = new List<Transform>();
 
@@ -129,10 +128,10 @@ namespace DredgeSplitScreen
         }
 
         /// <summary>
-        /// Владелец, заданный явно, — для компонентов, которые не лежат под
-        /// корнями игрока. UIController P1 висит на общем корне GameCanvases,
-        /// рядом с копией P2: без этого он был «ничей» и получал события окон
-        /// P2, теряя DOCK из своего списка окон.
+        /// An explicitly set owner — for components that aren't under a
+        /// player's roots. P1's UIController sits on the shared GameCanvases root
+        /// next to P2's copy: without this it was unowned and received P2's
+        /// window events, losing DOCK from its window list.
         /// </summary>
         private static readonly Dictionary<int, Seat> Fixed = new Dictionary<int, Seat>();
 
@@ -143,7 +142,7 @@ namespace DredgeSplitScreen
             Owners.Remove(c.GetInstanceID());
         }
 
-        /// <summary>Добавить корень игрока, не сбрасывая остальные (ранняя регистрация при запуске коопа).</summary>
+        /// <summary>Add a player root without resetting the others (early registration at co-op start).</summary>
         public static void AddRoot(Transform t, Seat seat)
         {
             if (t == null) return;
@@ -151,7 +150,7 @@ namespace DredgeSplitScreen
             Owners.Clear();
         }
 
-        /// <summary>Все корни игроков (основные и добавленные по одному).</summary>
+        /// <summary>All player roots (main ones and those added one at a time).</summary>
         public static IEnumerable<Transform> AllRoots()
         {
             foreach (var l in new[] { RootsP1, RootsP2, ExtraP1, ExtraP2 })
@@ -165,7 +164,7 @@ namespace DredgeSplitScreen
             return false;
         }
 
-        /// <summary>Чей компонент: P1, P2 или null — ничей.</summary>
+        /// <summary>Whose component: P1, P2, or null — unowned.</summary>
         public static Seat? OwnerOf(Component c)
         {
             if (c == null) return null;
@@ -182,14 +181,14 @@ namespace DredgeSplitScreen
             return owner < 0 ? (Seat?)null : (Seat)owner;
         }
 
-        // --------------------------------------------------------- счётчики
+        // --------------------------------------------------------- counters
 
         /// <summary>
-        /// Счётчики за окно наблюдения. Главное назначение — доказать, что
-        /// подмена геттеров вообще срабатывает из игрового кода: на Mono
-        /// крошечные геттеры авто-свойств могут встроиться в вызывающий метод,
-        /// и тогда префикс молча обходится. Если в контексте P2 идут вызовы,
-        /// а RedirectedPlayer стоит на нуле — значит, встраивание нас обошло.
+        /// Counters over an observation window. Main purpose: prove that the
+        /// getter redirection fires from game code at all: on Mono tiny
+        /// auto-property getters can be inlined into the caller, and then
+        /// the prefix is silently skipped. If calls happen in P2's context
+        /// but RedirectedPlayer stays at zero, inlining has bypassed us.
         /// </summary>
         internal static class Stats
         {

@@ -5,16 +5,15 @@ using UnityEngine.UI;
 namespace DredgeSplitScreen
 {
     /// <summary>
-    /// Навигация геймпадом не перескакивает в интерфейс другого игрока.
+    /// Gamepad navigation does not jump into the other player's UI.
     ///
-    /// Автоматическая навигация Unity (Selectable.FindSelectable) ищет ближайшую
-    /// кнопку в нужную сторону среди ВСЕХ активных кнопок сцены. Когда оба у
-    /// причала, P1 жал «вправо» на кнопке причала — и рамка уходила на кнопку
-    /// причала P2 (найдено автотестом 2026-12-06, после того как P2 стал
-    /// начинать у причала P1).
+    /// Unity's automatic navigation (Selectable.FindSelectable) looks for the nearest
+    /// button in the given direction among ALL active buttons in the scene. With both
+    /// docked, P1 pressing "right" on a dock button could move the selection frame to P2's
+    /// dock button.
     ///
-    /// Если найденная кнопка принадлежит другому игроку, поиск повторяется тем же
-    /// алгоритмом Unity, но только среди кнопок своего игрока.
+    /// If the button found belongs to the other player, the search is repeated with the same
+    /// Unity algorithm, but only among the player's own buttons.
     /// </summary>
     [HarmonyPatch(typeof(Selectable), nameof(Selectable.FindSelectable))]
     internal static class CoopNavigation
@@ -29,7 +28,7 @@ namespace DredgeSplitScreen
             __result = FindOwn(__instance, dir, mine.Value);
         }
 
-        /// <summary>Selectable.FindSelectable (Unity 2021) с фильтром по игроку.</summary>
+        /// <summary>Selectable.FindSelectable (Unity 2021) with a per-player filter.</summary>
         private static Selectable FindOwn(Selectable self, Vector3 dir, Seat seat)
         {
             dir = dir.normalized;

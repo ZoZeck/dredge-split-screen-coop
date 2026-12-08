@@ -8,19 +8,19 @@ using Winch.Core;
 namespace DredgeSplitScreen
 {
     /// <summary>
-    /// Океан, туман, цвет воды и эффект паники — по лодке каждой половины
-    /// (решение владельца 2026-12-06).
+    /// Ocean, fog, water colour and the panic effect follow each half's boat
+    /// (project owner's decision (2026-12-06)).
     ///
-    /// FogController, WaterController, SanityChromaticAberration и OceanMover
-    /// каждый кадр считают своё по GameManager.Player и пишут в общее состояние
-    /// отрисовки: глобальные параметры шейдеров, RenderSettings.fogColor,
-    /// профиль постобработки, положение плоскости океана. Их расчёт не копит
-    /// состояние между кадрами — это функция от места лодки, времени и паники.
+    /// FogController, WaterController, SanityChromaticAberration and OceanMover
+    /// compute their state every frame from GameManager.Player and write it into
+    /// shared render state: global shader parameters, RenderSettings.fogColor,
+    /// the post-processing profile, the ocean plane position. Their computation
+    /// keeps no state between frames: it's a function of boat position, time and panic.
     ///
-    /// Поэтому перед отрисовкой камеры каждой половины (beginCameraRendering
-    /// URP, до обновления объёмов постобработки) их Update повторяется от имени
-    /// игрока этой камеры. Каждая половина рисуется со своим туманом, водой,
-    /// паникой и океаном под своей лодкой.
+    /// So before each half's camera renders (URP beginCameraRendering, before
+    /// post-processing volumes update) their Update is re-run on behalf of that
+    /// camera's player. Each half renders with its own fog, water, panic and
+    /// the ocean under its own boat.
     /// </summary>
     internal static class CoopEnvironment
     {
@@ -29,7 +29,7 @@ namespace DredgeSplitScreen
         private static readonly Dictionary<int, Seat?> CameraSeat = new Dictionary<int, Seat?>();
         private static bool _hooked;
 
-        // Для тестов: что получила камера каждой половины в последний кадр.
+        // For tests: what each half's camera got in the last frame.
         public static readonly Vector3[] LastOcean = new Vector3[2];
         public static readonly float[] LastAberration = new float[2];
         public static readonly Color[] LastFogColor = new Color[2];
@@ -102,7 +102,7 @@ namespace DredgeSplitScreen
                 foreach (var (comp, run) in Controllers)
                 {
                     if (comp == null || !comp.isActiveAndEnabled) continue;
-                    // OceanMover запоминает лодку и камеру один раз (P1) — подставляем свои.
+                    // OceanMover caches the boat and camera once (P1), so substitute this seat's.
                     if (comp.GetType().Name == "OceanMover") AimOcean(comp, seat.Value, cam);
                     try { run(comp); }
                     catch (Exception e) { WinchCore.Log.Warn($"[SplitScreen] environment: {comp.GetType().Name}: {e.InnerException?.Message ?? e.Message}"); }
@@ -118,10 +118,10 @@ namespace DredgeSplitScreen
             Renders[i]++;
         }
 
-        // Ночной туман расчищается вокруг одной глобальной точки _FogCenter.
-        // Её каждый кадр ставит TimeController.Update по GameManager.Player
-        // (RealPlayerProxy) — то есть по P1: у P2 его лодка ночью тонула в тумане.
-        // Перед каждой половиной ставим точку по её лодке.
+        // Night fog clears around a single global point, _FogCenter.
+        // TimeController.Update sets it every frame from GameManager.Player
+        // (RealPlayerProxy), i.e. from P1, which would bury P2's boat in fog at night.
+        // Before each half, set the point from that half's boat.
         private static readonly int FogCenter = Shader.PropertyToID("_FogCenter");
         public static readonly Vector3[] LastFogCenter = new Vector3[2];
 

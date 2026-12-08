@@ -9,37 +9,36 @@ using Winch.Core;
 namespace DredgeSplitScreen
 {
     /// <summary>
-    /// Развод камер по игрокам через ИМЕНА осей, а не через провайдеры.
+    /// Routes cameras to players via axis NAMES, not via providers.
     ///
-    /// Почему не провайдеры. DREDGE-овский CinemachineFreeLookInputProvider — не
-    /// AxisState.IInputAxisProvider, а обычный MonoBehaviour, который в своём
-    /// Start присваивает СТАТИЧЕСКОЕ поле CinemachineCore.GetInputAxis. Один
-    /// делегат на всю библиотеку: чей Start отработал последним, тот и кормит
-    /// все риги разом.
+    /// Why not providers. DREDGE's CinemachineFreeLookInputProvider is not an
+    /// AxisState.IInputAxisProvider but a plain MonoBehaviour that in its
+    /// Start assigns the STATIC field CinemachineCore.GetInputAxis. One
+    /// delegate for the whole library: whichever Start ran last feeds
+    /// all rigs at once.
     ///
-    /// Предыдущая попытка ставила клону собственный AxisState.IInputAxisProvider
-    /// через SetInputAxisProvider. Это ломается: CinemachineFreeLook при любой
-    /// переинициализации (OnValidate, смена ригов) зовёт UpdateInputAxisProvider,
-    /// а тот сперва сбрасывает провайдеры осей в null и переставляет их из
-    /// GetComponent. Наш провайдер исчезает, риг клона падает обратно на
-    /// глобальную делегату — то есть на стик ПЕРВОГО игрока, и камеры начинают
-    /// драться.
+    /// Giving the clone its own AxisState.IInputAxisProvider via
+    /// SetInputAxisProvider does not work: on any reinitialization (OnValidate,
+    /// rig changes) CinemachineFreeLook calls UpdateInputAxisProvider, which
+    /// resets the axis providers to null and re-fetches them via GetComponent.
+    /// Our provider disappears, the clone's rig falls back to the global
+    /// delegate — i.e. the FIRST player's stick — and the cameras fight.
     ///
-    /// Здесь вместо этого:
-    ///   * каждой оси виртуальных камер клона имя получает префикс "CoopP2:";
-    ///   * CinemachineCore.GetInputAxis ставится один раз на диспетчер, который
-    ///     по префиксу решает, чей это риг, и зовёт GetAxisCustom нужного
-    ///     провайдера с исходным именем оси.
+    /// Instead:
+    ///   * every axis of the clone's virtual cameras gets the "CoopP2:" name prefix;
+    ///   * CinemachineCore.GetInputAxis is set once to a dispatcher that
+    ///     decides by the prefix whose rig it is and calls GetAxisCustom of the right
+    ///     provider with the original axis name.
     ///
-    /// Имена осей — обычные сериализованные строки, UpdateInputAxisProvider их не
-    /// трогает, поэтому развод переживает любую переинициализацию. Оба провайдера
-    /// остаются включёнными, так что оба игрока получают штатные блокировки
-    /// (пауза, радиальное меню, рецентровка) без их переписывания.
+    /// Axis names are plain serialized strings, UpdateInputAxisProvider doesn't
+    /// touch them, so the routing survives any reinitialization. Both providers
+    /// stay enabled, so both players get the stock locks
+    /// (pause, radial menu, recentering) without rewriting them.
     ///
-    /// Известный компромисс: внутри GetAxisCustom есть чтение
-    /// GameManager.Input.Controls.<кнопка>.IsPressed напрямую, в обход обёртки,
-    /// поэтому модификатор свободного обзора у второго игрока слушает кнопку
-    /// первого. CoopRebind до прямого обращения к Controls не дотягивается.
+    /// Known trade-off: GetAxisCustom reads
+    /// GameManager.Input.Controls.<button>.IsPressed directly, bypassing the wrapper,
+    /// so the second player's free-look modifier listens to the first player's
+    /// button. CoopRebind cannot reach direct Controls access.
     /// </summary>
     internal static class CoopCameraRouter
     {
@@ -53,7 +52,7 @@ namespace DredgeSplitScreen
 
         public static bool IsInstalled => _installed;
 
-        /// <summary>Сколько осей переименовано — для лога.</summary>
+        /// <summary>Number of renamed axes, for the log.</summary>
         public static int RenamedAxes { get; private set; }
 
         public static void Install(CinemachineFreeLookInputProvider p1,
@@ -85,7 +84,7 @@ namespace DredgeSplitScreen
         {
             for (int i = Restore.Count - 1; i >= 0; i--)
             {
-                try { Restore[i](); } catch { /* сцена уже могла уехать */ }
+                try { Restore[i](); } catch { /* the scene may already be gone */ }
             }
             Restore.Clear();
 
@@ -103,8 +102,8 @@ namespace DredgeSplitScreen
         {
             try
             {
-                // GetAxisCustom внутри читает GameManager.Input.Controls напрямую;
-                // в своём контексте он получает набор своего геймпада.
+                // GetAxisCustom reads GameManager.Input.Controls directly;
+                // in its own context it gets its own gamepad's set.
                 if (!string.IsNullOrEmpty(axisName) && axisName.StartsWith(Prefix, StringComparison.Ordinal))
                 {
                     if (_p2Axis == null) return 0f;
@@ -121,13 +120,13 @@ namespace DredgeSplitScreen
         }
 
         /// <summary>
-        /// Приписывает префикс каждому непустому AxisState.m_InputAxisName во всей
-        /// иерархии клона. AxisState — структура, поэтому значение берётся,
-        /// правится в боксе и кладётся обратно.
+        /// Prefixes every non-empty AxisState.m_InputAxisName in the clone's
+        /// whole hierarchy. AxisState is a struct, so the value is taken,
+        /// modified boxed and put back.
         ///
-        /// Сканируются все поля типа AxisState у всех MonoBehaviour: так разом
-        /// накрываются CinemachineFreeLook.m_XAxis/m_YAxis, m_XAxis орбитальных
-        /// транспозеров трёх ригов и оси CinemachinePOV, если они есть.
+        /// All AxisState fields of all MonoBehaviours are scanned: this covers
+        /// CinemachineFreeLook.m_XAxis/m_YAxis, the m_XAxis of the three rigs' orbital
+        /// transposers and CinemachinePOV axes, if any.
         /// </summary>
         private static int PrefixAxisNames(GameObject root)
         {
@@ -179,7 +178,7 @@ namespace DredgeSplitScreen
             return n;
         }
 
-        /// <summary>Диагностика: что сейчас видят риги обоих игроков.</summary>
+        /// <summary>Diagnostics: what both players' rigs currently see.</summary>
         public static string Describe(CinemachineFreeLook p1Rig, CinemachineFreeLook p2Rig)
         {
             return $"P1 rig[{DescribeRig(p1Rig)}] P2 rig[{DescribeRig(p2Rig)}]";

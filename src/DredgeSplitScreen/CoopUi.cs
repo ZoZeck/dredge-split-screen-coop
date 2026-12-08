@@ -11,35 +11,35 @@ using Object = UnityEngine.Object;
 namespace DredgeSplitScreen
 {
     /// <summary>
-    /// Этап 5: свой интерфейс у каждого игрока, каждый в своей половине.
+    /// Stage 5: each player has their own UI, each in their own half.
     ///
-    /// Устройство интерфейса (из дампа UiDump):
+    /// UI layout (from the UiDump dump):
     ///   GameCanvases                [UIController, ShortcutResponder, DialogManager]
-    ///     GameCanvas                [Canvas, GridManager]   <- HUD, инвентарь (PlayerSlidePanel
-    ///                                  с вкладкой InventoryPanelTab), мини-игра ловли
-    ///                                  (CombinedMinigameView), причал (DockUI), диалоги,
-    ///                                  курсор, полоса умений, бинокль, верхняя панель
-    ///     PopupCanvas, Tooltip, ...   — общие окна, пока остаются общими
+    ///     GameCanvas                [Canvas, GridManager]   <- HUD, inventory (PlayerSlidePanel
+    ///                                  with the InventoryPanelTab tab), fishing minigame
+    ///                                  (CombinedMinigameView), dock (DockUI), dialogues,
+    ///                                  cursor, ability bar, spyglass, top panel
+    ///     PopupCanvas, Tooltip, ...   — shared windows, stay shared for now
     ///
-    /// Что делается:
-    ///   1. Копия GameCanvas для P2 — со своим GridManager (курсор, предмет в руке).
-    ///   2. Свой экземпляр UIController для P2: новый компонент, поля скопированы
-    ///      с оригинала, ссылки на объекты GameCanvas переведены на копию,
-    ///      состояние (списки открытых окон и т.п.) — своё, пустое.
-    ///   3. Перевод ссылок: компоненты копии и лодки P2, ссылавшиеся на
-    ///      UIController P1 или на объекты оригинального GameCanvas, получают
-    ///      объекты P2. Так Harvester клона запускает свою мини-игру, а не
-    ///      общую.
-    ///   4. Подмена полей GameManager.UI и GameManager.GridManager по местам.
-    ///   5. Пробуждение копии и UIController P2 — в контексте P2: всё, что они
-    ///      создают из GameManager.Input.Controls, привязывается ко второму
-    ///      геймпаду.
-    ///   6. Раскладка: дети каждого GameCanvas переносятся в контейнер,
-    ///      растянутый на свою половину экрана. Всё, что привязано к краям и
-    ///      центру, само встаёт в свою половину.
-    ///   7. Страховка: если пробуждение копии записало что-то в поля синглтонов
+    /// What is done:
+    ///   1. A copy of GameCanvas for P2 — with its own GridManager (cursor, held item).
+    ///   2. A separate UIController instance for P2: a new component, fields copied
+    ///      from the original, references to GameCanvas objects redirected to the copy,
+    ///      state (lists of open windows etc.) is its own, empty.
+    ///   3. Reference redirection: components of the copy and of the P2 boat that referenced
+    ///      P1's UIController or objects of the original GameCanvas get
+    ///      the P2 objects. So the clone's Harvester starts its own minigame, not
+    ///      the shared one.
+    ///   4. GameManager.UI and GameManager.GridManager fields are swapped per call site.
+    ///   5. The copy and P2's UIController are woken up in P2's context: everything they
+    ///      create from GameManager.Input.Controls binds to the second
+    ///      gamepad.
+    ///   6. Layout: the children of each GameCanvas are moved into a container
+    ///      stretched over its half of the screen. Everything anchored to the edges and
+    ///      center lands in its half by itself.
+    ///   7. Safety net: if waking the copy wrote something into singleton fields
     ///      (GameManager, DredgeInputManager, DialogueRunner, UIController P1),
-    ///      эти поля становятся подменяемыми по местам автоматически.
+    ///      those fields automatically become swappable per call site.
     /// </summary>
     internal static class CoopUi
     {
@@ -49,14 +49,14 @@ namespace DredgeSplitScreen
         public static UIController P2Ui { get; private set; }
         public static GridManager P2Grid { get; private set; }
 
-        // оригинал -> объект P2
+        // original -> P2 object
         private static readonly Dictionary<Object, Object> Map = new Dictionary<Object, Object>();
 
-        /// <summary>Объект интерфейса P2, соответствующий объекту P1 (или null).</summary>
+        /// <summary>The P2 UI object matching the P1 object (or null).</summary>
         public static Object MapObject(Object o) => o != null && Map.TryGetValue(o, out var m) ? m : null;
 
-        /// <summary>Ширина «виртуального экрана» половины: склад + инвентарь помещаются рядом.</summary>
-        internal const float LayoutWidth = 1300f;   // две панели по 650 бок о бок (макет)
+        /// <summary>Width of a half's "virtual screen": stash + inventory fit side by side.</summary>
+        internal const float LayoutWidth = 1300f;   // two 650 panels side by side (mockup)
 
         private struct Half
         {
@@ -67,7 +67,7 @@ namespace DredgeSplitScreen
 
         private static readonly List<Half> Halves = new List<Half>();
 
-        /// <summary>Масштаб половин (у обеих одинаковый), 1 вне коопа.</summary>
+        /// <summary>Scale of the halves (the same for both), 1 outside co-op.</summary>
         public static float HalfScale
         {
             get
@@ -90,7 +90,7 @@ namespace DredgeSplitScreen
 
             Map.Clear();
 
-            // 1. копия под неактивным держателем: ни один Awake ещё не выполнен
+            // 1. copy under an inactive holder: no Awake has run yet
             var holder = new GameObject("CoopUiHolder");
             holder.SetActive(false);
             var copy = Object.Instantiate(P1Canvas, holder.transform, false);
@@ -98,15 +98,15 @@ namespace DredgeSplitScreen
             BuildMap(P1Canvas.transform, copy.transform);
             P2Grid = copy.GetComponent<GridManager>();
 
-            // 2. свой UIController
+            // 2. own UIController
             P2Logic = new GameObject("UIController_P2");
             P2Logic.SetActive(false);
             P2Logic.transform.SetParent(root, false);
             P2Ui = (UIController)CloneComponent(ui, P2Logic);
             Map[ui] = P2Ui;
 
-            // Владельцы — до пробуждения копии: события окон P2 (скрытие DockUI
-            // ниже и все последующие) не должны доходить до интерфейса P1.
+            // Owners — before the copy wakes up: P2 window events (hiding DockUI
+            // below and everything after) must not reach P1's UI.
             CoopContext.SetOwner(ui, Seat.P1);
             CoopContext.SetOwner(P2Ui, Seat.P2);
             CoopContext.AddRoot(P1Canvas.transform, Seat.P1);
@@ -114,18 +114,18 @@ namespace DredgeSplitScreen
             CoopContext.AddRoot(copy.transform, Seat.P2);
             CoopContext.AddRoot(P2Logic.transform, Seat.P2);
 
-            // 3. перевод ссылок
+            // 3. reference redirection
             int remapped = 0;
             remapped += RemapFields(P2Ui);
             foreach (var c in copy.GetComponentsInChildren<Component>(true)) remapped += RemapFields(c);
             if (p2Boat != null)
                 foreach (var c in p2Boat.GetComponentsInChildren<Component>(true)) remapped += RemapFields(c);
 
-            // 4. подмены по местам — до пробуждения
+            // 4. per-call-site swaps — before waking up
             CoopFields.AddField<GameManager, UIController>("UI", () => GameManager.Instance, "<UI>k__BackingField", () => P2Ui);
             CoopFields.AddField<GameManager, GridManager>("GridManager", () => GameManager.Instance, "<GridManager>k__BackingField", () => P2Grid);
 
-            // 5. пробуждение от имени P2, со страховкой по полям синглтонов
+            // 5. wake up on behalf of P2, with the singleton-field safety net
             var watched = WatchedSingletons();
             using (CoopContext.As(Seat.P2))
             {
@@ -139,10 +139,10 @@ namespace DredgeSplitScreen
             Object.Destroy(holder);
             P2Canvas = copy;
 
-            // Копия унаследовала СОСТОЯНИЕ интерфейса P1 на момент клонирования:
-            // сейв загружается у причала, и у P2 висели кнопки причала и панель
-            // долга, хотя его лодка не у причала. Как и с лодкой — «отчалил» от
-            // имени P2 у всех компонентов копии.
+            // The copy inherited P1's UI STATE at the moment of cloning:
+            // the save loads at the dock, and P2 had dock buttons and the debt
+            // panel showing even though their boat was not at the dock. As with the boat — "undocked" on
+            // behalf of P2 for all components of the copy.
             int undocked = 0;
             using (CoopContext.As(Seat.P2))
             {
@@ -156,16 +156,16 @@ namespace DredgeSplitScreen
                     catch (Exception e) { WinchCore.Log.Warn($"[SplitScreen] ui: undock reset {mb.GetType().Name} failed: {e.InnerException?.Message ?? e.Message}"); }
                 }
             }
-            // Кнопки причала DockUI прячет своим HideUI — обработчик стыковки их не трогает.
+            // DockUI hides the dock buttons in its HideUI — the docking handler does not touch them.
             using (CoopContext.As(Seat.P2))
                 foreach (var dock in copy.GetComponentsInChildren<DockUI>(true))
                 {
                     try
                     {
                         AccessTools.Method(typeof(DockUI), "HideUI")?.Invoke(dock, null); undocked++;
-                        // Кнопки причала копия унаследовала объектами, а их список
-                        // (destinationButtonObjects) не сериализуется — у копии он
-                        // пуст, и ClearUI их не находит. Убираем сами.
+                        // The copy inherited the dock buttons as objects, but their list
+                        // (destinationButtonObjects) is not serialized — in the copy it is
+                        // empty, and ClearUI does not find them. Remove them ourselves.
                         if (AccessTools.Field(typeof(DockUI), "destinationButtonContainer")?.GetValue(dock) is Transform cont)
                             foreach (Transform child in cont) Object.Destroy(child.gameObject);
                     }
@@ -173,9 +173,9 @@ namespace DredgeSplitScreen
                 }
             WinchCore.Log.Info($"[SplitScreen] ui: P2 interface set undocked ({undocked} handlers)");
 
-            // Верхняя панель (часы, компас): UIController.OnEnable прячет её до
-            // GameEvents.OnTopUIToggleRequested(true), который игра шлёт один раз
-            // при старте — копия P2 его уже не получит. Состояние — как у P1.
+            // Top panel (clock, compass): UIController.OnEnable hides it until
+            // GameEvents.OnTopUIToggleRequested(true), which the game sends once
+            // at startup — P2's copy will never get it. State is the same as P1's.
             try
             {
                 var cgField = AccessTools.Field(typeof(UIController), "topUICanvasGroup");
@@ -187,7 +187,7 @@ namespace DredgeSplitScreen
             }
             catch (Exception e) { WinchCore.Log.Warn($"[SplitScreen] ui: P2 top panel: {e.InnerException?.Message ?? e.Message}"); }
 
-            // 6. раскладка
+            // 6. layout
             Halves.Clear();
             Halves.Add(MakeHalf(P1Canvas.transform, Seat.P1));
             Halves.Add(MakeHalf(P2Canvas.transform, Seat.P2));
@@ -230,8 +230,8 @@ namespace DredgeSplitScreen
             o != null && Map.TryGetValue(o, out var m) ? m : o;
 
         /// <summary>
-        /// Перевести ссылки компонента на объекты P2: поля-объекты Unity и
-        /// списки/массивы объектов. Возвращает, сколько ссылок изменено.
+        /// Redirect a component's references to P2 objects: Unity object fields and
+        /// lists/arrays of objects. Returns how many references were changed.
         /// </summary>
         private static int RemapFields(Component c)
         {
@@ -260,7 +260,7 @@ namespace DredgeSplitScreen
                             }
                         }
                     }
-                    catch { /* поле не читается — пропускаем */ }
+                    catch { /* field cannot be read — skip */ }
                 }
             }
             return n;
@@ -274,9 +274,9 @@ namespace DredgeSplitScreen
         }
 
         /// <summary>
-        /// Второй экземпляр компонента на другом объекте: поля скопированы,
-        /// списки — свои (пустые для состояния, копии для ссылок на объекты),
-        /// делегаты и действия ввода не копируются — их создаст пробуждение.
+        /// A second instance of the component on another object: fields copied,
+        /// lists are its own (empty for state, copies for object references),
+        /// delegates and input actions are not copied — waking up creates them.
         /// </summary>
         private static Component CloneComponent(Component original, GameObject target)
         {
@@ -302,7 +302,7 @@ namespace DredgeSplitScreen
                                 else { var nl = (IList)Activator.CreateInstance(ft); foreach (var x in list) nl.Add(x); f.SetValue(c, nl); }
                             }
                             else if (!ft.IsArray && ft.GetConstructor(Type.EmptyTypes) != null)
-                                f.SetValue(c, Activator.CreateInstance(ft));   // своё состояние, пустое
+                                f.SetValue(c, Activator.CreateInstance(ft));   // own state, empty
                             else if (ft.IsArray) f.SetValue(c, ((Array)v).Clone());
                             continue;
                         }
@@ -311,10 +311,10 @@ namespace DredgeSplitScreen
                             if (ft.GetConstructor(Type.EmptyTypes) != null) f.SetValue(c, Activator.CreateInstance(ft));
                             continue;
                         }
-                        // прочие сериализуемые объекты-настройки — общая ссылка
+                        // other serializable settings objects — shared reference
                         if (ft.IsSerializable) f.SetValue(c, v);
                     }
-                    catch { /* пропускаем */ }
+                    catch { /* skip */ }
                 }
             }
             return c;
@@ -322,16 +322,16 @@ namespace DredgeSplitScreen
 
         // ============================================================== layout
 
-        // Окна шире половины («виртуального экрана» LayoutWidth): доля, до которой
-        // уменьшить. UpgradeWindow (улучшения у корабельщика) — 1680 при ширине
-        // половины 1300: обрезалось с обеих сторон.
+        // Windows wider than a half (the LayoutWidth "virtual screen"): the fraction to
+        // shrink to. UpgradeWindow (shipwright upgrades) is 1680 with a half
+        // width of 1300: it was clipped on both sides.
         private static readonly Dictionary<string, float> Shrink = new Dictionary<string, float>
         {
             { "UpgradeWindow", 0.74f },
         };
         private static readonly Dictionary<Transform, Vector3> Shrunk = new Dictionary<Transform, Vector3>();
 
-        /// <summary>Размер и масштаб «виртуального экрана» половины — по нынешнему размеру холста.</summary>
+        /// <summary>Size and scale of a half's "virtual screen" — from the current canvas size.</summary>
         private static void SizeHalf(RectTransform rt, Transform canvas, Seat seat)
         {
             var canvasRect = ((RectTransform)canvas).rect;
@@ -348,11 +348,11 @@ namespace DredgeSplitScreen
         private static float _relayoutAt = -1f;
 
         /// <summary>
-        /// Размер окна изменился (игрок сменил разрешение или растянул окно) — разложить
-        /// половины заново: раскладка считается от пропорций холста, и со старой на
-        /// ультрашироком экране интерфейс стоял колонкой посередине половины (проверка
-        /// разрешений 2026-12-08). Пересчёт — через полсекунды после последнего изменения,
-        /// когда холсты уже приняли новый размер.
+        /// The window size changed (the player changed resolution or resized the window) — lay out
+        /// the halves again: the layout is computed from the canvas proportions (with stale ones
+        /// the UI on an ultrawide screen stood as a column in the middle of the half).
+        /// Recalculated half a second after the last change,
+        /// when the canvases have already taken the new size.
         /// </summary>
         private static void RelayoutOnResize()
         {
@@ -386,19 +386,19 @@ namespace DredgeSplitScreen
 
         private static Half MakeHalf(Transform canvas, Seat seat)
         {
-            // RectMask2D — обрезка по своей половине. Панели прячутся, уезжая
-            // «за край экрана», а край теперь — граница половины: без обрезки
-            // скрытый инвентарь P1 уезжал на экран P2 чёрным прямоугольником.
+            // RectMask2D clips to its own half. Panels hide by sliding
+            // "off the screen edge", and the edge is now the half's border: without clipping
+            // P1's hidden inventory slid onto P2's screen as a black rectangle.
             var go = new GameObject("CoopHalf_" + seat, typeof(RectTransform), typeof(UnityEngine.UI.RectMask2D));
             var rt = (RectTransform)go.transform;
             rt.SetParent(canvas, false);
 
-            // Интерфейс рассчитан на ширину 1920, а у игрока 960: склад (привязан
-            // к левому краю) и инвентарь (к правому) не помещались рядом и
-            // накладывались. Поэтому половина — это «виртуальный экран»
-            // шириной LayoutWidth и той же пропорции высоты, уменьшенный
-            // масштабом до размеров половины. Всё, что привязано к углам и
-            // центру, остаётся на месте; текст мельче на (1 - масштаб).
+            // The UI is designed for a width of 1920, but a player has 960: the stash (anchored
+            // to the left edge) and the inventory (to the right) did not fit side by side and
+            // overlapped. So a half is a "virtual screen"
+            // LayoutWidth wide with the same height proportion, scaled down
+            // to the size of the half. Everything anchored to the corners and
+            // center stays in place; text is smaller by (1 - scale).
             SizeHalf(rt, canvas, seat);
 
             var children = new List<Transform>();
@@ -410,8 +410,8 @@ namespace DredgeSplitScreen
             foreach (var ch in children)
             {
                 ch.SetParent(rt, false);
-                // окна шире половины — уменьшить само окно (Container/Window), затемнения
-                // фона остаются во всю половину; исходный масштаб — для выхода из коопа
+                // windows wider than a half — shrink the window itself (Container/Window), background
+                // dimmers stay full-half; original scale — for leaving co-op
                 if (Shrink.TryGetValue(ch.name, out var f) && ch.Find("Container/Window") is Transform win)
                 {
                     Shrunk[win] = win.localScale;
@@ -422,20 +422,20 @@ namespace DredgeSplitScreen
             return new Half { Canvas = canvas, Container = rt, Children = children };
         }
 
-        // ============================================================ верхняя панель P2
+        // ============================================================ P2 top panel
 
         private static float _topCheckAt = -1f;
         private static readonly AccessTools.FieldRef<UIController, CanvasGroup> TopGroup =
             AccessTools.FieldRefAccess<UIController, CanvasGroup>("topUICanvasGroup");
 
         /// <summary>
-        /// Компас и глаз паники (верхняя панель) прячутся и показываются событием.
-        /// Если кооп собрался, пока у P1 панель была спрятана (вступление новой
-        /// игры), копия P2 так и оставалась пустой (замечание 19, 2026-12-07).
-        /// Через секунду после старта: у P1 панель видна, у P2 нет, и у P2 не
-        /// открыто окно — показать и у P2.
+        /// The compass and the panic eye (top panel) are hidden and shown by an event.
+        /// If co-op started while P1's panel was hidden (new game
+        /// intro), P2's copy stayed empty.
+        /// One second after start: if P1's panel is visible, P2's is not, and P2 has no
+        /// window open — show it for P2 too.
         /// </summary>
-        /// <summary>Верхняя панель (компас, глаз паники) игрока видна.</summary>
+        /// <summary>The player's top panel (compass, panic eye) is visible.</summary>
         public static bool TopVisible(Seat seat)
         {
             var ui = seat == Seat.P2 ? P2Ui : CoopSingletons.RawUi;
@@ -486,7 +486,7 @@ namespace DredgeSplitScreen
             Map.Clear();
         }
 
-        /// <summary>Объект P2 для оригинала (или сам оригинал, если копии нет).</summary>
+        /// <summary>The P2 object for an original (or the original itself if there is no copy).</summary>
         public static T ForP2<T>(T original) where T : Object => Remap(original) as T ?? original;
     }
 }

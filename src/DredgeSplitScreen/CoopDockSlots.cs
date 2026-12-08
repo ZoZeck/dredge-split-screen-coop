@@ -5,16 +5,16 @@ using Winch.Core;
 namespace DredgeSplitScreen
 {
     /// <summary>
-    /// Место у причала, занятое одним игроком, второму не достаётся
-    /// (решение владельца 2026-12-06): он причаливает к другому месту того же
-    /// порта.
+    /// A dock slot taken by one player is not available to the other
+    /// (project owner's decision, 2026-12-06): they dock at another slot of the same
+    /// port.
     ///
-    /// В игре DockPOIHandler.OnPressBegin берёт ближайшее к лодке место
-    /// (VectorUtils.GetClosestIndex по DockPOI.dockSlots) и ведёт лодку туда
-    /// автопилотом. Здесь после выбора проверяется, не занято ли место
-    /// напарником — стоит ли там его лодка или он туда уже причаливает. Если
-    /// занято, берётся ближайшее свободное и цель автопилота переставляется
-    /// так же, как это делает игра. Свободных нет — причаливание отменяется.
+    /// In the game DockPOIHandler.OnPressBegin takes the slot nearest to the boat
+    /// (VectorUtils.GetClosestIndex over DockPOI.dockSlots) and drives the boat there
+    /// on autopilot. Here, after the choice, we check whether the slot is taken by
+    /// the partner — their boat is there or they are already docking there. If
+    /// taken, the nearest free one is picked and the autopilot target is moved
+    /// the same way the game does it. No free slots — docking is cancelled.
     /// </summary>
     [HarmonyPatch(typeof(DockPOIHandler), "OnPressBegin")]
     internal static class CoopDockSlots
@@ -29,7 +29,7 @@ namespace DredgeSplitScreen
         private static readonly System.Action<DockPOIHandler> Cancel =
             AccessTools.MethodDelegate<System.Action<DockPOIHandler>>(AccessTools.Method(typeof(DockPOIHandler), "CancelDockingAttempt"));
 
-        /// <summary>Для тестов: место, к которому причаливает / причалил каждый.</summary>
+        /// <summary>For tests: the slot each player is docking / docked at.</summary>
         public static readonly int[] LastSlot = { -1, -1 };
 
         private static void Postfix(DockPOIHandler __instance)
@@ -69,7 +69,7 @@ namespace DredgeSplitScreen
                 return;
             }
 
-            // То же, что делает OnPressBegin для выбранного места.
+            // Same as what OnPressBegin does for the chosen slot.
             var slot = poi.dockSlots[best];
             SlotIndex(__instance) = best;
             TargetPos(__instance) = new Vector2(slot.position.x, slot.position.z);
@@ -85,7 +85,7 @@ namespace DredgeSplitScreen
         private static Seat OwnerOf(DockPOIHandler h) =>
             CoopContext.OwnerOf(h) ?? (h.GetComponentInParent<Player>() == CoopBoat.Secondary ? Seat.P2 : Seat.P1);
 
-        /// <summary>Место занято напарником: там его лодка или он туда причаливает.</summary>
+        /// <summary>The slot is taken by the partner: their boat is there or they are docking there.</summary>
         private static bool Occupied(DockPOI poi, int i, Player mate)
         {
             var slot = poi.dockSlots[i];

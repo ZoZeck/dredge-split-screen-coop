@@ -7,7 +7,7 @@ using Microsoft.Win32;
 
 namespace DredgeCoopSetup
 {
-    /// <summary>Поиск папки DREDGE: библиотеки Steam, GOG, обычные пути.</summary>
+    /// <summary>Finds the DREDGE folder: Steam libraries, GOG, common paths.</summary>
     internal static class GameLocator
     {
         public const string Exe = "DREDGE.exe";
@@ -22,7 +22,7 @@ namespace DredgeCoopSetup
         public static bool IsGameFolder(string dir) =>
             !string.IsNullOrWhiteSpace(dir) && File.Exists(Path.Combine(dir, Exe)) && Directory.Exists(Path.Combine(dir, "DREDGE_Data"));
 
-        /// <summary>Версия из Microsoft Store (папка WindowsApps) — Winch с ней не работает.</summary>
+        /// <summary>Microsoft Store version (WindowsApps folder) — Winch doesn't work with it.</summary>
         public static bool IsStoreVersion(string dir) =>
             dir != null && dir.IndexOf("WindowsApps", StringComparison.OrdinalIgnoreCase) >= 0;
 

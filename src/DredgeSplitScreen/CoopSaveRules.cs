@@ -6,18 +6,18 @@ using Winch.Core;
 namespace DredgeSplitScreen
 {
     /// <summary>
-    /// Когда пишется кооп-сохранение (решения владельца 2026-12-07):
-    ///   • только когда обе лодки у причала (причалы могут быть разные);
-    ///   • отчаливание из положения «оба у причала» сохраняет (игра пишет до
-    ///     того, как лодка отойдёт);
-    ///   • при игре одному — когда своя лодка у причала (вторая и так стоит);
-    ///   • выход в меню: «Сохранить и выйти» — только если сохранение возможно,
-    ///     иначе «Выйти» и предупреждение, какая лодка в море и когда было
-    ///     последнее сохранение.
+    /// When a co-op save is written (project owner's decisions, 2026-12-07):
+    ///   • only when both boats are at a dock (docks may differ);
+    ///   • undocking from the "both docked" state saves (the game writes before
+    ///     the boat leaves);
+    ///   • in solo play — when your own boat is docked (the other one is parked anyway);
+    ///   • quit to menu: "Save and Quit" only if saving is possible,
+    ///     otherwise "Quit" plus a warning saying which boat is at sea and when the
+    ///     last save was.
     ///
-    /// Отказ сделан так же, как у самой игры при SaveData.ForbidSave:
-    /// SaveManager.Save не пишет файлы, но сразу сообщает OnSaveComplete —
-    /// иначе отчаливание ждало бы конца сохранения вечно.
+    /// Refusal works like the game's own SaveData.ForbidSave:
+    /// SaveManager.Save writes no files but immediately reports OnSaveComplete —
+    /// otherwise undocking would wait for the save forever.
     /// </summary>
     [HarmonyPatch]
     internal static class CoopSaveRules
@@ -25,13 +25,13 @@ namespace DredgeSplitScreen
         public const string KeyQuitNotBoth = "dss.quit.notboth";
         public const string KeyQuitNoSave = "dss.quit.nosave";
 
-        /// <summary>Можно ли сейчас писать кооп-сохранение.</summary>
+        /// <summary>Whether a co-op save may be written now.</summary>
         public static bool Allowed()
         {
             if (!CoopSaves.IsCoop) return true;
             if (!CoopBoat.IsActive)
             {
-                // Одна лодка (игра одному или второй ещё нет) — как в обычной игре.
+                // One boat (solo play or no second boat yet) — as in the normal game.
                 var me = GameManager.Instance != null ? GameManager.Instance.Player : null;
                 return CoopRules.CoopSaveAllowed(false, me != null && me.IsDocked, false);
             }
@@ -59,15 +59,15 @@ namespace DredgeSplitScreen
         }
 
         /// <summary>
-        /// Выход в главное меню: кооп выключается до выгрузки сцены (сохранение
-        /// к этому моменту уже записано) — иначе компоненты второй лодки
-        /// обращаются к уже удалённым объектам.
+        /// Quit to main menu: co-op is shut down before the scene unloads (the save
+        /// has already been written by then) — otherwise the second boat's components
+        /// touch already destroyed objects.
         /// </summary>
         [HarmonyPrefix, HarmonyPatch(typeof(SceneLoader), nameof(SceneLoader.LoadTitleFromGame))]
         private static void LeavingToTitle()
         {
-            // Главное меню — всегда с одиночными слотами, и до того, как кнопки меню
-            // проснутся: «Загрузить / Новая» исчезает, если в папке нет сохранений.
+            // The main menu always uses single-player slots, and this must happen before the menu buttons
+            // wake up: "Load / New" disappears if the folder has no saves.
             CoopSaves.SetMode(CoopSaves.SaveMode.Single);
             if (!CoopBoat.IsActive) return;
             _leavingFrame = Time.frameCount;
@@ -77,13 +77,13 @@ namespace DredgeSplitScreen
 
         private static int _leavingFrame = -1000;
 
-        /// <summary>Кооп выключен (выход в меню, сброс теста) — несколько кадров ошибки «ускорения» не выводятся.</summary>
+        /// <summary>Co-op shut down (quit to menu, test reset) — boost errors are suppressed for a few frames.</summary>
         public static void MarkTeardown() => _leavingFrame = Time.frameCount;
 
         /// <summary>
-        /// После выключения коопа при выходе в меню «ускорение» лодки 1 в последних
-        /// кадрах перед выгрузкой сцены обращается к частицам удалённой лодки 2.
-        /// Сцена всё равно выгружается — ошибка в эти кадры не нужна.
+        /// After co-op shuts down on quitting to menu, boat 1's boost in the last
+        /// frames before the scene unloads touches the particles of the destroyed boat 2.
+        /// The scene is unloading anyway — the error is not needed in those frames.
         /// </summary>
         [HarmonyFinalizer, HarmonyPatch(typeof(BoostAbility), "Update")]
         private static Exception BoostUpdateFinalizer(BoostAbility __instance, Exception __exception)
@@ -100,7 +100,7 @@ namespace DredgeSplitScreen
         }
         private static bool _boostLogged;
 
-        // ------------------------------------------------------------ выход в меню
+        // ------------------------------------------------------------ quit to menu
 
         private static readonly AccessTools.FieldRef<QuitToMenuButton, bool> WillSave =
             AccessTools.FieldRefAccess<QuitToMenuButton, bool>("willSave");
@@ -131,7 +131,7 @@ namespace DredgeSplitScreen
             string atSea = CoopRules.BoatsAtSeaText(p1, p2, CoopMenu.IsRussian());
             var sd = GameManager.Instance.SaveData;
             string last = sd == null ? "—" : TimeHelper.FormattedTimeString(sd.lastSavedTime);
-            // Строки мода игра не форматирует — готовый текст под отдельным ключом.
+            // The game doesn't format mod strings — the ready text goes under a separate key.
             string text = string.Format(CoopMenu.Text(KeyQuitNotBoth), atSea, last);
             CoopMenu.SetRuntimeString(KeyQuitNotBoth + ".now", text);
             var opts = new DialogOptions

@@ -9,51 +9,50 @@ using Object = UnityEngine.Object;
 namespace DredgeSplitScreen
 {
     /// <summary>
-    /// Этап 4 (частично): отсечение по обеим лодкам.
+    /// Stage 4 (partial): culling by both boats.
     ///
-    /// CullingBrain.OnGameLoaded настраивает каждую CullingGroup так:
+    /// CullingBrain.OnGameLoaded sets up each CullingGroup like this:
     ///     group.targetCamera = Camera.main;
     ///     group.SetDistanceReferencePoint(Camera.main.transform);
-    /// а дальше:
+    /// and then:
     ///     QueryAllCullables -> CullingGroup.IsVisible(i)
     ///                       -> CullingGroup.GetDistance(i)
     ///                       -> ProcessCullable(cullable, isVisible, distanceIndex)
     ///                       -> GameObject.SetActive(...)
     ///
-    /// Отсюда две беды при сплит-скрине:
-    ///   1. IsVisible считается по фрустуму ПЕРВОЙ камеры — стоит первой лодке
-    ///      отвернуться, и объекты гаснут у обеих.
-    ///   2. Опорная точка расстояния одна, поэтому вторая лодка всегда
-    ///      оказывается на краю или за краем дистанционных поясов.
+    /// Hence two problems in split screen:
+    ///   1. IsVisible is computed against the FIRST camera's frustum — once the first boat
+    ///      turns away, objects go dark for both.
+    ///   2. There is only one distance reference point, so the second boat always
+    ///      ends up at or beyond the edge of the distance bands.
     ///
-    /// ВАЖНО, чего делать нельзя: обнулять targetCamera. Без камеры
-    /// CullingGroup.IsVisible возвращает false ДЛЯ ВСЕГО — фрустум не против
-    /// чего тестировать, — и ProcessCullable гасит весь мир, включая точки лова.
-    /// Это ровно тот регресс, что был в прошлой сборке.
+    /// IMPORTANT, what must not be done: nulling targetCamera. Without a camera
+    /// CullingGroup.IsVisible returns false FOR EVERYTHING — there is no frustum to
+    /// test against — and ProcessCullable turns off the whole world, fishing spots included.
     ///
-    /// Правильное лечение:
-    ///   * targetCamera оставляем как есть, чтобы машинерия CullingGroup жила
-    ///     и продолжала слать события;
-    ///   * флаг ForceVisible заставляет префикс на ProcessCullable подменять
-    ///     isVisible на true, то есть отсечение становится чисто дистанционным;
-    ///   * опорная точка — якорь посередине между лодками, а пояса расширяются
-    ///     на половину расстояния между ними.
+    /// The proper fix:
+    ///   * targetCamera stays as is, so the CullingGroup machinery stays alive
+    ///     and keeps sending events;
+    ///   * the ForceVisible flag makes a prefix on ProcessCullable replace
+    ///     isVisible with true, so culling becomes purely distance-based;
+    ///   * the reference point is an anchor halfway between the boats, and the bands are widened
+    ///     by half the distance between them.
     ///
-    /// Расширение корректно: любая лодка отстоит от якоря не более чем на
-    /// separation/2, поэтому объект, попавший в пояс k от якоря, гарантированно
-    /// не дальше пояса k от каждой из лодок.
+    /// The widening is correct: either boat is at most
+    /// separation/2 from the anchor, so an object in band k from the anchor is guaranteed
+    /// to be no farther than band k from each boat.
     ///
-    /// Но запас поясов ограничен (MaxExtra): лодки разошлись на ~800 м — и мир
-    /// вокруг обеих гас, вместе с точками лова (замечание 29). Поэтому решающий
-    /// пояс считается сам — от ближайшей лодки (DistanceBand); якорь и
-    /// расширенные пояса нужны только чтобы CullingGroup продолжала слать события.
+    /// But the band margin is limited (MaxExtra): the boats drifted ~800 m apart — and the world
+    /// around both went dark, fishing spots included. So the deciding
+    /// band is computed on our own — from the nearest boat (DistanceBand); the anchor and
+    /// widened bands are only needed so CullingGroup keeps sending events.
     /// </summary>
     internal static class CoopCulling
     {
-        private const float RefreshThreshold = 10f;   // метров изменения разноса
-        private const float Margin = 5f;              // запас к поясам
-        private const float MaxExtra = 120f;          // потолок расширения поясов
-        private const float SweepIntervalSec = 0.2f;  // свой проход по Cullable
+        private const float RefreshThreshold = 10f;   // meters of separation change
+        private const float Margin = 5f;              // band margin
+        private const float MaxExtra = 120f;          // band widening cap
+        private const float SweepIntervalSec = 0.2f;  // own sweep over Cullable
 
         private static float _nextSweep;
 
@@ -66,25 +65,25 @@ namespace DredgeSplitScreen
         public static bool IsActive => _active;
 
         /// <summary>
-        /// Пока true, префикс на CullingBrain.ProcessCullable подменяет isVisible
-        /// собственным тестом: фрустум первой камеры больше не решает за обоих.
+        /// While true, a prefix on CullingBrain.ProcessCullable replaces isVisible
+        /// with its own test: the first camera's frustum no longer decides for both.
         /// </summary>
         public static bool ForceVisible => _active;
 
-        // --- видимость по двум фрустумам ---------------------------------
+        // --- visibility by two frustums ---------------------------------
         //
-        // Глушить фрустум совсем (isVisible = true для всего) корректно, но
-        // дорого: мир рисуется целиком вокруг обеих лодок, и при двух камерах
-        // это заметно по кадрам. Поэтому тест считается сами, но против ОБЕИХ
-        // камер, а не одной.
+        // Disabling the frustum entirely (isVisible = true for everything) is correct but
+        // expensive: the whole world is drawn around both boats, and with two cameras
+        // that shows in the frame rate. So the test is computed ourselves, but against BOTH
+        // cameras, not one.
         //
-        // Плоскости пересчитываются раз в кадр: ProcessCullable за один проход
-        // QueryAllCullables зовётся столько раз, сколько в сцене Cullable.
+        // The planes are recomputed once per frame: ProcessCullable is called within one
+        // QueryAllCullables pass as many times as there are Cullables in the scene.
 
         private static readonly Plane[] Planes1 = new Plane[6];
         private static readonly Plane[] Planes2 = new Plane[6];
         private static int _planesFrame = -1;
-        // Компилированный доступ: проход идёт по всем Cullable пять раз в секунду.
+        // Compiled access: the sweep goes over all Cullables five times per second.
         private static readonly AccessTools.FieldRef<Cullable, float> Radius =
             AccessTools.FieldRefAccess<Cullable, float>("sphereRadius");
         private static readonly AccessTools.FieldRef<Cullable, Vector3> Offset =
@@ -114,7 +113,7 @@ namespace DredgeSplitScreen
             }
             catch
             {
-                return true;   // при сомнении лучше показать, чем погасить мир
+                return true;   // when in doubt, better to show than to turn off the world
             }
         }
 
@@ -123,7 +122,7 @@ namespace DredgeSplitScreen
         private static readonly AccessTools.FieldRef<CullingBrain, Dictionary<CullingGroupType, float[]>> Bounds =
             AccessTools.FieldRefAccess<CullingBrain, Dictionary<CullingGroupType, float[]>>("boundingDistances");
 
-        /// <summary>Пояс дальности от ближайшей лодки по исходным порогам игры (CoopRules.CullBand).</summary>
+        /// <summary>Distance band from the nearest boat by the game's original thresholds (CoopRules.CullBand).</summary>
         public static int DistanceBand(Cullable cullable, int fallback)
         {
             if (!_active || cullable == null || CoopBoat.Primary == null || CoopBoat.Secondary == null) return fallback;
@@ -171,7 +170,7 @@ namespace DredgeSplitScreen
                 if (group == null) continue;
                 try
                 {
-                    // targetCamera НЕ трогаем — см. комментарий к классу.
+                    // Do NOT touch targetCamera — see the class comment.
                     group.SetDistanceReferencePoint(_anchor.transform);
 
                     if (distances != null && distances.TryGetValue(kv.Key, out var arr) && arr != null)
@@ -189,8 +188,8 @@ namespace DredgeSplitScreen
             WinchCore.Log.Info(
                 $"[SplitScreen] culling: {n} groups re-anchored, frustum test bypassed via ProcessCullable");
 
-            // События CullingGroup приходят только на смену состояния, поэтому
-            // всё, что было погашено до включения, надо пересчитать вручную.
+            // CullingGroup events only arrive on a state change, so
+            // everything turned off before enabling must be recomputed manually.
             Requery("enable");
         }
 
@@ -203,10 +202,10 @@ namespace DredgeSplitScreen
             Vector3 b = CoopBoat.Secondary.transform.position;
             _anchor.transform.position = (a + b) * 0.5f;
 
-            // CullingGroup шлёт события только на смену СВОЕГО состояния, то есть
-            // по фрустуму первой камеры. Объект, вышедший из её поля зрения, но
-            // оставшийся в поле второй, иначе дождался бы пересчёта только при
-            // следующем изменении у первой. Поэтому гоняем свой проход.
+            // CullingGroup sends events only when ITS OWN state changes, i.e.
+            // by the first camera's frustum. An object that left its field of view but
+            // stayed in the second one's would otherwise wait for a recompute until the
+            // next change for the first. So we run our own sweep.
             if (Time.unscaledTime >= _nextSweep)
             {
                 _nextSweep = Time.unscaledTime + SweepIntervalSec;
@@ -270,8 +269,8 @@ namespace DredgeSplitScreen
         }
 
         /// <summary>
-        /// Прогоняет CullingBrain.QueryAllCullables: пересчитывает активность
-        /// всех объектов немедленно, не дожидаясь смены состояния в CullingGroup.
+        /// Runs CullingBrain.QueryAllCullables: recomputes the activity
+        /// of all objects immediately, without waiting for a CullingGroup state change.
         /// </summary>
         private static void Requery(string reason)
         {
@@ -280,7 +279,6 @@ namespace DredgeSplitScreen
                 var brain = GameManager.Instance?.CullingBrain;
                 if (brain == null) return;
                 AccessTools.Method(typeof(CullingBrain), "QueryAllCullables")?.Invoke(brain, null);
-                // reason == null — регулярный проход, его в лог не пишем.
                 if (reason != null)
                     CoopTrace.Note("culling", $"requeried all cullables ({reason})");
             }

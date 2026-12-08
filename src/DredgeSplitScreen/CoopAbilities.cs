@@ -9,36 +9,36 @@ using Object = UnityEngine.Object;
 namespace DredgeSplitScreen
 {
     /// <summary>
-    /// Цель 4: свои умения у каждого игрока.
+    /// Goal 4: separate abilities for each player.
     ///
-    /// Как устроено в игре:
+    /// How the game does it:
     ///   Ability.Awake                -> PlayerAbilityManager.RegisterAbility
     ///   AbilityBarUI.OnCurrentPress* -> PlayerAbilityManager.Activate/DeactivateAbility
     ///   AbilityRadial (LB)           -> GameEvents.OnPlayerAbilitySelected
     ///
-    /// PlayerAbilityManager — синглтон с одним словарём «имя -> Ability», и
-    /// RegisterAbility пропускает уже занятое имя. Фонарь клона поэтому молча
-    /// отбрасывался: под именем «light» уже лежал фонарь первой лодки. А кнопку
-    /// умения и LB читают AbilityBarUI и AbilityRadial из общего GameCanvas —
-    /// только с первого геймпада.
+    /// PlayerAbilityManager is a singleton with a single "name -> Ability" dictionary, and
+    /// RegisterAbility skips a name that's already taken. So the clone's light was silently
+    /// dropped: "light" already held the first boat's light. And the ability
+    /// button and LB are read by AbilityBarUI and AbilityRadial from the shared GameCanvas —
+    /// only from the first gamepad.
     ///
-    /// Что здесь делается:
-    ///   1. Второй PlayerAbilityManager — на НЕАКТИВНОМ объекте: Awake не
-    ///      выполняется, поэтому он не перезаписывает синглтон и не регистрирует
-    ///      повторно консольные команды. Его методы при этом работают — это
-    ///      обычные методы над словарём. GameManager.PlayerAbilities в контексте
-    ///      P2 отдаёт его (Patches.cs), и умения клона, просыпаясь как P2,
-    ///      регистрируются уже в нём.
-    ///   2. Копии AbilityBarUI и AbilityRadial для P2 в том же GameCanvas.
-    ///      Они просыпаются в контексте P2 и создают свои действия из
-    ///      GameManager.Input.Controls — а он в контексте P2 отдаёт набор второго
-    ///      геймпада (Patches.cs). Перепривязка не нужна.
-    ///   3. Раскладка: все игровые Canvas'ы — ScreenSpaceOverlay, к камере не
-    ///      привязаны, поэтому каждая панель сжимается по X в свою половину:
-    ///      панель P1 — x/2, панель P2 — W/2 + x/2.
+    /// What is done here:
+    ///   1. A second PlayerAbilityManager on an INACTIVE object: Awake doesn't
+    ///      run, so it doesn't overwrite the singleton or re-register
+    ///      console commands. Its methods still work — they're
+    ///      plain methods over the dictionary. GameManager.PlayerAbilities in P2's
+    ///      context returns it (Patches.cs), and the clone's abilities, waking as P2,
+    ///      register in it.
+    ///   2. Copies of AbilityBarUI and AbilityRadial for P2 in the same GameCanvas.
+    ///      They wake in P2's context and create their actions from
+    ///      GameManager.Input.Controls — which in P2's context returns the second
+    ///      gamepad's set (Patches.cs). No rebinding needed.
+    ///   3. Layout: all game Canvases are ScreenSpaceOverlay, not tied to a
+    ///      camera, so each panel is squeezed along X into its half:
+    ///      P1's panel — x/2, P2's panel — W/2 + x/2.
     ///
-    /// Выбор умения разводится патчами в Patches.cs: событие выбора
-    /// обрабатывает только тот менеджер, панель и умение, чей игрок его поднял.
+    /// Ability selection is split by patches in Patches.cs: a selection event is
+    /// handled only by the manager, panel and ability of the player who raised it.
     /// </summary>
     [HarmonyPatch]
     internal static class CoopAbilities
@@ -48,9 +48,9 @@ namespace DredgeSplitScreen
 
         private static GameObject _p2ManagerObject;
 
-        /// <summary>Оригиналы панелей — корни владения P1.</summary>
+        /// <summary>Original panels — P1's ownership roots.</summary>
         public static readonly List<GameObject> P1UiRoots = new List<GameObject>();
-        /// <summary>Копии панелей — корни владения P2.</summary>
+        /// <summary>Panel copies — P2's ownership roots.</summary>
         public static readonly List<GameObject> P2UiRoots = new List<GameObject>();
 
         private struct SavedRect
@@ -62,7 +62,7 @@ namespace DredgeSplitScreen
 
         private static readonly List<SavedRect> MovedOriginals = new List<SavedRect>();
 
-        /// <summary>Интерфейс бинокля второго игрока — его отдаёт UIController.SpyglassUI в контексте P2.</summary>
+        /// <summary>The second player's spyglass UI — returned by UIController.SpyglassUI in P2's context.</summary>
         public static SpyglassUI P2Spyglass { get; private set; }
 
         private static readonly AccessTools.FieldRef<PlayerAbilityManager, List<AbilityData>> AbilityDatas =
@@ -71,9 +71,9 @@ namespace DredgeSplitScreen
             AccessTools.FieldRefAccess<PlayerAbilityManager, Dictionary<string, Ability>>("abilityMap");
 
         /// <summary>
-        /// Принимает ли компонент событие выбора умения: только если его
-        /// владелец совпадает с тем, от чьего имени событие поднято. Ничьи
-        /// компоненты (общий UI) принимают всё, как в ванили.
+        /// Whether a component accepts an ability selection event: only if its
+        /// owner matches the player the event was raised as. Unowned
+        /// components (shared UI) accept everything, as in vanilla.
         /// </summary>
         public static bool AcceptsSelection(Component c)
         {
@@ -84,26 +84,26 @@ namespace DredgeSplitScreen
 
         public static int MapCount(PlayerAbilityManager m) => m == null ? -1 : AbilityMap(m)?.Count ?? -1;
 
-        // ----------------------------------------------------------- менеджер
+        // ----------------------------------------------------------- manager
 
-        /// <summary>Звать ДО клонирования, чтобы умения клона легли в него сами.</summary>
+        /// <summary>Call BEFORE cloning so the clone's abilities register in it on their own.</summary>
         public static void CreateManager()
         {
             P1Manager = CoopSingletons.RawAbilities;
             if (P1Manager == null) throw new Exception("no PlayerAbilityManager in GameManager");
 
             _p2ManagerObject = new GameObject("PlayerAbilities_P2");
-            _p2ManagerObject.SetActive(false);   // Awake не нужен — см. комментарий к классу
+            _p2ManagerObject.SetActive(false);   // no Awake — see the class comment
             P2Manager = _p2ManagerObject.AddComponent<PlayerAbilityManager>();
 
             AbilityDatas(P2Manager) = new List<AbilityData>(AbilityDatas(P1Manager) ?? new List<AbilityData>());
             if (AbilityMap(P2Manager) == null) AbilityMap(P2Manager) = new Dictionary<string, Ability>();
 
-            // Выбранное умение — сразу: Ability.Init (Start умений клона) читает
-            // имя выбранного умения у менеджера, и при пустом выборе падал с
-            // NullReferenceException у всех умений P2, не доходя до isInit.
-            // Awake менеджера P2 не выполняется (объект неактивен), поэтому
-            // стартовый выбор — как у P1; дальше P2 выбирает сам в радиальном меню.
+            // Set the selected ability right away: Ability.Init (Start of the clone's abilities)
+            // reads the selected ability's name from the manager and throws
+            // NullReferenceException for every P2 ability if nothing is selected.
+            // P2's manager Awake doesn't run (inactive object), so the initial
+            // selection is P1's; after that P2 picks in the radial menu.
             AccessTools.Field(typeof(PlayerAbilityManager), "currentlySelectedAbilityData")
                 ?.SetValue(P2Manager, P1Manager.CurrentlySelectedAbilityData);
 
@@ -113,8 +113,8 @@ namespace DredgeSplitScreen
         }
 
         /// <summary>
-        /// Страховка: регистрирует в менеджере P2 умения клона, не попавшие туда
-        /// при пробуждении. Возвращает, сколько добавлено.
+        /// Safety net: registers in P2's manager any clone abilities that didn't get there
+        /// on wake. Returns how many were added.
         /// </summary>
         public static int RegisterCloneAbilities(GameObject cloneRoot)
         {
@@ -143,7 +143,7 @@ namespace DredgeSplitScreen
             return added;
         }
 
-        // ------------------------------------------------------------- панели
+        // ------------------------------------------------------------- panels
 
         public static void DuplicateUi()
         {
@@ -155,7 +155,7 @@ namespace DredgeSplitScreen
                 return;
             }
 
-            // Если одна панель лежит внутри другой — копируем только внешнюю.
+            // If one panel is inside the other, copy only the outer one.
             P1UiRoots.Clear();
             P2UiRoots.Clear();
             MovedOriginals.Clear();
@@ -166,8 +166,8 @@ namespace DredgeSplitScreen
             else if (bar.transform.IsChildOf(radial.transform)) originals.Add(radial.gameObject);
             else { originals.Add(bar.gameObject); originals.Add(radial.gameObject); }
 
-            // Интерфейс бинокля — полноэкранное затемнение в общем Canvas. Без
-            // своей копии бинокль одного игрока затемнял обе половины.
+            // The spyglass UI is a full-screen overlay in the shared Canvas. Without
+            // its own copy, one player's spyglass darkens both halves.
             var spyglass = CoopSingletons.RawUi == null ? null : CoopSingletons.RawUi.SpyglassUI;
             if (spyglass != null && !originals.Any(o => spyglass.transform.IsChildOf(o.transform)))
                 originals.Add(spyglass.gameObject);
@@ -182,8 +182,8 @@ namespace DredgeSplitScreen
                 WinchCore.Log.Info($"[SplitScreen] abilities: UI \"{PathOf(original.transform)}\" duplicated for P2");
             }
 
-            // Ссылки за пределы скопированной иерархии Instantiate не переводит:
-            // радиаль-копия указывала бы на полосу-оригинал.
+            // Instantiate doesn't retarget references outside the copied hierarchy:
+            // the radial copy would point to the original bar.
             var barCopy = P2UiRoots.Select(g => g.GetComponentInChildren<AbilityBarUI>(true)).FirstOrDefault(x => x != null);
             var radialCopy = P2UiRoots.Select(g => g.GetComponentInChildren<AbilityRadial>(true)).FirstOrDefault(x => x != null);
             var barField = AccessTools.Field(typeof(AbilityRadial), "abilityBarUI");
@@ -200,8 +200,8 @@ namespace DredgeSplitScreen
         }
 
         /// <summary>
-        /// Копия под неактивным держателем, затем пробуждение в контексте P2 на
-        /// месте оригинала — тот же приём, что у клона лодки.
+        /// Copy under an inactive holder, then wake it in P2's context in the
+        /// original's place — the same trick as for the boat clone.
         /// </summary>
         private static GameObject CloneAsP2(GameObject original)
         {
@@ -225,12 +225,12 @@ namespace DredgeSplitScreen
         }
 
         /// <summary>
-        /// Уложить каждую панель в свою половину экрана.
+        /// Fit each panel into its half of the screen.
         ///
-        /// Растянутые по ширине (якоря X от 0 до 1 — полноэкранное затемнение
-        /// бинокля) делятся якорями: P1 получает 0..0.5, P2 — 0.5..1. Остальные
-        /// (полоса умений, радиаль) сжимаются по X: P1 — x/2, P2 — W/2 + x/2.
-        /// Все игровые Canvas'ы ScreenSpaceOverlay, так что position — в пикселях.
+        /// Width-stretched ones (X anchors 0 to 1 — the full-screen spyglass
+        /// overlay) are split by anchors: P1 gets 0..0.5, P2 — 0.5..1. The rest
+        /// (ability bar, radial) are squeezed along X: P1 — x/2, P2 — W/2 + x/2.
+        /// All game Canvases are ScreenSpaceOverlay, so position is in pixels.
         /// </summary>
         private static void Layout()
         {
@@ -255,7 +255,7 @@ namespace DredgeSplitScreen
             {
                 var rt = root.transform as RectTransform;
                 if (rt == null) continue;
-                // Копия встала на место оригинала до его сдвига: берём исходный X.
+                // The copy took the original's place before it moved: use the original X.
                 if (IsOverlay(root)) ClipToHalf(rt, Seat.P2, half);
                 else if (IsStretched(rt)) rt.anchorMin = new Vector2(0.5f, rt.anchorMin.y);
                 else rt.position = new Vector3(half + rt.position.x * 0.5f, rt.position.y, rt.position.z);
@@ -267,10 +267,10 @@ namespace DredgeSplitScreen
         }
 
         /// <summary>
-        /// Полноэкранный оверлей — бинокль. Его корень маленький, а линзы —
-        /// дочерние картинки своего размера, поэтому ни сжатие корня, ни
-        /// перестановка якорей его не трогают: оверлей P1 оставался на весь
-        /// экран и закрывал половину P2.
+        /// Full-screen overlay — the spyglass. Its root is small, and the lenses are
+        /// child images with their own size, so neither squeezing the root nor
+        /// moving anchors affects it: P1's overlay would stay full
+        /// screen and cover P2's half.
         /// </summary>
         private static bool IsOverlay(GameObject root) =>
             root != null && root.GetComponentInChildren<SpyglassUI>(true) != null;
@@ -285,12 +285,12 @@ namespace DredgeSplitScreen
         private static readonly List<Clip> Clips = new List<Clip>();
 
         /// <summary>
-        /// Обрезать оверлей по своей половине маской, не сжимая.
+        /// Clip the overlay to its half with a mask, without squeezing.
         ///
-        /// У бинокля две линзы во весь экран, каждая уже стоит по центру своей
-        /// половины: левая с прицельной сеткой, правая без. Обрезка даёт P1
-        /// левую линзу с сеткой ровно по центру его половины. Копию P2 сначала
-        /// сдвигаем на полэкрана вправо — ему достаётся та же линза с сеткой.
+        /// The spyglass has two full-screen lenses, each already centered in its
+        /// half: the left one with a crosshair, the right one without. Clipping gives P1
+        /// the left lens with the crosshair exactly centered in their half. P2's copy is first
+        /// shifted half a screen to the right — so P2 gets the same lens with the crosshair.
         /// </summary>
         private static void ClipToHalf(RectTransform rt, Seat seat, float shiftPx)
         {
@@ -330,20 +330,20 @@ namespace DredgeSplitScreen
         private static bool IsStretched(RectTransform rt)
         {
             if (rt == null) return false;
-            // P1 уже мог быть поделен — тогда anchorMax.x == 0.5 при anchorMin.x == 0.
+            // P1 may already be split — then anchorMax.x == 0.5 with anchorMin.x == 0.
             return Mathf.Approximately(rt.anchorMin.x, 0f) &&
                    (Mathf.Approximately(rt.anchorMax.x, 1f) || Mathf.Approximately(rt.anchorMax.x, 0.5f)) ||
                    Mathf.Approximately(rt.anchorMin.x, 0.5f) && Mathf.Approximately(rt.anchorMax.x, 1f);
         }
 
         /// <summary>
-        /// Полоса умений P2 появлялась только после того, как P1 открывал
-        /// инвентарь. Открытие инвентаря выключает и снова включает общий
-        /// контейнер HUD, полоса проходит OnDisable/OnEnable и в OnEnable
-        /// подхватывает выбранное умение. При пробуждении копии выбора у
-        /// менеджера P2 ещё нет — он появляется позже, из Start радиали.
-        /// Поэтому повторяем ровно то, что делает инвентарь: выключить и
-        /// включить полосу P2, когда выбор уже есть.
+        /// The bar picks up the selected ability only in OnEnable (opening the
+        /// inventory toggles the shared HUD container off and on, which is
+        /// why P2's bar used to appear only after P1 opened the inventory).
+        /// When the copy wakes, P2's manager has no selection yet — it appears
+        /// later, from the radial's Start.
+        /// So repeat exactly what the inventory does: turn P2's bar off and
+        /// on once the selection exists.
         /// </summary>
         public static void InitP2Bar()
         {
@@ -354,7 +354,7 @@ namespace DredgeSplitScreen
             {
                 using (CoopContext.As(Seat.P2))
                 {
-                    // Слой P2 свой (BASE) — полоса покажется по нему же.
+                    // P2 has its own layer (BASE) — the bar is shown according to it.
                     var layer = GameManager.Instance.Input.GetActiveActionLayer();
                     AccessTools.Method(typeof(AbilityBarUI), "OnInputActionLayerChanged")?.Invoke(bar, new object[] { layer });
                     var go = bar.gameObject;
@@ -409,18 +409,18 @@ namespace DredgeSplitScreen
             return string.Join("/", parts.ToArray());
         }
 
-        // ------------------------------------------------ дым трубы «ускорения»
+        // ------------------------------------------------ boost chimney smoke
 
         private static readonly AccessTools.FieldRef<BoostAbility, ParticleSystem.EmissionModule> ChimneyEmission =
             AccessTools.FieldRefAccess<BoostAbility, ParticleSystem.EmissionModule>("chimneyEmission");
 
         /// <summary>
-        /// «Ускорение» запоминает дым трубы через GameManager.Player — то есть лодку
-        /// того, в чьём контексте пришло событие смены модели. У лодки P1 оно могло
-        /// схватить трубу лодки P2: дым ускорения P1 шёл из трубы P2, а после
-        /// разборки коопа (гибель, выход) Update падал каждый кадр на трубе
-        /// удалённой лодки (игровой тест 2026-12-07, экран гибели). Труба — всегда
-        /// лодки владельца способности.
+        /// Boost caches the chimney smoke via GameManager.Player — i.e. the boat of
+        /// whichever player's context the model-change event came in. P1's boost could
+        /// grab P2's chimney: P1's boost smoke came out of P2's chimney, and after
+        /// co-op teardown (death, exit) Update threw every frame on the destroyed
+        /// boat's chimney. The chimney must always be
+        /// that of the ability owner's boat.
         /// </summary>
         [HarmonyPostfix, HarmonyPatch(typeof(BoostAbility), "OnBoatModelChanged")]
         private static void BoostChimneyPostfix(BoostAbility __instance)

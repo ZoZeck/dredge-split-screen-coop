@@ -10,26 +10,26 @@ using Object = UnityEngine.Object;
 namespace DredgeSplitScreen
 {
     /// <summary>
-    /// Свой EventSystem у каждого игрока — навигация по интерфейсу.
+    /// Each player has their own EventSystem for UI navigation.
     ///
-    /// Сетка инвентаря и прочие окна ходят по выбранному объекту EventSystem
-    /// (GridCell.OnSelectUpdate -> SetSelectedGameObject), а ввод в него подаёт
-    /// InControlInputModule. Игра не задаёт модулю ни устройство, ни действия —
-    /// он читает InputManager.ActiveDevice, последний геймпад, которым что-то
-    /// нажали. P2 трогал стик — его геймпад становился активным и вёл курсор в
-    /// инвентаре P1.
+    /// The inventory grid and other windows move via the EventSystem's selected
+    /// object (GridCell.OnSelectUpdate -> SetSelectedGameObject), fed by
+    /// InControlInputModule. The game gives the module no device or actions:
+    /// it reads InputManager.ActiveDevice, the last gamepad that pressed anything.
+    /// So P2 touching the stick made their gamepad active and moved the cursor
+    /// in P1's inventory.
     ///
-    /// Что делается:
-    ///   * у каждого модуля свой набор действий навигации (CoopUiActions),
-    ///     привязанный к устройствам своего игрока: P1 — клавиатура и все
-    ///     геймпады, кроме второго; P2 — только второй геймпад;
-    ///   * второй EventSystem со своим модулем — на объекте под UIController_P2,
-    ///     то есть во владении P2;
-    ///   * EventSystem.current подменяется по местам (CoopFields): код интерфейса
-    ///     P2 видит свой EventSystem и свой выбранный объект;
-    ///   * EventSystem.Update выполняется от имени владельца (патч ниже), так что
-    ///     второй EventSystem в свой Update сам становится текущим и обрабатывает
-    ///     ввод; первый работает как в ванили.
+    /// What is done:
+    ///   * each module gets its own navigation action set (CoopUiActions),
+    ///     bound to its player's devices: P1 = keyboard and all gamepads
+    ///     except the second; P2 = only the second gamepad;
+    ///   * a second EventSystem with its own module, on an object under
+    ///     UIController_P2, i.e. owned by P2;
+    ///   * EventSystem.current is swapped per seat (CoopFields): P2's UI code
+    ///     sees its own EventSystem and its own selected object;
+    ///   * EventSystem.Update runs on behalf of its owner (patch below), so the
+    ///     second EventSystem becomes current in its own Update and handles
+    ///     input; the first works as in vanilla.
     /// </summary>
     internal static class CoopEventSystems
     {
@@ -50,12 +50,12 @@ namespace DredgeSplitScreen
 
             PatchOnce();
 
-            // P1: всё, кроме второго геймпада, плюс клавиатура
+            // P1: everything except the second gamepad, plus keyboard
             _a1 = new CoopUiActions(keyboard: true);
             if (CoopInput.Player2Device != null) _a1.ExcludeDevices.Add(CoopInput.Player2Device);
             Apply(_m1, _a1);
 
-            // P2: только второй геймпад
+            // P2: only the second gamepad
             _a2 = new CoopUiActions(keyboard: false);
             if (CoopInput.Player2Device != null) { _a2.IncludeDevices.Clear(); _a2.IncludeDevices.Add(CoopInput.Player2Device); }
 
@@ -69,14 +69,14 @@ namespace DredgeSplitScreen
             m2.analogMoveThreshold = _m1.analogMoveThreshold;
             m2.moveRepeatFirstDuration = _m1.moveRepeatFirstDuration;
             m2.moveRepeatDelayDuration = _m1.moveRepeatDelayDuration;
-            m2.allowMouseInput = false;      // мышь — у первого игрока
+            m2.allowMouseInput = false;      // the mouse belongs to the first player
             m2.allowTouchInput = false;
             m2.focusOnMouseHover = false;
             m2.forceModuleActive = true;
             Apply(m2, _a2);
             _p2Object.SetActive(true);
 
-            // EventSystem.current — по местам
+            // EventSystem.current is per seat
             CoopFields.AddSlot("EventSystem.current",
                 () => EventSystem.current,
                 v => { if (v is EventSystem es && es != null && es.isActiveAndEnabled) EventSystem.current = es; },
@@ -101,7 +101,7 @@ namespace DredgeSplitScreen
             _a1 = null; _a2 = null; _m1 = null; _p2Object = null; P1 = null; P2 = null;
         }
 
-        // ------------------------------------------------------------ патч
+        // ------------------------------------------------------------ patch
 
         private static void PatchOnce()
         {
@@ -115,12 +115,10 @@ namespace DredgeSplitScreen
         }
 
         /// <summary>
-        /// Общий интерфейс (меню паузы) листает только тот, кто его открыл
-        /// (замечание владельца 2026-12-07: второй геймпад тоже ходил по меню паузы
-        /// P1 — вторая рамка выбора и вторая подсказка; а пока паузу держал P2,
-        /// меню слушало и геймпад P1). Пока фокус у P2, система событий P1 (она
-        /// ведёт общий интерфейс) слушает геймпад P2; пока игра на паузе, своя
-        /// система событий P2 не работает.
+        /// Shared UI (the pause menu) is navigated only by whoever opened it
+        /// (reported by the project owner (2026-12-07)). While P2 has focus, P1's
+        /// event system (which drives the shared UI) listens to P2's gamepad;
+        /// while the game is paused, P2's own event system doesn't run.
         /// </summary>
         public static void OnFocusChanged()
         {
@@ -132,7 +130,7 @@ namespace DredgeSplitScreen
         {
             if (!ReferenceEquals(es, P2)) return false;
             var gm = GameManager.Instance;
-            // экран настроек общий и без паузы — как на паузе (CoopPause.SettingsShown)
+            // the settings screen is shared and unpaused, treat it as paused (CoopPause.SettingsShown)
             return !CoopRules.OwnEventSystemRuns(1, gm != null && (gm.IsPaused || CoopPause.SettingsShown), CoopInput.P2HasFocus);
         }
 
@@ -145,11 +143,10 @@ namespace DredgeSplitScreen
 
         private static void UpdatePrefixScope(EventSystem __instance)
         {
-            // Система событий каждого игрока — явно от его имени. Раньше у P1 область
-            // была неявной: окна, открытые кнопками интерфейса P1 (карта, журнал…),
-            // поднимали «ничьи» события, они доходили до P2 — у P2 пропадал интерфейс
-            // и запирался ввод, пока окно P1 открыто (найдено автотестом 2026-12-06).
-            // Общий интерфейс, отданный P2 (пауза), листает P2 — тогда от его имени.
+            // Each player's event system runs explicitly on their behalf. Otherwise
+            // windows opened by P1's UI buttons (map, journal...) raise unowned
+            // events that reach P2, hiding P2's UI and locking their input.
+            // Shared UI handed to P2 (pause) is driven by P2, so on P2's behalf.
             Seat? seat = null;
             if (CoopBoat.IsActive)
             {
@@ -167,10 +164,10 @@ namespace DredgeSplitScreen
     }
 
     /// <summary>
-    /// Действия навигации по интерфейсу для одного игрока: крестовина и левый
-    /// стик геймпада, для P1 ещё стрелки и WASD; подтвердить — A / Enter,
-    /// отмена — B / Escape. Устройства игрока задаются IncludeDevices /
-    /// ExcludeDevices набора.
+    /// UI navigation actions for one player: gamepad d-pad and left stick, plus
+    /// arrows and WASD for P1; submit is A / Enter, cancel is B / Escape.
+    /// The player's devices are set via the set's IncludeDevices /
+    /// ExcludeDevices.
     /// </summary>
     internal class CoopUiActions : PlayerActionSet
     {

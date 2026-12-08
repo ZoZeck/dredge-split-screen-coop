@@ -4,23 +4,19 @@ using Winch.Core;
 namespace DredgeSplitScreen
 {
     /// <summary>
-    /// Охрана синглтонов GameManager прямой записью в поля.
+    /// Guards GameManager singletons by writing their fields directly.
     ///
-    /// Почему не префикс на сеттер. Player.Awake и PlayerCamera.OnEnable клона
-    /// пишут себя в GameManager.Player / PlayerCamera, а префиксы на
-    /// set_Player / set_PlayerCamera не сработали НИ РАЗУ — ни одной строки
-    /// «blocked» за все запуски. Сеттер авто-свойства — две инструкции IL, и Mono
-    /// встроил его в вызывающий метод мимо патча. Самопроверка этапа 3 это
-    /// подтвердила: в контексте P1 GameManager.Player отдавал вторую лодку.
+    /// Why not a setter prefix. The clone's Player.Awake and PlayerCamera.OnEnable
+    /// write themselves into GameManager.Player / PlayerCamera, yet prefixes on
+    /// set_Player / set_PlayerCamera NEVER fired: not one "blocked" line across
+    /// all runs. An auto-property setter is two IL instructions, and Mono inlined
+    /// it into the caller, bypassing the patch. The context self-check confirmed
+    /// it: in P1's context GameManager.Player returned the second boat.
     ///
-    /// Следствия захвата, которые успели проявиться: камера первого игрока вела
-    /// себя странно, а игровое время считалось по второй лодке — TimeController
-    /// спрашивает GameManager.Player.Controller.IsMoving.
-    ///
-    /// Геттеры, в отличие от сеттеров, перехватываются: самопроверка показала
-    /// 26 из 26 подмен из игрового кода. Поэтому чтение — через префиксы на
-    /// геттерах (Patches.cs), а запись охраняется здесь: после клонирования и
-    /// каждый кадр, пока co-op активен, поля возвращаются первому игроку.
+    /// Getters, unlike setters, do get intercepted: the self-check showed 26 of 26
+    /// substitutions from game code. So reads go through getter prefixes
+    /// (Patches.cs), and writes are guarded here: after cloning and every frame
+    /// while co-op is active, the fields are returned to the first player.
     /// </summary>
     internal static class CoopSingletons
     {
@@ -31,9 +27,9 @@ namespace DredgeSplitScreen
         private static readonly AccessTools.FieldRef<GameManager, PlayerAbilityManager> AbilitiesField =
             AccessTools.FieldRefAccess<GameManager, PlayerAbilityManager>("<PlayerAbilities>k__BackingField");
 
-        // Что должно лежать в синглтонах. Живёт дольше co-op: после Teardown
-        // ещё пару кадров досматриваем, не затёр ли уничтожаемый клон поля
-        // своим OnDisable.
+        // What the singletons should hold. Outlives co-op: after Teardown we keep
+        // watching for a couple of frames in case the clone being destroyed
+        // overwrites the fields in its OnDisable.
         private static Player _player;
         private static PlayerCamera _camera;
         private static PlayerAbilityManager _abilities;
@@ -41,7 +37,7 @@ namespace DredgeSplitScreen
 
         public static int Corrections { get; private set; }
 
-        /// <summary>Сырые значения полей — в обход контекстных геттеров.</summary>
+        /// <summary>Raw field values, bypassing the context-aware getters.</summary>
         public static Player RawPlayer => PlayerField(GameManager.Instance);
         public static PlayerCamera RawCamera => CameraField(GameManager.Instance);
         public static PlayerAbilityManager RawAbilities => AbilitiesField(GameManager.Instance);
@@ -49,14 +45,14 @@ namespace DredgeSplitScreen
         private static readonly AccessTools.FieldRef<GameManager, UIController> UiField =
             AccessTools.FieldRefAccess<GameManager, UIController>("<UI>k__BackingField");
 
-        /// <summary>UIController, лежащий в поле прямо сейчас (у текущего места).</summary>
+        /// <summary>UIController currently in the field (for the current seat).</summary>
         public static UIController RawUi => UiField(GameManager.Instance);
 
-        /// <summary>UIController первого игрока — в обход подмены по местам.</summary>
+        /// <summary>The first player's UIController, bypassing per-seat swapping.</summary>
         public static UIController RawUiP1 =>
             CoopFields.Active && CoopFields.ValueFor("UI", Seat.P1) is UIController u ? u : RawUi;
 
-        /// <summary>Запомнить значения первого игрока. Звать ДО клонирования.</summary>
+        /// <summary>Remember the first player's values. Call BEFORE cloning.</summary>
         public static void Capture()
         {
             var gm = GameManager.Instance;
@@ -67,7 +63,7 @@ namespace DredgeSplitScreen
             _guardUntilFrame = int.MaxValue;
         }
 
-        /// <summary>После выключения co-op охранять ещё несколько кадров.</summary>
+        /// <summary>Keep guarding for a few more frames after co-op is turned off.</summary>
         public static void ReleaseAfter(int frames)
         {
             _guardUntilFrame = UnityEngine.Time.frameCount + frames;
@@ -75,7 +71,7 @@ namespace DredgeSplitScreen
 
         public static void Tick() => Enforce(null);
 
-        /// <summary>Вернуть поля первому игроку. reason != null — писать в лог даже без правок.</summary>
+        /// <summary>Return the fields to the first player. reason != null: log even if nothing was fixed.</summary>
         public static void Enforce(string reason)
         {
             if (_guardUntilFrame < 0) return;
@@ -89,7 +85,7 @@ namespace DredgeSplitScreen
             var gm = GameManager.Instance;
             if (gm == null) return;
 
-            // Поля законно держат значения P2, пока подменены под место P2.
+            // The fields legitimately hold P2's values while swapped in for P2's seat.
             if (CoopFields.Active && CoopFields.Applied != Seat.P1) return;
 
             int fixedNow = 0;

@@ -5,15 +5,15 @@ using UnityEngine.Rendering;
 namespace DredgeSplitScreen
 {
     /// <summary>
-    /// Светящиеся «лорные» камни (решение владельца 2026-12-06: рядом — у
-    /// обоих, порознь — у каждого своё).
+    /// Glowing "lore" rocks (project owner's decision, 2026-12-06: near — for
+    /// both, apart — each their own).
     ///
-    /// В игре LoreRockManager.Update включает свечение (общий материал,
-    /// _GlowStrength), когда паника игрока ниже порога, и плавно его наращивает.
-    /// Смотрел он только на P1. Здесь сила свечения считается для каждого
-    /// игрока по его панике, а если лодки рядом (CoopWorldEvents.NearDistance) —
-    /// камни светятся у обоих, если должны светиться хотя бы у одного. Перед
-    /// отрисовкой каждой половины материалу ставится сила её игрока.
+    /// In the game LoreRockManager.Update turns on the glow (a shared material,
+    /// _GlowStrength) when the player's panic is below the threshold, and ramps it up smoothly.
+    /// It looked only at P1. Here the glow strength is computed for each
+    /// player from their own panic, and if the boats are near (CoopWorldEvents.NearDistance),
+    /// the rocks glow for both if they should glow for at least one. Before
+    /// each half is rendered, the material gets that half's player's strength.
     /// </summary>
     [HarmonyPatch]
     internal static class CoopLoreRocks

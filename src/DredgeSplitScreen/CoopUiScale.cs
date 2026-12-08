@@ -6,16 +6,16 @@ using UnityEngine;
 namespace DredgeSplitScreen
 {
     /// <summary>
-    /// Поправки на масштаб половин (CoopUi.HalfScale): игра считает размеры
-    /// интерфейса по масштабу всего холста, а половины ещё уменьшены.
+    /// Corrections for the half scale (CoopUi.HalfScale): the game computes UI
+    /// sizes from the whole canvas scale, but the halves are scaled down further.
     /// </summary>
     internal static class CoopUiScale
     {
         /// <summary>
-        /// Размер клетки в экранных единицах. По нему курсор встаёт в центр
-        /// клетки и предмет в руке смещается на полклетки (GridCell.OnSelected,
-        /// GridManager.AddItemOfTypeToCursor) — без поправки рамка выбора и
-        /// предмет уезжали мимо клеток.
+        /// Cell size in screen units. It is used to put the cursor in the cell center
+        /// and to offset the held item by half a cell (GridCell.OnSelected,
+        /// GridManager.AddItemOfTypeToCursor); without the correction the selection frame and
+        /// the item would drift off the cells.
         /// </summary>
         [HarmonyPatch(typeof(GridManager), "get_ScaledCellSize")]
         private static class CellSize
@@ -24,10 +24,10 @@ namespace DredgeSplitScreen
         }
 
         /// <summary>
-        /// Уголки выбора (UIFocusObject) живут на отдельном холсте «Canvas»,
-        /// который не уменьшен, и берут размер кнопки в её собственных
-        /// единицах — на половине они выходили в 1/масштаб раз больше кнопки.
-        /// Подгоняем размер и центр по реальным мировым углам цели.
+        /// The selection corners (UIFocusObject) live on a separate "Canvas" canvas
+        /// that is not scaled down, and take the button size in the button's own
+        /// units, so in a half they would come out 1/scale times larger than the button.
+        /// Fit the size and center to the target's actual world corners.
         /// </summary>
         [HarmonyPatch(typeof(UIFocusObject), "Update")]
         private static class Focus
@@ -55,15 +55,15 @@ namespace DredgeSplitScreen
             }
         }
 
-        // ------------------------------------------------ панель долга у причала
+        // ------------------------------------------------ debt panel at the dock
 
         private static readonly List<KeyValuePair<RectTransform, Vector2>> Moved = new List<KeyValuePair<RectTransform, Vector2>>();
 
         /// <summary>
-        /// Панель прогресса причала («Долг за корабль») привязана к центру со
-        /// сдвигом вверх. В уменьшенной половине сдвиг тоже уменьшался, и панель
-        /// опускалась на кнопки причала. Делим сдвиг на масштаб — панель стоит
-        /// на том же расстоянии от верха экрана, что и в обычной игре.
+        /// The dock progress panel ("Ship debt") is anchored to the center with an
+        /// upward offset. In a scaled-down half the offset shrinks too, and the panel
+        /// drops onto the dock buttons. Divide the offset by the scale so the panel sits
+        /// at the same distance from the top of the screen as in the normal game.
         /// </summary>
         public static void Layout(Transform canvas)
         {

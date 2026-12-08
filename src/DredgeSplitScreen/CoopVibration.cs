@@ -10,16 +10,16 @@ using Winch.Core;
 namespace DredgeSplitScreen
 {
     /// <summary>
-    /// Вибрация — только на геймпад того, с кем это случилось (замечание владельца 2026-12-08:
-    /// «геймпад P1 вибрирует от действий P2 и наоборот, вибрации складываются»).
+    /// Vibration goes only to the gamepad of the player it happened to (reported by the project owner, 2026-12-08:
+    /// "P1's gamepad vibrates from P2's actions and vice versa, vibrations add up").
     ///
-    /// В игре VibrationManager один, и вибрирует он InputManager.ActiveDevice — геймпад,
-    /// которым пользовались последним. В коопе:
-    ///   * у P2 свой VibrationManager (поле GameManager._vibrationManager подменяется по
-    ///     местам, как PlayerStats): код игры от имени P2 вибрирует через него, и текущая
-    ///     «перекрывающая» вибрация у каждого своя — вибрации игроков не мешают друг другу;
-    ///   * в VibrationManager.DoVibrate вызов ActiveDevice заменён на геймпад владельца
-    ///     этого менеджера (P1 — первый геймпад, P2 — второй). Без коопа — как в игре.
+    /// The game has one VibrationManager, and it vibrates InputManager.ActiveDevice — the gamepad
+    /// used last. In co-op:
+    ///   * P2 has its own VibrationManager (the GameManager._vibrationManager field is swapped per
+    ///     seat, like PlayerStats): game code running as P2 vibrates through it, and the current
+    ///     "overriding" vibration is per player — the players' vibrations don't interfere;
+    ///   * in VibrationManager.DoVibrate the ActiveDevice call is replaced with the gamepad of the owner
+    ///     of that manager (P1 — first gamepad, P2 — second). Without co-op — as in the game.
     /// </summary>
     internal static class CoopVibration
     {
@@ -43,7 +43,7 @@ namespace DredgeSplitScreen
             _object = null; P2 = null;
         }
 
-        /// <summary>Геймпад для вибрации менеджера: P2 — второй, P1 — первый; без коопа — как в игре.</summary>
+        /// <summary>Gamepad for the manager's vibration: P2 — second, P1 — first; without co-op — as in the game.</summary>
         public static InputDevice DeviceFor(VibrationManager manager)
         {
             if (!CoopInput.IsReady) return InputManager.ActiveDevice;
@@ -53,7 +53,7 @@ namespace DredgeSplitScreen
 
         public static int Patched { get; private set; }
 
-        /// <summary>DoVibrate — async: правится MoveNext его конечного автомата.</summary>
+        /// <summary>DoVibrate is async: the MoveNext of its state machine is patched.</summary>
         public static void Install(Harmony harmony)
         {
             var sm = typeof(VibrationManager).GetNestedTypes(BindingFlags.NonPublic | BindingFlags.Public)

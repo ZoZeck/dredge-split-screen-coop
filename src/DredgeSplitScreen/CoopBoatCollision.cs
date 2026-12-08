@@ -4,15 +4,15 @@ using Winch.Core;
 namespace DredgeSplitScreen
 {
     /// <summary>
-    /// Лодки сталкиваются друг с другом (замечание владельца 2026-12-06).
+    /// Boats collide with each other (reported by the project owner (2026-12-06)).
     ///
-    /// В матрице физики игры слой Player не сталкивается сам с собой — в
-    /// одиночной игре лодка одна. Обе лодки на этом слое, поэтому проходили
-    /// друг сквозь друга. На время коопа столкновение Player–Player включается
-    /// (других коллайдеров на этом слое в мире нет — проверено командой
-    /// автотеста boatcolliders). Урон обеим даёт сама игра: PlayerCollider каждой
-    /// лодки получает OnCollisionEnter и записывает повреждение в трюм своей
-    /// лодки (CoopHits/владельцы), с её же неуязвимостью после удара.
+    /// In the game's physics matrix the Player layer doesn't collide with itself:
+    /// single-player has only one boat. Both boats are on this layer, so they
+    /// passed through each other. During co-op Player-Player collision is enabled
+    /// (there are no other colliders on this layer in the world, checked with the
+    /// boatcolliders autotest command). The game itself damages both: each boat's
+    /// PlayerCollider gets OnCollisionEnter and writes the damage into its own
+    /// boat's hold (CoopHits/owners), with that boat's own post-hit invulnerability.
     /// </summary>
     internal static class CoopBoatCollision
     {
@@ -31,9 +31,9 @@ namespace DredgeSplitScreen
         private static bool _pairIgnored;
 
         /// <summary>
-        /// Каждый кадр: пока хотя бы одна лодка у причала или причаливает, лодки
-        /// друг с другом не сталкиваются — места у причалов стоят в 4–5 м, и
-        /// пришвартованные лодки задевали бы друг друга (и получали урон).
+        /// Every frame: while at least one boat is docked or docking, the boats
+        /// don't collide with each other: dock slots are 4-5 m apart, and moored
+        /// boats would hit each other (and take damage).
         /// </summary>
         public static void Tick()
         {

@@ -6,17 +6,17 @@ using Object = UnityEngine.Object;
 namespace DredgeSplitScreen
 {
     /// <summary>
-    /// Рамка выбора кнопки (уголки, UIFocusObject) — своя у каждого игрока.
+    /// Button selection frame (the corners, UIFocusObject) — one per player.
     ///
-    /// В игре одна рамка на холсте «Canvas»; кнопки (UISelectable.OnSelect /
-    /// OnSubmit / OnDeselect…) двигают ту, что записана в
-    /// GameManager.UIFocusObject. Два игрока на разных причалах перетягивали её
-    /// друг у друга, а подсказки кнопок (TooltipUI.get_Cursor) цеплялись к ней же.
+    /// The game has a single frame on the "Canvas" canvas; buttons (UISelectable.OnSelect /
+    /// OnSubmit / OnDeselect…) move the one stored in
+    /// GameManager.UIFocusObject. Two players at different docks pulled it
+    /// back and forth, and button tooltips (TooltipUI.get_Cursor) attached to it too.
     ///
-    /// У P2 своя копия рамки, а поле GameManager.UIFocusObject подменяется по
-    /// местам (CoopFields): кнопки P2 работают от имени P2 (их EventSystem
-    /// выполняется от его имени) и двигают его рамку. Размер рамки в половине
-    /// поправлен в CoopUiScale (по экранным углам цели) — для любой копии.
+    /// P2 has its own copy of the frame, and the GameManager.UIFocusObject field is
+    /// swapped per seat (CoopFields): P2's buttons act as P2 (their EventSystem
+    /// runs as P2) and move P2's frame. The frame size within a half is
+    /// corrected in CoopUiScale (from the target's screen corners) — for any copy.
     /// </summary>
     internal static class CoopFocus
     {
@@ -32,7 +32,7 @@ namespace DredgeSplitScreen
                 if (P1 == null) { WinchCore.Log.Warn("[SplitScreen] focus: no UIFocusObject"); return; }
 
                 var copy = Object.Instantiate(P1.gameObject, P1.transform.parent, false);
-                copy.SetActive(false);                // проснётся ниже, от имени P2
+                copy.SetActive(false);                // woken up below, as P2
                 copy.name = P1.gameObject.name + "_P2";
                 P2 = copy.GetComponent<UIFocusObject>();
 

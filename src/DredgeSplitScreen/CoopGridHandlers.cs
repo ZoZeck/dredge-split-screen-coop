@@ -4,9 +4,9 @@ using HarmonyLib;
 namespace DredgeSplitScreen
 {
     /// <summary>
-    /// Режим действий сетки создаётся от имени владельца GridManager: обработчик
-    /// подписывается на события при создании, и шина событий запоминает его
-    /// владельцем текущее место (CoopEvents.AddPrefix).
+    /// The grid action handler is created on behalf of the GridManager's owner: the handler
+    /// subscribes to events on creation, and the event bus records the current seat
+    /// as its owner (CoopEvents.AddPrefix).
     /// </summary>
     [HarmonyPatch(typeof(GridManager), "AddGridActionHandler")]
     internal static class CoopGridHandlers

@@ -9,17 +9,17 @@ using Object = UnityEngine.Object;
 namespace DredgeSplitScreen
 {
     /// <summary>
-    /// Игра одному в кооп-сохранении (решение владельца 2026-12-07): после
-    /// «Загрузить» — «Один: лодка 1» или «Один: лодка 2».
+    /// Playing alone in a co-op save (project owner's decision, 2026-12-07): after
+    /// "Load" — "Solo: boat 1" or "Solo: boat 2".
     ///
-    ///   • Экран целый, кооп не включается.
-    ///   • Лодка 2: после загрузки её данные (трюм, трал, снаряжение, корпус,
-    ///     цвета, причал) ставятся в SaveData вместо лодки 1, лодка 1
-    ///     откладывается; при записи файла — наоборот (в основной файл лодка 1,
-    ///     в файл лодки 2 — её текущие данные), затем снова лодка 2.
-    ///   • Лодка напарника стоит у своего причала пришвартованной: неподвижная
-    ///     копия модели корпуса её уровня, в её цветах.
-    ///   • Сохранение — как в обычной игре: своя лодка у причала (CoopSaveRules).
+    ///   • Full screen, co-op doesn't turn on.
+    ///   • Boat 2: after loading, its data (hold, trawl, equipment, hull,
+    ///     colours, dock) are put into SaveData in place of boat 1, boat 1 is
+    ///     set aside; when writing the file — the reverse (boat 1 into the main file,
+    ///     boat 2's current data into the boat 2 file), then boat 2 again.
+    ///   • The partner's boat is moored at its own dock: a static
+    ///     copy of the hull model of its tier, in its colours.
+    ///   • Saving works as in a normal game: your own boat at the dock (CoopSaveRules).
     /// </summary>
     [HarmonyPatch]
     internal static class CoopSolo
@@ -62,7 +62,7 @@ namespace DredgeSplitScreen
             return __exception;
         }
 
-        // ------------------------------------------------------------ пришвартованная лодка
+        // ------------------------------------------------------------ moored boat
 
         private static bool _parkTried;
 
@@ -80,7 +80,7 @@ namespace DredgeSplitScreen
         {
             CoopBoatData.Boat other = IsSoloP2 ? CoopBoatData.Parked1 : CoopBoatData.PeekBoat2(CoopSaves.ActiveSlot());
             if (other == null || other.DockId == null) { WinchCore.Log.Info("[SplitScreen] solo: no partner boat to park (never played together)"); return; }
-            DockPOI poi = Object.FindObjectsOfType<DockPOI>(true).FirstOrDefault(d => d.dock != null && d.dock.Data != null && d.dock.Data.Id == other.DockId);   // и выключенные: дальний причал выключен отсечением (как в замечании 41)
+            DockPOI poi = Object.FindObjectsOfType<DockPOI>(true).FirstOrDefault(d => d.dock != null && d.dock.Data != null && d.dock.Data.Id == other.DockId);   // inactive ones too: a distant dock is disabled by culling
             if (poi == null || poi.dockSlots == null || poi.dockSlots.Length == 0) { WinchCore.Log.Warn($"[SplitScreen] solo: partner dock {other.DockId} not found"); return; }
             var slotT = poi.dockSlots[Mathf.Clamp(other.DockSlot, 0, poi.dockSlots.Length - 1)];
 
@@ -94,7 +94,7 @@ namespace DredgeSplitScreen
             copy.transform.localPosition = model.localPosition;
             copy.transform.localRotation = model.localRotation;
             copy.SetActive(true);
-            // Только модель: без скриптов, коллайдеров и света.
+            // Model only: no scripts, colliders or lights.
             foreach (var c in copy.GetComponentsInChildren<Component>(true).Reverse())
             {
                 if (c == null || c is Transform || c is MeshFilter || c is MeshRenderer || c is SkinnedMeshRenderer) continue;
@@ -106,7 +106,7 @@ namespace DredgeSplitScreen
             WinchCore.Log.Info($"[SplitScreen] solo: partner boat parked at {other.DockId} slot {other.DockSlot} (tier {tier})");
         }
 
-        /// <summary>Цвета пришвартованной лодки — её собственные (палитра игры, «_Hull_Color» и «_Roof_Color»).</summary>
+        /// <summary>The moored boat's own colours (the game's palette, "_Hull_Color" and "_Roof_Color").</summary>
         private static void Colour(Player me, Transform srcModel, Transform copy, CoopBoatData.Boat other)
         {
             var cust = me.GetComponentInChildren<PlayerColorCustomizer>(true);

@@ -12,11 +12,10 @@ using Object = UnityEngine.Object;
 namespace DredgeSplitScreen
 {
     /// <summary>
-    /// Дамп интерфейса в Logs/ui-dump.txt — то, чего не видно в дампе сборки:
-    /// живая иерархия Canvas'ов, где висят UIController и прочие синглтоны
-    /// интерфейса, настройки масштабирования, эффекты постобработки (Volume)
-    /// и камеры URP, полноэкранные картинки, состояние полос умений.
-    /// Нужен для этапа 5 — дублирования GameCanvas под второго игрока.
+    /// UI dump to Logs/ui-dump.txt — what the build dump doesn't show:
+    /// the live Canvas hierarchy, where UIController and the other UI singletons
+    /// live, scaling settings, post-processing effects (Volume)
+    /// and URP cameras, full-screen graphics, ability bar state.
     /// </summary>
     internal static class UiDump
     {
@@ -127,8 +126,8 @@ namespace DredgeSplitScreen
             if (vt == null) sb.AppendLine("  Volume type not found");
             else
             {
-                // Resources.FindObjectsOfTypeAll видит и скрытые объекты — например,
-                // эффекты, которые CinemachineVolumeSettings создаёт под камерой.
+                // Resources.FindObjectsOfTypeAll also sees hidden objects — e.g.
+                // the effects CinemachineVolumeSettings creates under the camera.
                 foreach (var v in Resources.FindObjectsOfTypeAll(vt).OfType<Component>().Where(x => x.gameObject.scene.IsValid()))
                 {
                     object Get(string n) { try { return vt.GetProperty(n)?.GetValue(v) ?? vt.GetField(n)?.GetValue(v); } catch { return "?"; } }
@@ -157,9 +156,9 @@ namespace DredgeSplitScreen
         }
 
         /// <summary>
-        /// Кто ссылается на объекты под данными корнями: все поля всех
-        /// MonoBehaviour сцены (включая приватные, массивы и списки).
-        /// Нужно, чтобы найти, какой код включает общий оверлей.
+        /// Who references objects under the given roots: all fields of all
+        /// scene MonoBehaviours (including private ones, arrays and lists).
+        /// Used to find which code enables the shared overlay.
         /// </summary>
         public static void WriteReferrers(string label, params string[] rootPaths)
         {

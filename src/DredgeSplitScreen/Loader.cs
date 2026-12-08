@@ -7,7 +7,7 @@ using Winch.Core;
 namespace DredgeSplitScreen
 {
     /// <summary>
-    /// Точка входа, которую вызывает Winch (см. Entrypoint в mod_meta.json).
+    /// Entry point called by Winch (see Entrypoint in mod_meta.json).
     /// </summary>
     public class Loader
     {
@@ -25,8 +25,8 @@ namespace DredgeSplitScreen
                 HarmonyInstance.PatchAll(typeof(Loader).Assembly);
                 WinchCore.Log.Info($"[SplitScreen] Harmony attached, patched methods: {HarmonyInstance.GetPatchedMethods().Count()}");
 
-                // Шина событий держится на переписывании аргумента аксессора —
-                // сперва убеждаемся, что механизм работает.
+                // The event bus relies on rewriting an accessor argument —
+                // first make sure that mechanism works.
                 if (CoopEvents.ArgsWriteBackWorks(HarmonyInstance))
                     CoopEvents.Install(HarmonyInstance);
                 else

@@ -5,23 +5,23 @@ using Winch.Core;
 namespace DredgeSplitScreen
 {
     /// <summary>
-    /// Пауза одна на двоих (решение владельца 2026-12-06): любой игрок ставит
-    /// паузу — она у обоих, меню паузы одно; снять её может только тот, кто
-    /// поставил.
+    /// One shared pause (project owner's decision, 2026-12-06): either player pauses —
+    /// both are paused, there is one pause menu; only the player who paused
+    /// can unpause.
     ///
-    /// В игре паузу слушает один PauseListener, его действия pause/unpause
-    /// построены на ванильном наборе биндингов (геймпад P1). Поэтому:
-    ///  - P1 ставит паузу как в оригинале; ванильный набор остаётся у него —
-    ///    меню листает и паузу снимает только P1, геймпад P2 туда не входит;
-    ///  - P2 нажимает «пауза» на своём геймпаде — мод отдаёт ему ванильный
-    ///    набор (CoopInput.GrantFocusToP2, геймпад P1 исключается) и вызывает
-    ///    тот же PauseListener.OnPausePressComplete. Меню листает и паузу
-    ///    снимает только P2. После снятия паузы набор возвращается P1.
+    /// The game has a single PauseListener; its pause/unpause actions are
+    /// built on the vanilla binding set (P1's gamepad). Therefore:
+    ///  - P1 pauses as in the original; the vanilla set stays with P1 —
+    ///    only P1 navigates the menu and unpauses, P2's gamepad is not part of it;
+    ///  - P2 presses "pause" on their gamepad — the mod gives P2 the vanilla
+    ///    set (CoopInput.GrantFocusToP2, P1's gamepad is excluded) and calls
+    ///    the same PauseListener.OnPausePressComplete. Only P2 navigates the menu
+    ///    and unpauses. After unpausing, the set goes back to P1.
     /// </summary>
     [HarmonyPatch]
     internal static class CoopPause
     {
-        /// <summary>Кто поставил паузу; null — паузы нет.</summary>
+        /// <summary>Who paused; null — not paused.</summary>
         public static Seat? PausedBy { get; private set; }
         private static bool _grantedForPause;
         private static int _unpausedFrame = -10, _grantedFrame;
@@ -29,7 +29,7 @@ namespace DredgeSplitScreen
         private static readonly Action<PauseListener> PausePressed =
             AccessTools.MethodDelegate<Action<PauseListener>>(AccessTools.Method(typeof(PauseListener), "OnPausePressComplete"), virtualCall: true);
 
-        /// <summary>Каждый кадр из SplitScreenBehaviour.</summary>
+        /// <summary>Every frame, from SplitScreenBehaviour.</summary>
         public static void Tick()
         {
             if (!CoopBoat.IsActive || !CoopInput.IsReady) return;
@@ -40,11 +40,10 @@ namespace DredgeSplitScreen
             {
                 if (PausedBy.HasValue) OnUnpaused();
                 var p2 = CoopInput.Player2Bindings;
-                // Нажатие P2: отдаём ему ванильный набор и зовём тот же обработчик
-                // игры от его имени. Ввод остаётся у P2 ещё ~15 кадров, даже если игра
-                // паузу не поставила (у P2 открыто окно): если то же нажатие потом
-                // обработает ванильный слушатель, пауза запишется за P2. Раньше ввод
-                // возвращался P1 сразу — и пауза ставилась «от P1» (игра владельца).
+                // P2's press: give P2 the vanilla set and call the same game handler
+                // as P2. Input stays with P2 for ~15 more frames even if the game
+                // didn't pause (P2 has a window open): if the vanilla listener handles
+                // the same press later, the pause is still credited to P2, not P1.
                 if (p2 != null && p2.Pause.WasPressed && UnityEngine.Time.frameCount - _unpausedFrame > 2 && gm.CanPause && !CoopInput.P2HasFocus && gm.PauseListener != null)
                 {
                     CoopInput.GrantFocusToP2("pause");
@@ -54,7 +53,7 @@ namespace DredgeSplitScreen
                 }
                 else if (_grantedForPause && !PausedBy.HasValue && UnityEngine.Time.frameCount - _grantedFrame > 15)
                 {
-                    // Игра паузу не поставила (например, нажатие закрыло окно) — ввод обратно P1.
+                    // The game didn't pause (e.g. the press closed a window) — input back to P1.
                     _grantedForPause = false;
                     CoopInput.ReleaseFocus("pause not taken");
                 }
@@ -80,7 +79,7 @@ namespace DredgeSplitScreen
             if (!PausedBy.HasValue) return;
             WinchCore.Log.Info($"[SplitScreen] unpause by {PausedBy}");
             PausedBy = null;
-            // Та же кнопка «пауза» в кадре снятия не должна снова её ставить.
+            // The same "pause" press in the unpause frame must not pause again.
             _unpausedFrame = UnityEngine.Time.frameCount;
             if (_grantedForPause)
             {
@@ -97,14 +96,14 @@ namespace DredgeSplitScreen
             _grantedForSettings = false;
         }
 
-        // ------------------------------------------------ экран настроек
+        // ------------------------------------------------ settings screen
 
         /// <summary>
-        /// Открыт экран настроек (SettingsDialog) — общий, на весь экран. Открывается он
-        /// не только паузой: игра показывает его и без паузы (игровой тест 2026-12-07 —
-        /// две рамки выбора и две подсказки «Режим игры», листали оба). Пока он открыт,
-        /// своя система выбора P2 выключена, как на паузе; если открыл P2 — общее меню
-        /// ведёт его геймпад.
+        /// The settings screen (SettingsDialog) is open — shared, full screen. It opens
+        /// not only from pause: the game shows it without pausing too (playtest 2026-12-07 —
+        /// two selection frames and two "Game mode" tooltips, both players navigated). While it's open,
+        /// P2's own selection system is off, as on pause; if P2 opened it, P2's gamepad
+        /// drives the shared menu.
         /// </summary>
         public static bool SettingsShown { get; private set; }
         private static bool _grantedForSettings;

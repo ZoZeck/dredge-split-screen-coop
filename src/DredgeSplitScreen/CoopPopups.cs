@@ -10,30 +10,30 @@ using Object = UnityEngine.Object;
 namespace DredgeSplitScreen
 {
     /// <summary>
-    /// Окна каюты (карта, журнал, сообщения, энциклопедия) — свои у каждого игрока,
-    /// в своей половине и без паузы (решение пользователя 2026-12-06).
+    /// Cabin windows (map, journal, messages, encyclopedia) — separate for each player,
+    /// in their own half and without pausing (project owner's decision, 2026-12-06).
     ///
-    /// Окна живут на холсте GameCanvases/PopupCanvas, который не входит в копию
-    /// интерфейса P2: у UIController P2 ссылки mapWindow / journalWindow / … вели на
-    /// окна P1. Делается так же, как с подсказкой:
-    ///   * копия холста для P2, включается от имени P2; ссылки компонентов P2 на
-    ///     окна P1 переводятся на копию, ссылки копии на интерфейс P1 — на интерфейс P2;
-    ///   * у каждого холста содержимое — в контейнере своей половины, окна каюты
-    ///     дополнительно уменьшены до ширины половины (как на макете);
-    ///   * флаг pauseGame у окон каюты снят: открытая карта игру не останавливает;
-    ///   * на карте две лодки: своя метка «вы здесь» и копия для другого игрока
-    ///     (другого цвета), обе обновляются каждый кадр — игра ведь идёт.
+    /// The windows live on the GameCanvases/PopupCanvas canvas, which is not part of
+    /// P2's UI copy: P2's UIController references mapWindow / journalWindow / … pointed to
+    /// P1's windows. Done the same way as the tooltip:
+    ///   * a canvas copy for P2, activated as P2; P2 components' references to
+    ///     P1's windows are retargeted to the copy, the copy's references to P1's UI — to P2's UI;
+    ///   * each canvas's content goes into its half's container, cabin windows
+    ///     are additionally shrunk to the half's width (as in the mockup);
+    ///   * the pauseGame flag is cleared on cabin windows: an open map doesn't stop the game;
+    ///   * two boats on the map: your own "you are here" marker and a copy for the other player
+    ///     (a different color), both updated every frame — the game keeps running.
     /// </summary>
     internal static class CoopPopups
     {
-        // окно -> (масштаб на экране, центр по высоте в px половины), как на макете
+        // window -> (on-screen scale, vertical center in half px), as in the mockup
         private static readonly Dictionary<string, KeyValuePair<float, float>> Fit = new Dictionary<string, KeyValuePair<float, float>>
         {
             { "MapWindow", new KeyValuePair<float, float>(0.62f, 430f) },
             { "QuestWindow", new KeyValuePair<float, float>(0.555f, 560f) },
             { "EncyclopediaWindow", new KeyValuePair<float, float>(0.53f, 560f) },
             { "MessagesWindow", new KeyValuePair<float, float>(0.738f, 560f) },
-            // исследования у причала (шестерёнка) — замечание 10, 2026-12-06
+            // research at the dock (the gear)
             { "ResearchWindow", new KeyValuePair<float, float>(0.56f, 540f) },
         };
 
@@ -63,7 +63,7 @@ namespace DredgeSplitScreen
                 _p2Canvas.SetActive(false);
                 _p2Canvas.name = canvas.name + "_P2";
 
-                // соответствие P1 -> P2 внутри холста окон
+                // P1 -> P2 mapping inside the windows canvas
                 var map12 = new Dictionary<Object, Object>();
                 Pair(canvas.transform, _p2Canvas.transform, map12);
 
@@ -71,7 +71,7 @@ namespace DredgeSplitScreen
                 CoopContext.AddRoot(_p2Canvas.transform, Seat.P2);
                 CoopContext.AddRoot(holder.transform, Seat.P2);
 
-                // компоненты P2 (интерфейс, логика) -> свои окна; копия окон -> интерфейс P2
+                // P2 components (UI, logic) -> their own windows; window copy -> P2's UI
                 int n = 0;
                 foreach (var root in new[] { CoopUi.P2Canvas, CoopUi.P2Logic })
                     if (root != null)
@@ -85,7 +85,6 @@ namespace DredgeSplitScreen
                 using (CoopContext.As(Seat.P2))
                     _p2Canvas.SetActive(true);
 
-                // без паузы
                 foreach (var cv in new[] { canvas.transform, _p2Canvas.transform })
                     foreach (var w in cv.GetComponentsInChildren<PopupWindow>(true))
                         if (Fit.ContainsKey(w.gameObject.name))
@@ -137,8 +136,8 @@ namespace DredgeSplitScreen
             rt.sizeDelta = new Vector2(canvasRect.width * 0.5f / s, canvasRect.height / s);
             rt.anchoredPosition = Vector2.zero;
             rt.localScale = new Vector3(s, s, 1f);
-            // Маска половины заходит за стык на 1 px экрана: RectMask2D округляет
-            // край внутрь, и посередине экрана оставалась незатемнённая полоска.
+            // The half's mask extends 1 screen px past the seam: RectMask2D rounds
+            // the edge inward, leaving an undimmed strip in the middle of the screen.
             var mask = go.GetComponent<RectMask2D>();
             float over = 0.5f / s;
             mask.padding = anchorX < 0.5f ? new Vector4(0f, 0f, -over, 0f) : new Vector4(-over, 0f, 0f, 0f);
@@ -149,20 +148,20 @@ namespace DredgeSplitScreen
                 ch.SetParent(rt, false);
                 if (ch is RectTransform crt && Fit.TryGetValue(ch.name, out var fit))
                 {
-                    // окно целиком в половину: свой масштаб и центр по высоте
+                    // whole window inside the half: its own scale and vertical center
                     float r = fit.Key / s;
                     crt.localScale = new Vector3(r, r, 1f);
                     float hpx = canvasRect.height;
                     float dy = (hpx / 2f - fit.Value) / s;
                     crt.anchoredPosition += new Vector2(0f, dy);
-                    // Затемнение вокруг окна (Container/Scrim, чёрный 88%) — как в оригинале
-                    // на весь экран, то есть на всю половину: обратный масштаб и сдвиг.
+                    // The dimming around the window (Container/Scrim, 88% black) covers the full
+                    // screen as in the original, i.e. the whole half: inverse scale and offset.
                     var scrim = crt.Find("Container/Scrim") as RectTransform;
                     if (scrim != null)
                     {
                         Scrims.Add(new KeyValuePair<RectTransform, Vector3>(scrim, new Vector3(scrim.anchoredPosition.x, scrim.anchoredPosition.y, scrim.localScale.x)));
-                        // С запасом 2%: ровно по половине затемнение на стыке не доходило
-                        // до края на пиксель (замечание владельца 2026-12-06); лишнее режет маска половины.
+                        // 2% margin: sized exactly to the half, the dimming falls one pixel short
+                        // of the seam; the half's mask clips the excess.
                         scrim.localScale = new Vector3(1.02f / r, 1.02f / r, 1f);
                         scrim.anchoredPosition += new Vector2(0f, -dy / r);
                     }
@@ -200,7 +199,7 @@ namespace DredgeSplitScreen
             _p2Canvas = null; _p1Canvas = null;
         }
 
-        // ------------------------------------------------ две лодки на карте
+        // ------------------------------------------------ two boats on the map
 
         private static readonly AccessTools.FieldRef<MapWindow, RectTransform> YouAreHere = AccessTools.FieldRefAccess<MapWindow, RectTransform>("youAreHereMarkerTransform");
         private static readonly AccessTools.FieldRef<MapWindow, Image> BoatImage = AccessTools.FieldRefAccess<MapWindow, Image>("boatImage");
@@ -214,7 +213,7 @@ namespace DredgeSplitScreen
         {
             var sprites = BoatSprites(w);
             if (sprites == null || sprites.Length == 0 || boat == null) return null;
-            int i = Mathf.RoundToInt(boat.eulerAngles.y / 22.5f);   // как в MapWindow.Show
+            int i = Mathf.RoundToInt(boat.eulerAngles.y / 22.5f);   // as in MapWindow.Show
             return sprites[Mathf.Clamp(i, 0, sprites.Length - 1)];
         }
 
@@ -230,13 +229,13 @@ namespace DredgeSplitScreen
                 var marker = YouAreHere(__instance);
                 if (marker == null || me == null) return;
 
-                // своя лодка: игра идёт и при открытой карте
+                // own boat: the game keeps running with the map open
                 marker.anchoredPosition = MapPos(__instance, me.transform.position);
                 var img = BoatImage(__instance);
                 var sp = BoatSprite(__instance, me.transform);
                 if (img != null && sp != null) img.sprite = sp;
 
-                // лодка другого игрока
+                // the other player's boat
                 if (other == null) return;
                 if (!OtherMarkers.TryGetValue(__instance, out var om) || om == null)
                 {
@@ -254,7 +253,7 @@ namespace DredgeSplitScreen
             }
         }
 
-        /// <summary>Тот же по пути объект в копии метки.</summary>
+        /// <summary>The object at the same path in the marker copy.</summary>
         private static Image FindSame(Transform copyRoot, Transform origRoot, Transform orig)
         {
             if (orig == origRoot) return copyRoot.GetComponent<Image>();

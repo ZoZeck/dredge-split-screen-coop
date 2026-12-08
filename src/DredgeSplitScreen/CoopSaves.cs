@@ -7,26 +7,26 @@ using Winch.Core;
 namespace DredgeSplitScreen
 {
     /// <summary>
-    /// Где лежат сохранения (решения владельца 2026-12-07).
+    /// Where saves are stored (project owner's decisions, 2026-12-07).
     ///
-    ///   одиночная игра — saves/       (как в игре; мод эти файлы не трогает)
-    ///   кооп           — saves-coop/  (свои слоты, свои резервные копии
-    ///                                  backup-saves-coop/, данные второй лодки
-    ///                                  dredge-save{N}-p2.bin рядом со слотом)
+    ///   single player — saves/       (as in the game; the mod does not touch these files)
+    ///   co-op         — saves-coop/  (own slots, own backups
+    ///                                  backup-saves-coop/, second boat data
+    ///                                  dredge-save{N}-p2.bin next to the slot)
     ///
-    /// Игра строит пути из статических полей WindowsSaveStrategy: dataPath
-    /// (папка слотов) и metaDataPath (папка файла настроек dredge-settings.bin).
-    /// Резервные копии — тот же dataPath, где «saves» заменено на
-    /// «backup-saves». Переключение режима — подмена dataPath и перечитывание
-    /// слотов в память (окно слотов читает их оттуда).
+    /// The game builds paths from static WindowsSaveStrategy fields: dataPath
+    /// (slot folder) and metaDataPath (folder of the dredge-settings.bin settings file).
+    /// Backups use the same dataPath with "saves" replaced by
+    /// "backup-saves". Switching mode means swapping dataPath and re-reading
+    /// the slots into memory (the slot window reads them from there).
     ///
-    /// Тестовая копия игры (параметр запуска -dssaves &lt;папка&gt;) пишет всё —
-    /// и слоты, и настройки — в свою папку: автотесты не трогают сохранения
-    /// игрока. Обе копии игры иначе делят одну папку LocalLow.
+    /// A test copy of the game (launch option -dssaves &lt;folder&gt;) writes everything —
+    /// both slots and settings — to its own folder: autotests do not touch the player's
+    /// saves. Otherwise both copies of the game share one LocalLow folder.
     ///
-    /// Настройки общие для обоих режимов, но «последний слот» (lastSaveSlot,
-    /// по нему работает «Продолжить» в главном меню) — только одиночный: кооп
-    /// его не сбивает.
+    /// Settings are shared by both modes, but the "last slot" (lastSaveSlot,
+    /// which "Continue" in the main menu uses) is single-player only: co-op
+    /// does not overwrite it.
     /// </summary>
     internal static class CoopSaves
     {
@@ -35,7 +35,7 @@ namespace DredgeSplitScreen
         public static SaveMode Mode { get; private set; } = SaveMode.Single;
         public static bool IsCoop => Mode == SaveMode.Coop;
 
-        /// <summary>Папка тестовых сохранений (-dssaves) или null.</summary>
+        /// <summary>Test saves folder (-dssaves) or null.</summary>
         public static string TestRoot { get; private set; }
 
         private static readonly AccessTools.FieldRef<string> DataPath =
@@ -47,12 +47,12 @@ namespace DredgeSplitScreen
         public static string SingleDir => CoopRules.SaveDir(Root, false);
         public static string CoopDir => CoopRules.SaveDir(Root, true);
 
-        /// <summary>Файл данных второй лодки для кооп-слота.</summary>
+        /// <summary>Second boat data file for a co-op slot.</summary>
         public static string P2Path(int slot) => Path.Combine(CoopDir, CoopRules.P2FileName(slot));
 
         /// <summary>
-        /// Метка «лодка 2 — новая» («Из одиночной» → «Новая лодка»): пока файла лодки 2
-        /// нет, при первой загрузке лодка 2 создаётся как в начале игры, а не копией лодки 1.
+        /// "Boat 2 is new" marker ("From single player" → "New boat"): while there is no boat 2 file,
+        /// on first load boat 2 is created as at the start of the game, not as a copy of boat 1.
         /// </summary>
         public static string P2NewBoatMark(int slot) => Path.ChangeExtension(P2Path(slot), ".newboat");
 
@@ -65,17 +65,17 @@ namespace DredgeSplitScreen
                 if (args[i] == "-dssaves") TestRoot = Path.GetFullPath(args[i + 1]).Replace('\\', '/').TrimEnd('/');
             if (TestRoot == null) return;
             WinchCore.Log.Info($"[SplitScreen] saves: test folder {TestRoot}");
-            // Исходное состояние тестовой папки — для отката между сценариями.
+            // Initial state of the test folder — for rolling back between scenarios.
             try { CopyDir(TestRoot, TestRoot + ".pristine", fresh: true); }
             catch (Exception e) { WinchCore.Log.Warn($"[SplitScreen] saves: pristine copy failed: {e.Message}"); }
             ApplyPaths();
-            // Если менеджер сохранений уже поднят (мод грузится после него) —
-            // перечитать настройки и слоты из тестовой папки.
+            // If the save manager is already up (the mod loads after it) —
+            // re-read settings and slots from the test folder.
             var sm = GameManager.Instance != null ? GameManager.Instance.SaveManager : null;
             if (sm != null && sm.SaveStrategy != null) ReloadAll(sm, settingsToo: true);
         }
 
-        /// <summary>Переключить папку слотов. Окно слотов после этого видит слоты режима.</summary>
+        /// <summary>Switch the slot folder. The slot window then sees the mode's slots.</summary>
         public static void SetMode(SaveMode mode)
         {
             if (mode == Mode) return;
@@ -89,7 +89,7 @@ namespace DredgeSplitScreen
             WinchCore.Log.Info($"[SplitScreen] saves: mode {mode}, folder {DataPath()}");
         }
 
-        /// <summary>Тест: вернуть тестовую папку к состоянию на старте игры.</summary>
+        /// <summary>Test: restore the test folder to its state at game start.</summary>
         public static void RestoreTestFolder()
         {
             if (TestRoot == null || !Directory.Exists(TestRoot + ".pristine")) return;
@@ -143,7 +143,7 @@ namespace DredgeSplitScreen
         private static SettingsSaveData Settings() =>
             GameManager.Instance != null && GameManager.Instance.SaveManager != null ? GameManager.Instance.SaveManager.ActiveSettingsData : null;
 
-        /// <summary>Номер активного слота игры (или -1).</summary>
+        /// <summary>The game's active slot number (or -1).</summary>
         public static int ActiveSlot()
         {
             var sm = GameManager.Instance != null ? GameManager.Instance.SaveManager : null;
@@ -151,9 +151,9 @@ namespace DredgeSplitScreen
             return (int)(AccessTools.Field(typeof(SaveManager), "activeSaveSlot")?.GetValue(sm) ?? -1);
         }
 
-        // ------------------------------------------------------------ патчи
+        // ------------------------------------------------------------ patches
 
-        /// <summary>Игра пересоздаёт пути в Init — вернуть свои после него.</summary>
+        /// <summary>The game recreates the paths in Init — restore ours after it.</summary>
         [HarmonyPatch(typeof(WindowsSaveStrategy), nameof(WindowsSaveStrategy.Init))]
         private static class StrategyInitPatch
         {
@@ -163,7 +163,7 @@ namespace DredgeSplitScreen
             }
         }
 
-        /// <summary>«Последний слот» в файле настроек — всегда одиночный.</summary>
+        /// <summary>"Last slot" in the settings file is always the single-player one.</summary>
         [HarmonyPatch(typeof(SaveManager), nameof(SaveManager.SaveSettings))]
         private static class SaveSettingsPatch
         {
@@ -183,7 +183,7 @@ namespace DredgeSplitScreen
             }
         }
 
-        /// <summary>Удалили кооп-слот — удалить и данные его второй лодки.</summary>
+        /// <summary>A co-op slot was deleted — delete its second boat data too.</summary>
         [HarmonyPatch(typeof(SaveManager), nameof(SaveManager.DeleteSaveFile))]
         private static class DeletePatch
         {

@@ -7,7 +7,7 @@ using Winch.Core;
 
 namespace DredgeSplitScreen
 {
-    /// <summary>Диагностика: кто и когда меняет сопротивление воды у лодок.</summary>
+    /// <summary>Diagnostics: who changes the boats' water drag, and when.</summary>
     [HarmonyPatch(typeof(PlayerController), "ToggleDrag")]
     internal static class DiagToggleDrag
     {

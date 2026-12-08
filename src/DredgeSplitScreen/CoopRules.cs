@@ -4,15 +4,15 @@ using System.Collections.Generic;
 namespace DredgeSplitScreen
 {
     /// <summary>
-    /// Правила коопа без Unity: только числа и флаги. Их проверяют быстрые
-    /// тесты кодом (tests/unit, секунды, без игры); мод зовёт эти же функции.
-    /// Места (Seat) — 0 = P1, 1 = P2.
+    /// Co-op rules without Unity: just numbers and flags. Fast code tests check them
+    /// (tests/unit, seconds, no game); the mod calls these same functions.
+    /// Seats: 0 = P1, 1 = P2.
     /// </summary>
     internal static class CoopRules
     {
-        // ------------------------------------------------ угрозы
+        // ------------------------------------------------ threats
 
-        /// <summary>Семья события: разные виды одной угрозы считаются одной.</summary>
+        /// <summary>Event family: different kinds of one threat count as one.</summary>
         public static string ThreatFamily(string eventName)
         {
             if (eventName == null) return null;
@@ -23,8 +23,8 @@ namespace DredgeSplitScreen
         }
 
         /// <summary>
-        /// Пробовать ли игроку случайное событие. Лодки рядом делят одно событие:
-        /// у напарника идёт — не пробуем; оба свободны — пробует P1 за двоих.
+        /// Whether a player may roll a random event. Nearby boats share one event:
+        /// if the partner has one running, don't roll; if both are free, P1 rolls for both.
         /// </summary>
         public static bool MayRollEvent(int me, bool boatsNear, bool otherHasEvent, bool p1CanRoll)
         {
@@ -34,21 +34,21 @@ namespace DredgeSplitScreen
             return true;
         }
 
-        /// <summary>Случайное событие допустимо: та же семья не идёт у напарника; «Глаза» только у P1.</summary>
+        /// <summary>A random event is allowed: the same family isn't running for the partner; "Eyes" only for P1.</summary>
         public static bool RandomEventAllowed(int me, string family, string otherFamily, bool isEyeParticles)
         {
             if (me == 1 && isEyeParticles) return false;
             return otherFamily == null || otherFamily != family;
         }
 
-        /// <summary>Прямой запуск (край мира, сюжет): рядом — одно на двоих, порознь — у каждого своё.</summary>
+        /// <summary>Direct start (world edge, story): near — one for both, apart — each their own.</summary>
         public static bool DirectEventAllowed(bool boatsNear, string family, string otherFamily)
         {
             if (!boatsNear) return true;
             return otherFamily == null || otherFamily != family;
         }
 
-        /// <summary>За кем идёт монстр места: ближайшая лодка, цель меняется с запасом.</summary>
+        /// <summary>Whom a location monster follows: the nearest boat; the target switches with a margin.</summary>
         public static int NearestSeat(int? previous, float d1, float d2, float hysteresis)
         {
             if (previous == null) return d2 < d1 ? 1 : 0;
@@ -57,14 +57,14 @@ namespace DredgeSplitScreen
             return previous.Value;
         }
 
-        // ------------------------------------------------ камни
+        // ------------------------------------------------ rocks
 
         public enum RockAction { Keep, Show, Hide }
 
         /// <summary>
-        /// Камень-призрак: нужен, если нужен хотя бы одному (паника ниже порога и
-        /// не дальше max); появляется, только если обе лодки не ближе min (не на
-        /// глазах); исчезает, когда не нужен никому и не виден ни одной камере.
+        /// Ghost rock: needed if needed by at least one (panic below threshold and
+        /// no farther than max); appears only if both boats are at least min away (not
+        /// in plain sight); disappears when nobody needs it and no camera sees it.
         /// </summary>
         public static RockAction GhostRock(bool showing, bool night, float sanity1, float sanity2, float threshold,
                                            float d1, float d2, float minDist, float maxDist, bool visibleToAnyCamera)
@@ -77,23 +77,23 @@ namespace DredgeSplitScreen
             return RockAction.Keep;
         }
 
-        /// <summary>Светящиеся камни: порознь — по своей панике, рядом — у обоих, если нужно хотя бы одному.</summary>
+        /// <summary>Glowing rocks: apart — by each player's own panic, near — for both if at least one needs it.</summary>
         public static (bool p1, bool p2) LoreGlow(bool want1, bool want2, bool boatsNear)
         {
             if (boatsNear) { bool any = want1 || want2; return (any, any); }
             return (want1, want2);
         }
 
-        // ------------------------------------------------ погода
+        // ------------------------------------------------ weather
 
-        /// <summary>Мировая погода остаётся, пока возможна хотя бы у одного.</summary>
+        /// <summary>World weather stays while it is possible for at least one player.</summary>
         public static bool WorldWeatherMayStay(bool permittedP1, bool permittedP2) => permittedP1 || permittedP2;
 
-        // ------------------------------------------------ причал
+        // ------------------------------------------------ dock
 
         /// <summary>
-        /// Место у причала: выбранное игрой (ближайшее), если оно свободно; иначе
-        /// ближайшее свободное к лодке; свободных нет — -1.
+        /// Dock slot: the one the game chose (nearest) if it is free; otherwise the
+        /// free one nearest to the boat; no free slots — -1.
         /// </summary>
         public static int DockSlot(int chosen, IList<(float x, float z)> slots, IList<bool> occupied, float boatX, float boatZ)
         {
@@ -108,7 +108,7 @@ namespace DredgeSplitScreen
             return best;
         }
 
-        /// <summary>Место занято напарником: его лодка на месте (у причала) или он туда причаливает.</summary>
+        /// <summary>Slot taken by the partner: their boat is in it (docked) or they are docking into it.</summary>
         public static bool SlotOccupied(float slotX, float slotZ, bool mateDocked, float mateX, float mateZ,
                                         bool mateDocking, bool mateTargetsThisSlot, float radius)
         {
@@ -117,8 +117,8 @@ namespace DredgeSplitScreen
         }
 
         /// <summary>
-        /// Старт у причала (F10): место P1 — ближайшее к его лодке; P2 — ближайшее
-        /// к месту P1 из остальных. Нет другого места — -1.
+        /// Start at the dock (F10): P1's slot is the nearest to P1's boat; P2's is the one
+        /// nearest to P1's slot among the rest. No other slot — -1.
         /// </summary>
         public static (int p1Slot, int p2Slot) StartDockSlots(IList<(float x, float z)> slots, float p1X, float p1Z)
         {
@@ -139,11 +139,11 @@ namespace DredgeSplitScreen
             return (p1, p2);
         }
 
-        // ------------------------------------------------ сон
+        // ------------------------------------------------ sleep
 
         /// <summary>
-        /// Игрок выбрал отдых. Сон идёт, только если напарник уже ждёт и оба у
-        /// причала; иначе игрок встаёт в ожидание. Возвращает, идёт ли сон.
+        /// A player chose to rest. Sleep happens only if the partner is already waiting and both
+        /// are docked; otherwise the player starts waiting. Returns whether sleep happens.
         /// </summary>
         public static bool SleepRequest(int me, bool[] wants, bool meDocked, bool otherDocked)
         {
@@ -157,26 +157,26 @@ namespace DredgeSplitScreen
             return false;
         }
 
-        /// <summary>Ожидание сна снимается, если ждущий ушёл от причала.</summary>
+        /// <summary>A pending sleep request is cleared if the waiting player left the dock.</summary>
         public static void SleepTick(bool[] wants, bool p1Docked, bool p2Docked)
         {
             if (wants[0] && !p1Docked) wants[0] = false;
             if (wants[1] && !p2Docked) wants[1] = false;
         }
 
-        // ------------------------------------------------ интерфейс
+        // ------------------------------------------------ UI
 
         /// <summary>
-        /// Сторона подсказки: игра сравнивает курсор с Screen.width * 0.5; в коопе
-        /// вместо ширины экрана — удвоенная середина области игрока (середина
-        /// половины). Подсказка справа, если курсор левее середины половины.
+        /// Tooltip side: the game compares the cursor with Screen.width * 0.5; in co-op
+        /// the screen width is replaced by twice the middle of the player's area (the middle
+        /// of the half). Tooltip goes right if the cursor is left of the half's middle.
         /// </summary>
         public static float TooltipSplitWidth(float areaXMin, float areaXMax) => areaXMin + areaXMax;
 
         public static bool TooltipGoesRight(float cursorX, float areaXMin, float areaXMax) =>
             cursorX < TooltipSplitWidth(areaXMin, areaXMax) * 0.5f;
 
-        /// <summary>Одинаковые значения при смене игрока не переписываются (CoopFields).</summary>
+        /// <summary>Equal values are not rewritten when switching players (CoopFields).</summary>
         public static bool SameValue(object a, object b)
         {
             if (ReferenceEquals(a, b)) return true;
@@ -190,44 +190,44 @@ namespace DredgeSplitScreen
             float dx = ax - bx, dz = az - bz;
             return (float)Math.Sqrt(dx * dx + dz * dz);
         }
-        // ------------------------------------------------------------ телепорт
+        // ------------------------------------------------------------ teleport
 
-        /// <summary>Напарник ближе minGap к точке прибытия телепорта — лодку нужно поставить рядом.</summary>
+        /// <summary>The partner is closer than minGap to the teleport arrival point — the boat must be placed nearby.</summary>
         public static bool TeleportNeedsShift(float tx, float tz, float mateX, float mateZ, float minGap)
         {
             float dx = tx - mateX, dz = tz - mateZ;
             return dx * dx + dz * dz < minGap * minGap;
         }
-        // ------------------------------------------------------------ сохранения
+        // ------------------------------------------------------------ saves
 
-        /// <summary>Папка слотов: одиночные — saves/, кооп — saves-coop/ (рядом).</summary>
+        /// <summary>Slot folder: single-player — saves/, co-op — saves-coop/ (next to it).</summary>
         public static string SaveDir(string root, bool coop) => root.TrimEnd('/', (char)92) + (coop ? "/saves-coop/" : "/saves/");
 
-        /// <summary>Папка резервных копий так, как её строит игра: «saves» → «backup-saves».</summary>
+        /// <summary>Backup folder as the game builds it: "saves" → "backup-saves".</summary>
         public static string BackupDir(string saveDir) => saveDir.Replace("saves", "backup-saves");
 
-        /// <summary>Файл данных второй лодки рядом с кооп-слотом.</summary>
+        /// <summary>Boat 2 data file next to the co-op slot.</summary>
         public static string P2FileName(int slot) => $"dredge-save{slot}-p2.bin";
 
-        /// <summary>Версии DREDGE, на которых мод проверен. Новая версия игры — кооп выключен, пока мод не обновят.</summary>
+        /// <summary>DREDGE versions the mod is tested on. A new game version — co-op is off until the mod is updated.</summary>
         public static readonly string[] SupportedGameVersions = { "1.5.3" };
 
         public static bool GameVersionSupported(string version) =>
             version != null && System.Array.IndexOf(SupportedGameVersions, version.Trim()) >= 0;
 
         /// <summary>
-        /// Версия формата файла лодки 2. Файл — массив: [0] версия, [1] трюм, [2] трал,
-        /// [3] улучшения, [4] переменные лодки; с версии 2 — [5] причал, [6] место.
-        /// Правило на будущее: новые поля только дописываются в конец, смысл старых
-        /// не меняется — тогда любая версия мода читает то, что знает.
+        /// Boat 2 file format version. The file is an array: [0] version, [1] hold, [2] trawl,
+        /// [3] upgrades, [4] boat variables; since version 2 — [5] dock, [6] slot.
+        /// Rule for the future: new fields are only appended, the meaning of old ones
+        /// never changes — then any mod version reads what it knows.
         /// </summary>
         public const int P2FormatVersion = 2;
 
         public enum P2File { Ok, Newer, Unreadable }
 
         /// <summary>
-        /// Можно ли читать файл лодки 2 с такой версией и числом полей. Файл новее мода
-        /// (игрок откатил мод) читается: поля, которых этот мод не знает, пропускаются.
+        /// Whether a boat 2 file with this version and field count can be read. A file newer than the mod
+        /// (the player rolled the mod back) is read: fields this mod doesn't know are skipped.
         /// </summary>
         public static P2File P2FileStatus(object version, int fields)
         {
@@ -236,25 +236,25 @@ namespace DredgeSplitScreen
             return v > P2FormatVersion ? P2File.Newer : P2File.Ok;
         }
 
-        /// <summary>Есть ли в файле причал и место лодки 2 (с версии 2).</summary>
+        /// <summary>Whether the file has boat 2's dock and slot (since version 2).</summary>
         public static bool P2FileHasDock(object version, int fields) => version is int v && v >= 2 && fields >= 7;
 
         /// <summary>
-        /// Копия файла лодки 2 рядом с ним (why: unreadable — не прочитался, лодку создадим
-        /// заново; newer — от более новой версии мода): следующее сохранение перепишет файл,
-        /// а данные лодки не должны пропасть.
+        /// Copy of the boat 2 file next to it (why: unreadable — failed to read, the boat will be
+        /// recreated; newer — from a newer mod version): the next save overwrites the file,
+        /// and the boat's data must not be lost.
         /// </summary>
         public static string P2KeptCopyName(string p2File, string why, string stamp) =>
             p2File.EndsWith("-p2.bin") ? p2File.Substring(0, p2File.Length - 4) + $".{why}-{stamp}.bin" : p2File + $".{why}-{stamp}";
 
         /// <summary>
-        /// Можно ли писать кооп-сохранение: вдвоём — только когда обе лодки у
-        /// причала; пока второй лодки нет (игра одному) — когда своя у причала.
+        /// Whether a co-op save may be written: with two players — only when both boats are
+        /// docked; while there is no second boat (playing alone) — when your own is docked.
         /// </summary>
         public static bool CoopSaveAllowed(bool twoBoats, bool p1Docked, bool p2Docked) =>
             twoBoats ? p1Docked && p2Docked : p1Docked;
 
-        /// <summary>Какие лодки в море — для окна выхода.</summary>
+        /// <summary>Which boats are at sea — for the quit dialog.</summary>
         public static string BoatsAtSeaText(bool p1Docked, bool p2Docked, bool ru)
         {
             if (!p1Docked && !p2Docked) return ru ? "Обе лодки в море" : "Both boats are at sea";
@@ -263,7 +263,7 @@ namespace DredgeSplitScreen
             return ru ? "Обе лодки у причала" : "Both boats are docked";
         }
 
-        /// <summary>Цвет палитры, сильнее всего отличный от выбранного (лодка 2 — не как лодка 1).</summary>
+        /// <summary>The palette colour most different from the chosen one (boat 2 doesn't look like boat 1).</summary>
         public static int DistinctColour(List<(float r, float g, float b)> palette, int exclude)
         {
             if (palette == null || palette.Count == 0) return 0;
@@ -279,23 +279,22 @@ namespace DredgeSplitScreen
             return best;
         }
 
-        // ------------------------------------------------ чей код (владельцы, события)
+        // ------------------------------------------------ whose code (owners, events)
 
-        /// <summary>Как доставить событие подписчику-компоненту.</summary>
+        /// <summary>How to deliver an event to a component subscriber.</summary>
         public enum Route { AsIs = 0, AsOwner = 1, Skip = -1 }
 
         /// <summary>
-        /// Доставка события подписчику (CoopEvents): owner — владелец подписчика
-        /// (null — ничей: мир, общий интерфейс), local — событие игрока, ctx —
-        /// явная область, в которой событие поднято (null — «ничье»).
-        /// Событие игрока, поднятое явно, другой игрок не слышит; всё остальное
-        /// слышат все, а обработчик компонента игрока идёт от имени владельца.
+        /// Delivering an event to a subscriber (CoopEvents): owner — the subscriber's owner
+        /// (null — nobody's: the world, shared UI), local — a player event, ctx — the
+        /// explicit scope the event was raised in (null — "nobody's").
+        /// A player event raised explicitly is not heard by the other player; everything else
+        /// is heard by everyone, and a player component's handler runs as its owner.
         /// </summary>
         public static Route EventRoute(int? owner, bool local, int? ctx, bool sharedUi = false, int sharedSeat = 0)
         {
             if (owner == null) return Route.AsIs;
-            // подсказка общего меню (настройки, пауза — у них нет хозяина): только у того,
-            // кто сейчас ведёт общее меню; раньше её показывали обе панели подсказок
+            // prompt of a shared menu (settings, pause — they have no owner): only for whoever is driving it
             if (ctx == null && sharedUi && owner != sharedSeat) return Route.Skip;
             if (ctx != null)
             {
@@ -306,47 +305,47 @@ namespace DredgeSplitScreen
         }
 
         /// <summary>
-        /// Чья корутина / асинхронный метод / замыкание: владелец компонента в поле
-        /// this; если поля нет — тот, кто запустил (владелец компонента, на котором
-        /// вызван StartCoroutine), иначе явная область в момент запуска; иначе ничья.
+        /// Whose coroutine / async method / closure: the owner of the component in the
+        /// this field; if there is none — whoever started it (owner of the component that
+        /// called StartCoroutine), otherwise the explicit scope at start; otherwise nobody's.
         /// </summary>
         public static int? CoroutineSeat(int? thisOwner, int? starterOwner, int? ctxAtStart) =>
             thisOwner ?? starterOwner ?? ctxAtStart;
 
-        // ------------------------------------------------ пауза и общий интерфейс
+        // ------------------------------------------------ pause and shared UI
 
-        /// <summary>Обрабатываются ли действия игрока (его набор ввода): на паузе — только у P1 (ванильный набор, им пауза и снимается).</summary>
+        /// <summary>Whether a player's actions (their input set) are processed: while paused — only P1's (the vanilla set, which also unpauses).</summary>
         public static bool PlayerInputRuns(int seat, bool paused) => seat == 0 || !paused;
 
-        /// <summary>Работает ли своя система выбора игрока: у P2 — нет, пока игра на паузе или общий интерфейс отдан ему (его ведёт система P1).</summary>
+        /// <summary>Whether a player's own selection system runs: not for P2 while the game is paused or the shared UI is handed to P2 (P1's system drives it).</summary>
         public static bool OwnEventSystemRuns(int seat, bool paused, bool p2HasFocus) => seat == 0 || !(paused || p2HasFocus);
 
-        /// <summary>Чей геймпад ведёт общий интерфейс (система выбора P1): того, у кого фокус.</summary>
+        /// <summary>Whose gamepad drives the shared UI (P1's selection system): the one who has focus.</summary>
         public static int SharedUiPad(bool p2HasFocus) => p2HasFocus ? 1 : 0;
 
-        // ------------------------------------------------ окна в половине
+        // ------------------------------------------------ windows in a half
 
         /// <summary>
-        /// Сдвиг окна обучения из шага (единицы холста во весь экран) — в половину:
-        /// та же доля половины. Ширина половины в её единицах W/(2s), высота H/s.
+        /// Tutorial window offset from a step (full-screen canvas units) into the half:
+        /// the same fraction of the half. Half width in its units is W/(2s), height H/s.
         /// </summary>
         public static (float x, float y) TutorialOffsetInHalf(float px, float py, float halfScale) =>
             halfScale <= 0f ? (px, py) : (px / (2f * halfScale), py / halfScale);
 
         /// <summary>
-        /// Можно ли перестроить экран причала игрока (замечания 31, 32): он у причала,
-        /// экран причала открыт и кроме него окон нет, нет разговора и показ не идёт.
+        /// Whether the player's dock screen may be rebuilt: the player is docked,
+        /// the dock screen is open with no other windows, no conversation, and no show is pending.
         /// </summary>
         public static bool DockRebuildAllowed(bool docked, bool hasDock, bool onlyDockWindow, bool talking, bool showPending) =>
             docked && hasDock && onlyDockWindow && !talking && !showPending;
 
         /// <summary>
-        /// Центр половины игрока на общем полноэкранном холсте (баннеры игры), в единицах
-        /// холста от его центра: P1 — левая четверть, P2 — правая.
+        /// Centre of the player's half on the shared full-screen canvas (game banners), in canvas
+        /// units from its centre: P1 — the left quarter, P2 — the right.
         /// </summary>
         public static float BannerX(int seat, float canvasWidth) => (seat == 1 ? 1f : -1f) * canvasWidth / 4f;
 
-        /// <summary>На сколько сдвинуть отрезок [a0, a1], чтобы он целиком лёг в [h0 + pad, h1 − pad]; не влезает — 0.</summary>
+        /// <summary>How far to shift the segment [a0, a1] so it fits entirely in [h0 + pad, h1 − pad]; doesn't fit — 0.</summary>
         public static float ClampShift(float a0, float a1, float h0, float h1, float pad)
         {
             if (a1 - a0 >= h1 - h0 - 2 * pad) return 0f;
@@ -355,12 +354,12 @@ namespace DredgeSplitScreen
             return 0f;
         }
 
-        // ------------------------------------------------ старт коопа
+        // ------------------------------------------------ co-op start
 
         /// <summary>
-        /// Можно ли собирать кооп: ролик вступления позади, камеры не в переходе,
-        /// разговора нет, у причала появились кнопки (их нет до конца вступительного
-        /// разговора). У причала без кнопок ждать не дольше dockWaitLimit секунд.
+        /// Whether co-op can be assembled: the intro cutscene is over, cameras aren't blending,
+        /// no conversation, buttons have appeared at the dock (they're missing until the intro
+        /// conversation ends). At a dock without buttons, wait no longer than dockWaitLimit seconds.
         /// </summary>
         public static bool CoopStartReady(bool introPlayed, bool introPlaying, bool cameraBlending, bool dialogueRunning,
                                           bool docked, bool dockShowPending, int dockButtons, float playingFor, float dockWaitLimit = 8f)
@@ -370,18 +369,16 @@ namespace DredgeSplitScreen
             return true;
         }
 
-        /// <summary>Показать верхнюю панель P2 (компас, глаз): у P1 видна, у P2 нет, и у P2 не открыто окно.</summary>
+        /// <summary>Show P2's top panel (compass, eye): visible for P1, not for P2, and P2 has no window open.</summary>
         public static bool TopPanelNeedsShow(bool p1Visible, bool p2Visible, bool p2WindowOpen) => p1Visible && !p2Visible && !p2WindowOpen;
 
-        // ------------------------------------------------ отсечение мира
+        // ------------------------------------------------ world culling
 
         /// <summary>
-        /// Пояс дальности объекта (как CullingGroup.GetDistance): номер первого
-        /// порога, до которого объект ближе; дальше всех — bounds.Length.
-        /// Дальность — от ближайшей лодки до поверхности сферы объекта: у каждой
-        /// лодки мир вокруг неё как в одиночной игре, сколько бы лодки ни разошлись
-        /// (раньше — от середины между лодками с запасом до 120 м: при разносе
-        /// ~800 м мир вокруг обеих лодок гас, замечание 29).
+        /// An object's distance band (like CullingGroup.GetDistance): index of the first
+        /// threshold the object is closer than; beyond all of them — bounds.Length.
+        /// Distance is from the nearest boat to the surface of the object's sphere: around each
+        /// boat the world is as in single-player, however far apart the boats are.
         /// </summary>
         public static int CullBand(float distToBoat1, float distToBoat2, float radius, IList<float> bounds)
         {
@@ -391,18 +388,18 @@ namespace DredgeSplitScreen
             return bounds.Count;
         }
 
-        // ------------------------------------------------ лодка 2
+        // ------------------------------------------------ boat 2
 
         public enum Boat2Source { Saved = 0, CopyOfBoat1 = 1, NewBoat = 2 }
 
-        /// <summary>Откуда лодка 2: файл лодки 2 есть — из него; иначе по выбору «Из одиночной» (метка «новая лодка») — новая, иначе копия лодки 1.</summary>
+        /// <summary>Where boat 2 comes from: a boat 2 file exists — from it; otherwise, if "From single-player" was chosen with the "new boat" mark — a new one, otherwise a copy of boat 1.</summary>
         public static Boat2Source Boat2From(bool savedFileLoads, bool newBoatMark) =>
             savedFileLoads ? Boat2Source.Saved : newBoatMark ? Boat2Source.NewBoat : Boat2Source.CopyOfBoat1;
     }
 
     /// <summary>
-    /// Очередь с устареванием: игрок уведомления для асинхронного завершения
-    /// строки (CoopNotifications). Записи старше maxAge выбрасываются.
+    /// Queue with expiry: the notification player for asynchronous line
+    /// completion (CoopNotifications). Entries older than maxAge are dropped.
     /// </summary>
     internal sealed class ExpiringQueue<T>
     {

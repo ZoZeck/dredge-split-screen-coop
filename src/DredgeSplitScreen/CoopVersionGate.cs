@@ -4,24 +4,24 @@ using Winch.Core;
 namespace DredgeSplitScreen
 {
     /// <summary>
-    /// Кооп — только на проверенных версиях DREDGE (CoopRules.SupportedGameVersions).
-    /// Игра обновилась до незнакомой версии — кооп не включается: кнопка «Кооп (2 игрока)»
-    /// показывает объяснение вместо кооп-слотов, CoopBoat.TrySetup отказывает. Одиночная
-    /// игра работает как обычно. Так обновление игры не ломает кооп-сохранения.
+    /// Co-op only on tested DREDGE versions (CoopRules.SupportedGameVersions).
+    /// If the game updates to an unknown version, co-op stays off: the "Co-op (2 players)" button
+    /// shows an explanation instead of the co-op slots, CoopBoat.TrySetup refuses. Single-player
+    /// works as usual. This way a game update can't break co-op saves.
     /// </summary>
     internal static class CoopVersionGate
     {
         public const string KeyBlocked = "coop.version-blocked";
         public const string KeyOk = "coop.ok";
 
-        /// <summary>Подмена версии для проверки (тестовая команда gameversion).</summary>
+        /// <summary>Version override for testing (test command gameversion).</summary>
         public static string Override;
         public static string Current => Override ?? Application.version;
         public static bool Supported => CoopRules.GameVersionSupported(Current);
         public static bool LastShown { get; private set; }
         private static bool _logged;
 
-        /// <summary>Можно ли включать кооп; если нет — в журнал (один раз за запуск).</summary>
+        /// <summary>Whether co-op may be enabled; if not, logs it (once per launch).</summary>
         public static bool Allow()
         {
             if (Supported) return true;
@@ -33,7 +33,7 @@ namespace DredgeSplitScreen
             return false;
         }
 
-        /// <summary>Окно с объяснением, почему кооп выключен.</summary>
+        /// <summary>Dialog explaining why co-op is disabled.</summary>
         public static void ShowBlocked()
         {
             Allow();

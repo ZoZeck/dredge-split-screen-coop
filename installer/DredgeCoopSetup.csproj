@@ -1,9 +1,9 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
   <!--
-    Установщик для обычных игроков: одно окно, игрок указывает папку DREDGE,
-    установщик сам скачивает Winch и мод с GitHub и ставит их.
-    .NET Framework 4.8 есть в любой Windows 10/11 — ничего доставлять не нужно.
+    Installer for regular players: a single window, the player points to the DREDGE folder,
+    the installer downloads Winch and the mod from GitHub and installs them itself.
+    .NET Framework 4.8 ships with every Windows 10/11 — nothing extra to install.
   -->
   <PropertyGroup>
     <OutputType>WinExe</OutputType>

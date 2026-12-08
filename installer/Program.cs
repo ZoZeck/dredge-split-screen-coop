@@ -10,15 +10,15 @@ namespace DredgeCoopSetup
         private static extern bool AttachConsole(int pid);
 
         /// <summary>
-        /// Обычный запуск — окно установщика. Для проверки:
-        ///   --game &lt;папка&gt;        папка игры вместо найденной
-        ///   --winch-zip &lt;zip&gt;    свой архив Winch вместо загрузки
-        ///   --mod-zip &lt;zip&gt;      свой архив мода вместо загрузки
-        ///   --no-winch            не ставить Winch
-        ///   --keep-new-winch      с --silent: Winch новее проверенного — оставить (по умолчанию — вернуть проверенный)
-        ///   --silent              установить без окна (код выхода 0 — успех)
-        ///   --uninstall           с --silent: удалить мод
-        ///   --shot &lt;png&gt;         сохранить снимок окна и выйти
+        /// Normal launch opens the installer window. For testing:
+        ///   --game &lt;folder&gt;      game folder instead of the detected one
+        ///   --winch-zip &lt;zip&gt;    own Winch archive instead of downloading
+        ///   --mod-zip &lt;zip&gt;      own mod archive instead of downloading
+        ///   --no-winch            do not install Winch
+        ///   --keep-new-winch      with --silent: keep a Winch newer than the tested one (default: restore the tested one)
+        ///   --silent              install without a window (exit code 0 means success)
+        ///   --uninstall           with --silent: remove the mod
+        ///   --shot &lt;png&gt;         save a screenshot of the window and exit
         /// </summary>
         [STAThread]
         private static int Main(string[] args)
@@ -45,7 +45,7 @@ namespace DredgeCoopSetup
 
             if (silent)
             {
-                AttachConsole(-1);   // вывод в консоль, из которой запущен (окна у программы нет)
+                AttachConsole(-1);   // output to the console it was launched from (the program has no window)
                 try
                 {
                     if (game == null) throw new Exception("game folder not found");

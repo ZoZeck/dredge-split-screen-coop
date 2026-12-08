@@ -4,14 +4,14 @@ using InControl;
 namespace DredgeSplitScreen
 {
     /// <summary>
-    /// В коопе — только геймпады (решение пользователя 2026-12-06).
+    /// Co-op is gamepad-only (project owner's decision (2026-12-06)).
     ///
-    /// DredgeInputManager.Update берёт «текущий источник ввода» из
-    /// controls.LastInputType: стоит шевельнуть мышью или нажать клавишу —
-    /// подсказки управления у обоих переключаются на значки клавиатуры, а курсор
-    /// сетки начинает ходить за мышью (GridManager / CursorProxy смотрят
-    /// IsUsingController). В коопе перед каждым Update источник выставляется в
-    /// «устройство»: значки и курсор — всегда геймпадные.
+    /// DredgeInputManager.Update takes the "current input source" from
+    /// controls.LastInputType: move the mouse or press a key and both players'
+    /// control prompts switch to keyboard icons, and the grid cursor starts
+    /// following the mouse (GridManager / CursorProxy check IsUsingController).
+    /// In co-op the source is set to "device" before every Update, so icons and
+    /// the cursor are always gamepad ones.
     /// </summary>
     [HarmonyPatch(typeof(DredgeInputManager), "Update")]
     internal static class CoopGamepadOnly
@@ -23,9 +23,9 @@ namespace DredgeSplitScreen
             AccessTools.FieldRefAccess<DredgeInputManager, System.Action<BindingSourceType, InputDeviceStyle>>("OnInputChanged");
 
         /// <summary>
-        /// При запуске коопа: значки P2 скопированы с интерфейса P1 (там мог быть
-        /// клавиатурный ввод), а «ввод сменился» до P2 сам не дойдёт — его источник
-        /// и так «устройство». Рассылаем событие от имени каждого игрока.
+        /// On co-op start: P2's icons are copied from P1's UI (which may have had
+        /// keyboard input), and "input changed" never reaches P2 on its own, since its
+        /// source is already "device". Raise the event on behalf of each player.
         /// </summary>
         public static void Kick()
         {
