@@ -6,6 +6,6 @@ MAIN="$DREDGE_DIR"
 src="$MAIN/Mods/ZoZeck.DredgeSplitScreenCoop"
 for g in "$(dirname "$MAIN")"/DREDGE-*; do
   [ -d "$g/Mods/ZoZeck.DredgeSplitScreenCoop" ] || continue
-  if cp "$src/DredgeSplitScreen.dll" "$src/DredgeSplitScreen.pdb" "$g/Mods/ZoZeck.DredgeSplitScreenCoop/" 2>/dev/null; then echo "мод скопирован в $g"
-  else echo "не скопировано в $g: игра там запущена — закройте её и повторите"; fi
+  if cp "$src/DredgeSplitScreen.dll" "$src/DredgeSplitScreen.pdb" "$g/Mods/ZoZeck.DredgeSplitScreenCoop/" 2>/dev/null; then echo "mod copied to $g"
+  else echo "not copied to $g: the game is running there — close it and try again"; fi
 done

@@ -16,7 +16,7 @@ cp "$OUT/build/DredgeSplitScreen.dll" "$OUT/build/mod_meta.json" "$DIR/"
 cp LICENSE README.md README_RU.md "$DIR/"
 # the player build must contain no test code
 for w in CoopTest VirtualGamepad UiDump SceneDump CoopAutorun; do
-  if grep -q -a "$w" "$DIR/DredgeSplitScreen.dll"; then echo "FAIL: в сборке для игроков есть $w"; exit 1; fi
+  if grep -q -a "$w" "$DIR/DredgeSplitScreen.dll"; then echo "FAIL: the player build contains $w"; exit 1; fi
 done
 ZIP="$OUT/$GUID.zip"
 powershell.exe -NoProfile -Command "Compress-Archive -Path '$(cygpath -w "$DIR")\*' -DestinationPath '$(cygpath -w "$ZIP")' -Force"
@@ -24,6 +24,6 @@ rm -rf "$OUT/build"
 # setup program: installs Winch 0.6.2 and the mod from the latest GitHub release
 dotnet build installer -c Release -o "$OUT/setup" -v q --nologo >/dev/null
 cp "$OUT/setup/DREDGE-SplitScreen-Coop-Setup.exe" "$OUT/" && rm -rf "$OUT/setup"
-echo "установщик: $OUT/DREDGE-SplitScreen-Coop-Setup.exe"
-echo "готово: $ZIP (версия $VER — тег выпуска)"
+echo "setup: $OUT/DREDGE-SplitScreen-Coop-Setup.exe"
+echo "done: $ZIP (version $VER — the release tag)"
 ls -l "$DIR"

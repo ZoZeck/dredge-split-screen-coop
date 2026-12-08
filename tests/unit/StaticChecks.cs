@@ -30,9 +30,9 @@ namespace DredgeSplitScreen
             if (_game != null) return _game;
             string game = Environment.GetEnvironmentVariable("DREDGE_DIR");
             string dir = Environment.GetEnvironmentVariable("DREDGE_MANAGED")
-                         ?? (game != null ? Path.Combine(game, "DREDGE_Data", "Managed") : throw new Exception("не задан DREDGE_DIR — папка игры (или DREDGE_MANAGED)"));
+                         ?? (game != null ? Path.Combine(game, "DREDGE_Data", "Managed") : throw new Exception("DREDGE_DIR is not set — the game folder (or DREDGE_MANAGED)"));
             string path = Path.Combine(dir, "Assembly-CSharp.dll");
-            if (!File.Exists(path)) throw new Exception($"нет DLL игры: {path} (задайте DREDGE_MANAGED)");
+            if (!File.Exists(path)) throw new Exception($"no game DLL: {path} (set DREDGE_MANAGED)");
             var resolver = new DefaultAssemblyResolver();
             resolver.AddSearchDirectory(dir);
             _game = ModuleDefinition.ReadModule(path, new ReaderParameters { AssemblyResolver = resolver });
@@ -43,7 +43,7 @@ namespace DredgeSplitScreen
         {
             if (_mod != null) return _mod;
             string path = Environment.GetEnvironmentVariable("DS_MOD_DLL") ?? Path.Combine(RepoRoot(), "local", "buildcheck", "DredgeSplitScreen.dll");
-            if (!File.Exists(path)) throw new Exception($"нет DLL мода: {path} (соберите: tools/run-unit-tests.sh)");
+            if (!File.Exists(path)) throw new Exception($"no mod DLL: {path} (build it: tools/run-unit-tests.sh)");
             _mod = ModuleDefinition.ReadModule(path);
             return _mod;
         }
@@ -154,8 +154,8 @@ namespace DredgeSplitScreen
             var uses = ModNameUses();
             var missing = uses.Where(u => { var gt = GameType(u.Type); return gt == null || !HasMember(gt, u.Name); })
                               .Select(u => $"{u.Type}.{u.Name} ({u.Where})").Distinct().OrderBy(s => s).ToList();
-            True(uses.Count > 50, $"найдено обращений по имени: {uses.Count} — разбор DLL мода сломан?");
-            if (missing.Count > 0) throw new Exception($"в игре нет {missing.Count} имён: " + string.Join("; ", missing));
+            True(uses.Count > 50, $"name references found: {uses.Count} — is parsing the mod DLL broken?");
+            if (missing.Count > 0) throw new Exception($"the game lacks {missing.Count} names: " + string.Join("; ", missing));
         }
 
         // ============================================== 2. player events
@@ -176,10 +176,10 @@ namespace DredgeSplitScreen
         private static void Static_LocalEventsExist()
         {
             var local = ModLocalEvents();
-            True(local.Count >= 30, $"событий игрока в CoopEvents: {local.Count}");
+            True(local.Count >= 30, $"player events in CoopEvents: {local.Count}");
             var names = GameEventNames();
             var missing = local.Where(e => !names.Contains(e)).ToList();
-            if (missing.Count > 0) throw new Exception("в игре нет событий: " + string.Join(", ", missing));
+            if (missing.Count > 0) throw new Exception("the game lacks events: " + string.Join(", ", missing));
         }
 
         // ============================================== 3. where player events are raised
@@ -284,14 +284,14 @@ namespace DredgeSplitScreen
         private static void Static_PlayerEventRaiseSitesReviewed()
         {
             var sites = PlayerEventRaiseSites();
-            True(sites.Count > 30, $"мест подъёма событий игрока: {sites.Count}");
+            True(sites.Count > 30, $"player event raise sites: {sites.Count}");
             var uncovered = sites.Where(s => s.Cover == RaiseCover.Closure || s.Cover == RaiseCover.StaticMethod || s.Cover == RaiseCover.PlainClass)
                                  .Select(s => s.Method + " -> " + s.Event).Distinct().OrderBy(s => s).ToList();
             var reviewed = new HashSet<string>(ReviewedRaiseSites());
             var fresh = uncovered.Where(s => !reviewed.Contains(s)).ToList();
             var stale = reviewed.Where(s => !uncovered.Contains(s)).ToList();
-            if (fresh.Count > 0) throw new Exception($"не разобрано {fresh.Count} мест: " + string.Join("; ", fresh));
-            if (stale.Count > 0) throw new Exception($"в списке разобранных есть исчезнувшие места: " + string.Join("; ", stale));
+            if (fresh.Count > 0) throw new Exception($"{fresh.Count} sites not reviewed: " + string.Join("; ", fresh));
+            if (stale.Count > 0) throw new Exception($"the reviewed list has sites that no longer exist: " + string.Join("; ", stale));
         }
     }
 }

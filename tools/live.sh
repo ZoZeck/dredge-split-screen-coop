@@ -13,7 +13,7 @@ if [ $# -gt 0 ]; then
 fi
 sleep "$WAIT"
 L=$(find "$GAME/Logs" -maxdepth 1 -name 'Winch-*.log' -newer "$ROOT/local/live-$NAME.mark" 2>/dev/null | xargs -r ls -t | head -1)
-[ -z "$L" ] && { echo "нет журнала живой игры"; exit 1; }
+[ -z "$L" ] && { echo "no log of the live game"; exit 1; }
 POS="$ROOT/local/live-$NAME.pos"
 [ -f "$POS" ] && [ "$(head -1 "$POS")" = "$L" ] && FROM=$(tail -1 "$POS") || FROM=0
 TOTAL=$(wc -l < "$L")

@@ -41,7 +41,7 @@ while [ $SECONDS -lt $END ]; do
   sleep 3
 done
 L=$(newest_log)
-[ -z "$L" ] && { echo "LOG: (игра не запустилась — нового лога нет)"; exit 1; }
+[ -z "$L" ] && { echo "LOG: (the game did not start — no new log)"; exit 1; }
 echo "LOG: $L"
 grep -E "SplitScreen. TEST|coop setup failed|ERROR|patched methods|Harmony failed" "$L" | grep -v "Shipwright" | grep -v "TEST > wait\|TEST > stick\|TEST > press\|TEST > hold\|TEST > release" | sed 's/^\[[0-9-]* \([0-9:]*\)\] \[DredgeSplitScreen\] \[[A-Z]*\] : \[SplitScreen\]//' | cut -c1-400
 echo "SHOTS:"; ls "$GAME/Logs/shots" 2>/dev/null

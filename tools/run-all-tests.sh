@@ -15,9 +15,9 @@ FILTERS=("$@")
 fail=0
 
 if [ -z "$DRY" ]; then
-  echo "=== быстрые тесты правил (код)"
+  echo "=== code tests (rules, no game)"
   unit=$(tools/run-unit-tests.sh 2>&1) || fail=1
-  echo "$unit" | grep -E "FAIL|ИТОГ"
+  echo "$unit" | grep -E "FAIL|TOTAL"
 fi
 
 REG=tests/regression.yaml
@@ -52,11 +52,11 @@ for i in $(seq 0 $((n-1))); do
   pids+=($!)
 done
 for p in "${pids[@]}"; do wait $p; done
-echo "=== игровые сценарии: $k на $n копиях игры за $((SECONDS-start)) с"
+echo "=== in-game scenarios: $k on $n game copies in $((SECONDS-start)) s"
 for i in $(seq 0 $((n-1))); do
   [ -s "local/suite-$i.txt" ] || continue
   L=$(grep -m1 '^LOG: ' "local/suite-$i.out" | sed 's/^LOG: //')
-  [ -z "$L" ] && { echo "  копия $i: нет лога"; fail=1; continue; }
+  [ -z "$L" ] && { echo "  copy $i: no log"; fail=1; continue; }
   awk '
     /TEST SECTION /     { if (name != "") report(); name=$0; sub(/.*TEST SECTION /, "", name); p=0; f=0; e=0; lines=""; next }
     /TEST EXPECT .*: PASS/ { p++; next }
@@ -64,12 +64,12 @@ for i in $(seq 0 $((n-1))); do
     /TEST UNITY (Error|Exception):/ { e++; x=$0; sub(/.*TEST UNITY /, "", x); lines=lines "    UNITY " substr(x,1,160) "\n"; next }
     /TEST: script finished/ { done=1 }
     function report() { printf "%-24s pass=%d fail=%d unity=%d\n%s", name, p, f, e, lines; if (f>0||e>0) bad=1 }
-    END { if (name != "") report(); if (!done) { print "  НЕ ЗАВЕРШИЛСЯ"; bad=1 } exit bad }
+    END { if (name != "") report(); if (!done) { print "  DID NOT FINISH"; bad=1 } exit bad }
   ' "$L" || fail=1
   g="${games[$i]}"
   mkdir -p "local/test-shots/suite-$i" && cp "$g"/Logs/shots/*.png "local/test-shots/suite-$i/" 2>/dev/null
   w=$(cygpath -w "$g/DREDGE.exe")
   powershell.exe -NoProfile -Command "Get-Process -Name DREDGE -ErrorAction SilentlyContinue | Where-Object { \$_.Path -eq '$w' } | Stop-Process -Force" >/dev/null 2>&1
 done
-[ $fail -eq 0 ] && echo "ИТОГ: всё прошло" || echo "ИТОГ: есть провалы"
+[ $fail -eq 0 ] && echo "TOTAL: all passed" || echo "TOTAL: there are failures"
 exit $fail

@@ -10,6 +10,6 @@ for g in "$(dirname "$DREDGE_DIR")"/DREDGE-*; do
   if cp "$DREDGE_DIR/Mods/ZoZeck.DredgeSplitScreenCoop/DredgeSplitScreen.dll" "$DREDGE_DIR/Mods/ZoZeck.DredgeSplitScreenCoop/DredgeSplitScreen.pdb" "$g/Mods/ZoZeck.DredgeSplitScreenCoop/" 2>/dev/null; then
     echo "copied to $g"
   else
-    echo "NOT copied to $g (игра там запущена) — потом: tools/sync-mod.sh"
+    echo "NOT copied to $g (the game is running there) — later: tools/sync-mod.sh"
   fi
 done
