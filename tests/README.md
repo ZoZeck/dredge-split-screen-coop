@@ -11,14 +11,14 @@ Three levels, from fast to slow. New behaviour is covered by code tests where po
 | One scenario | `DREDGE_DIR=…/DREDGE tools/run-test.sh <file> <sec>` | ~1 min |
 
 `tools/run-all-tests.sh` runs the code tests first, then the in-game ones; exit code 1 on failure.
-The old way (one game launch per scenario): `tools/run-all-tests-separate.sh`.
 
 In test mode the mod connects two virtual gamepads and runs the scenario line by line. Saves are not written in tests.
 
 **Game copies.** The main one is `DREDGE_DIR`, the second is `DREDGE_DIR2`, for example `…/DREDGE-2` (a copy of the game folder with `steam_appid.txt` next to the exe; both are started straight from the exe, Steam must be running). Each copy has its own mod, `autotest.txt` and `Logs`, and its own lock `local/lock-<folder>` — whoever holds it plays. `tools/build.sh` builds the mod into the main copy and copies it to all others (a copy busy with a running game — later with `tools/sync-mod.sh`).
 
 - `regression/` — scenarios with `expect` checks.
-- `scenarios/` — exploration scenarios (screenshots, state dumps).
+- `scenarios.yaml` — exploration scenarios without checks (screenshots, state dumps, performance), all in one file: `tools/run-scenario.sh <name>` runs one, `tools/run-scenario.sh` lists them.
+- `fixtures/test-save/` — the test save the game starts from.
 
 ## Scenario commands (main ones)
 
@@ -31,7 +31,7 @@ In test mode the mod connects two virtual gamepads and runs the scenario line by
 | `minigame <type>`, `teleport <point>` | replace the minigame, move the boat to a fishing spot |
 | `call <Type> <Method> [part of path]` | call a game method (for example, show the catch tray) |
 | `terminal p2 <command>` | a game console command as a player (`world.event GreatWhite`, `damage`) |
-| `shot <name>`, `uiexport <name>`, `state`, `hull`, `near` | screenshot, UI export, state, hull damage, distances to world events. The screenshot is taken at the end of the frame: commands after `shot` up to the next `wait`/`expect` end up in the frame — add a `wait` |
+| `shot <name>`, `state`, `hull`, `near` | screenshot, state, hull damage, distances to world events. The screenshot is taken at the end of the frame: commands after `shot` up to the next `wait`/`expect` end up in the frame — add a `wait` |
 | `ability p1\|p2 <name>` | use an ability as a player (manifest — island teleport, lights, etc.) |
 | `savewrites on\|off` | allow the game to write saves — only into the `-dssaves` test folder; `reset` restores it |
 | `clicktext <label>`, `objinfo <part of path>` | press a button by its label; object components and their event subscribers |
@@ -79,4 +79,4 @@ In test mode the log records who asks to show a notification and as which player
 
 ## Test saves
 
-`run-test.sh` starts the game with `-dssaves local/testdata/<copy>` and before that fills the folder from the fixture `tests/fixtures/saves` (test slot 1 and settings). Autotests never touch the player's saves in LocalLow — otherwise both game copies would share one folder.
+`run-test.sh` starts the game with `-dssaves local/testdata/<copy>` and before that fills the folder from the fixture `tests/fixtures/test-save` (test slot 1 and settings; `tools/env.sh` gives the files the names the game expects). Autotests never touch the player's saves in LocalLow — otherwise both game copies would share one folder.

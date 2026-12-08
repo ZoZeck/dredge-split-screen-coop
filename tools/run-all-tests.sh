@@ -6,7 +6,6 @@
 # re-read from disk, back to the menu). Summary per scenario; exit code 1 on failure.
 # tools/run-all-tests.sh 04 18 — only scenarios whose name contains "04" or "18".
 # DREDGE_DIR2=none — one game copy only.
-# The old way (one game launch per scenario): tools/run-all-tests-separate.sh.
 cd "$(dirname "$0")/.."
 . "$(dirname "${BASH_SOURCE[0]}")/env.sh"
 MAIN="$DREDGE_DIR"

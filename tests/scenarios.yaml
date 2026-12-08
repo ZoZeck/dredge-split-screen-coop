@@ -1,0 +1,1016 @@
+# Exploration scenarios for the test build: screenshots, state dumps, performance.
+# Unlike tests/regression they have no expect checks.
+#
+# Each key is a scenario name; its block holds the commands of the test mode, one per line
+# (see tests/README.md). Run one with:  tools/run-scenario.sh <name> [timeout-sec]
+# List them with:  tools/run-scenario.sh
+
+boat-colliders: |
+  continue
+  waitfor game 120
+  wait 3
+  coop
+  wait 4
+  boatcolliders
+  wait 1
+
+docks-both: |
+  continue
+  waitfor game 120
+  wait 3
+  coop
+  wait 4
+  drive p2 5.5 0 3.5 60
+  press p2 A 9
+  wait 10
+  waitfor p2docked 20
+  shot r1-p2docked
+  press p2 RIGHT
+  wait 1
+  press p2 RIGHT
+  wait 1
+  shot r2-p2select
+  press p2 A
+  wait 4
+  press p1 RIGHT
+  wait 1
+  click CoopHalf_P1/DockUI/DestinationButtonContainer/DestinationButton: Storage
+  wait 3
+  shot r3-both
+  state r3
+
+dump-threats: |
+  continue
+  waitfor game 120
+  wait 3
+  coop
+  wait 4
+  threats
+
+fishing-both: |
+  continue
+  waitfor game 120
+  wait 3
+  coop
+  wait 3
+  drive p2 poi 60
+  press p2 A
+  wait 2
+  actions
+  prompts
+  shot p2-harvest
+  press p2 B
+  wait 1.5
+  hold p1 B
+  wait 2
+  release p1 B
+  waitfor p1undocked 12
+  wait 2
+  drive p1 poi 60
+  press p1 A
+  wait 2
+  actions
+  prompts
+  shot p1-harvest
+  press p1 B
+  wait 1.5
+
+focus-frames: |
+  continue
+  waitfor game 120
+  wait 3
+  coop
+  wait 4
+  shot n0-start
+  press p1 RIGHT
+  wait 1
+  press p2 Y
+  wait 2
+  press p2 RB
+  wait 1.5
+  press p2 DOWN
+  wait 1
+  shot n1-both
+  press p1 RIGHT
+  wait 1
+  press p2 RIGHT
+  wait 1
+  shot n2-both-moved
+
+fog-control: |
+  continue
+  waitfor game 120
+  wait 3
+  coop
+  wait 4
+  hold p1 B
+  wait 2
+  release p1 B
+  waitfor p1undocked 12
+  wait 2
+  tomodifier p1 Fog
+  tomodifier p2 Fog
+  wait 4
+  env
+  shot fog-both
+
+layout-coop: |
+  continue
+  waitfor game 120
+  wait 3
+  coop
+  wait 4
+  shot c1-start
+  press p1 RIGHT
+  wait 1
+  click GameCanvas/DockUI/DestinationButtonContainer/DestinationButton: Fishmonger
+  wait 4
+  shot c2-p1fish
+  press p2 Y
+  wait 2
+  shot c3-p2inv
+  press p2 B
+  wait 1.5
+  press p1 B
+  wait 3
+  press p1 RIGHT
+  wait 1
+  click GameCanvas/DockUI/DestinationButtonContainer/DestinationButton: Storage
+  wait 3
+  shot c4-p1storage
+  press p1 B
+  wait 3
+  press p1 RIGHT
+  wait 1
+  click GameCanvas/DockUI/DestinationButtonContainer/DestinationButton: Shipwright
+  wait 3
+  press p1 A
+  wait 1.3
+  press p1 A
+  wait 1.3
+  press p1 A
+  wait 1.3
+  press p1 A
+  wait 1.3
+  press p1 A
+  wait 1.3
+  press p1 A
+  wait 1.3
+  press p1 A
+  wait 1.3
+  press p1 A
+  wait 1.3
+  press p1 A
+  wait 1.3
+  press p1 A
+  wait 1.3
+  press p1 A
+  wait 1.3
+  press p1 A
+  wait 1.3
+  press p1 A
+  wait 1.3
+  press p1 A
+  wait 1.3
+  press p1 A
+  wait 1.3
+  press p1 A
+  wait 1.3
+  wait 1
+  shot c5-p1ship
+  drive p2 poi 60
+  press p2 A
+  wait 2.5
+  shot c6-p2harvest
+  press p2 X
+  wait 2
+  shot c7-p2minigame
+  state end
+
+layout-fishing-tray: |
+  continue
+  waitfor game 120
+  wait 3
+  coop
+  wait 4
+  hold p1 B
+  wait 2
+  release p1 B
+  waitfor p1undocked 12
+  wait 2
+  minigame FISHING_RADIAL
+  teleport cloth
+  wait 2
+  press p1 A
+  wait 2.5
+  press p1 X
+  wait 2
+  shot g1-p1minigame
+  call HarvestMinigameView ShowStorageTray CoopHalf_P1
+  wait 2
+  press p2 Y
+  wait 2
+  shot g2-p1tray
+
+layout-fishing: |
+  continue
+  waitfor game 120
+  wait 3
+  coop
+  wait 4
+  hold p1 B
+  wait 2
+  release p1 B
+  waitfor p1undocked 12
+  wait 2
+  minigame FISHING_RADIAL
+  teleport cloth
+  wait 2
+  press p1 A
+  wait 2.5
+  shot f1-p1harvest
+  press p1 X
+  wait 2
+  shot f2-p1minigame
+  press p2 Y
+  wait 2
+  shot f3-both
+
+list-dock-buttons: |
+  continue
+  waitfor game 120
+  wait 3
+  coop
+  wait 4
+  focus
+  press p1 RIGHT
+  wait 1
+  focus
+  listbuttons
+  wait 1
+
+maps-both: |
+  continue
+  waitfor game 120
+  wait 3
+  coop
+  wait 4
+  hold p1 B
+  wait 2
+  release p1 B
+  waitfor p1undocked 12
+  wait 2
+  press p2 Y
+  wait 2
+  press p2 RB
+  wait 1.5
+  press p2 RIGHT
+  wait 1
+  press p2 A
+  wait 2.5
+  shot q1-p2map
+  state q1
+  stick p1 left 0 1
+  wait 4
+  stick p1 left 0 0
+  shot q2-p2map-p1moved
+  state q2
+  press p1 Y
+  wait 2
+  press p1 RB
+  wait 1.5
+  press p1 RIGHT
+  wait 1
+  press p1 A
+  wait 2.5
+  shot q3-bothmaps
+  press p2 B
+  wait 2
+  shot q4-p2closed
+
+monster-shark-p2: |
+  continue
+  waitfor game 120
+  wait 3
+  coop
+  wait 4
+  hold p1 B
+  wait 2
+  release p1 B
+  waitfor p1undocked 12
+  wait 2
+  stick p1 left 0 1
+  wait 6
+  stick p1 left 0 0
+  near before
+  terminal p2 world.event GreatWhite
+  wait 1
+  near t1
+  wait 3
+  near t2
+  wait 3
+  near t3
+  wait 3
+  near t4
+  wait 3
+  near t5
+  wait 3
+  near t6
+  wait 3
+  near t7
+  wait 3
+  near t8
+  wait 3
+  near t9
+  wait 3
+  near t10
+  wait 3
+  near t11
+  wait 3
+  near t12
+  wait 3
+  shot shark
+
+night-panic-control: |
+  continue
+  waitfor game 120
+  wait 3
+  coop
+  wait 4
+  hold p1 B
+  wait 2
+  release p1 B
+  waitfor p1undocked 12
+  wait 1
+  terminal p1 time.set 1.02
+  toghostrock p2
+  together p1
+  sanity p1 0
+  sanity p2 0
+  wait 4
+  sanity p1 0
+  sanity p2 0
+  wait 1
+  shot night-both-panic
+  sanity p1 1
+  sanity p2 1
+  wait 4
+  shot night-both-calm
+  lights
+
+p2-dock: |
+  continue
+  waitfor game 120
+  wait 10
+  coop
+  dockslots
+  wait 10
+  hold p1 B
+  wait 2
+  release p1 B
+  waitfor p1undocked 12
+  wait 1
+  stick p1 left 0 1
+  wait 10
+  stick p1 left 0 0
+  drive p2 5.5 0 3.5 60
+  wait 1
+  shot p2-near-dock
+  state p2-near-dock
+
+  press p2 A 9
+  wait 10
+  state p2-dock-A
+  shot p2-dock-A
+  wait 10
+  state p2-docked
+  shot p2-docked
+  actions
+  dockslots
+
+p2-map-after-p1: |
+  continue
+  waitfor game 120
+  wait 3
+  coop
+  wait 4
+  hold p1 B
+  wait 2
+  release p1 B
+  waitfor p1undocked 12
+  hold p2 B
+  wait 2
+  release p2 B
+  waitfor p2undocked 12
+  wait 2
+  press p1 Y
+  wait 2
+  press p1 RB
+  wait 1.5
+  press p1 RIGHT
+  wait 1
+  press p1 A
+  wait 3
+  expect p1map
+  focus
+  press p2 Y
+  wait 2
+  focus
+  expect p2window-inventory 2
+  press p2 RB
+  wait 1.5
+  focus
+  press p2 DOWN
+  wait 1
+  focus
+  press p2 UP
+  wait 0.7
+  focus
+  press p2 RIGHT
+  wait 1
+  focus
+  press p2 A
+  wait 3
+  focus
+  expect p2map
+  shot p2-after-p1
+
+panic-cams: |
+  continue
+  waitfor game 120
+  wait 3
+  coop
+  wait 4
+  sanity p2 0
+  sanity p1 1
+  wait 3
+  env
+  shot panic-cams
+
+pause-solo: |
+  continue
+  waitfor game 120
+  wait 4
+  press p1 START
+  wait 3
+  press p1 START
+  wait 2
+
+perf-heavy: |
+  continue
+  waitfor game 120
+  wait 3
+  coop
+  wait 4
+  hold p1 B
+  wait 2
+  release p1 B
+  waitfor p1undocked 12
+  wait 2
+  perf near-day 5
+  wait 6
+  edge p2 soft
+  wait 4
+  perf far-edge 5
+  wait 6
+  tomodifier p2 Fog
+  wait 4
+  perf far-fog 5
+  wait 6
+  terminal p1 time.set 1.02
+  wait 3
+  perf far-night 5
+  wait 6
+  sanity p1 0
+  sanity p2 0
+  toghostrock p2
+  wait 4
+  perf night-panic-rocks 5
+  wait 6
+  together p1
+  wait 4
+  perf together-night-rocks 5
+  wait 6
+
+perf-ui: |
+  continue
+  waitfor game 120
+  wait 3
+  coop
+  wait 4
+  hold p1 B
+  wait 2
+  release p1 B
+  waitfor p1undocked 12
+  wait 2
+  press p2 Y
+  wait 2
+  perf p2-cabin 4
+  wait 5
+  press p2 RB
+  wait 1.5
+  press p2 UP
+  wait 0.7
+  press p2 RIGHT
+  wait 1
+  press p2 A
+  wait 2.5
+  perf p2-map 4
+  wait 5
+  press p1 Y
+  wait 2
+  press p1 RB
+  wait 1.5
+  press p1 RIGHT
+  wait 1
+  press p1 A
+  wait 2.5
+  perf both-maps 4
+  wait 5
+  press p1 B
+  wait 1
+  press p1 B
+  wait 1
+  press p1 B
+  wait 1
+  press p2 B
+  wait 1
+  press p2 B
+  wait 1
+  press p2 B
+  wait 2
+  minigame FISHING_RADIAL
+  teleport cloth
+  wait 2
+  press p1 A
+  wait 2.5
+  perf p1-fishing 4
+  wait 5
+  press p1 X
+  wait 2
+  perf p1-fishing-active 4
+  wait 5
+
+perf: |
+  continue
+  waitfor game 120
+  wait 5
+  perf solo-dock 6
+  wait 7
+  coop
+  wait 5
+  perf coop-dock 6
+  wait 7
+  hold p1 B
+  wait 2
+  release p1 B
+  waitfor p1undocked 12
+  stick p1 left 0 1
+  wait 2
+  perf coop-sea 6
+  wait 7
+
+probe-events: |
+  continue
+  waitfor game 120
+  wait 3
+  coop
+  wait 4
+  events
+  hull start
+
+research: |
+  continue
+  waitfor game 120
+  wait 3
+  coop
+  wait 4
+  click CoopHalf_P1/DockUI/DestinationButtonContainer/BoatActionsDestinationUI(Clone)/SubDestinationContainer/BoatActionSubDestinationButton (2)
+  wait 3
+  shot research-p1
+  findtext Исслед
+  layoutdump research-p1
+
+resolutions: |
+  # Layout at the 10 most popular resolutions (Steam survey, November 2026, Windows).
+  # The test machine's screen is 1920x1080: each resolution is shown in its aspect ratio fitted into the screen
+  # (the game UI scales with the window height; 2560x1440 and 3840x2160 are 16:9 like 1920x1080).
+  # Screenshots: Logs/shots/res-<resolution>-<view>.png
+  wait 25
+  resolution 1920 1080 full
+  wait 4
+  screen 1920x1080
+  shot res-1920x1080-1title
+  resolution 1600 900
+  wait 4
+  screen 2560x1440
+  shot res-2560x1440-1title
+  resolution 1600 1000
+  wait 4
+  screen 2560x1600
+  shot res-2560x1600-1title
+  resolution 1600 900
+  wait 4
+  screen 3840x2160
+  shot res-3840x2160-1title
+  resolution 1920 804
+  wait 4
+  screen 3440x1440
+  shot res-3440x1440-1title
+  resolution 1600 1000
+  wait 4
+  screen 1920x1200
+  shot res-1920x1200-1title
+  resolution 1366 768
+  wait 4
+  screen 1366x768
+  shot res-1366x768-1title
+  resolution 1920 810
+  wait 4
+  screen 2560x1080
+  shot res-2560x1080-1title
+  resolution 1600 900
+  wait 4
+  screen 1600x900
+  shot res-1600x900-1title
+  resolution 1600 1000
+  wait 4
+  screen 2880x1800
+  shot res-2880x1800-1title
+  # co-op starts on ultrawide (3440x1440 -> a 1920x804 window): the first layout is built for it right away
+  resolution 1920 804
+  wait 3
+  continue
+  waitfor game 120
+  wait 3
+  coop
+  wait 6
+  resolution 1920 1080 full
+  wait 4
+  screen 1920x1080
+  shot res-1920x1080-2dock
+  press p1 Y
+  wait 1
+  press p2 Y
+  wait 2.5
+  findtext Назад в город
+  shot res-1920x1080-3hold
+  press p1 B
+  wait 1
+  press p2 B
+  wait 2
+  resolution 1600 900
+  wait 4
+  screen 2560x1440
+  shot res-2560x1440-2dock
+  press p1 Y
+  wait 1
+  press p2 Y
+  wait 2.5
+  findtext Назад в город
+  shot res-2560x1440-3hold
+  press p1 B
+  wait 1
+  press p2 B
+  wait 2
+  resolution 1600 1000
+  wait 4
+  screen 2560x1600
+  shot res-2560x1600-2dock
+  press p1 Y
+  wait 1
+  press p2 Y
+  wait 2.5
+  findtext Назад в город
+  shot res-2560x1600-3hold
+  press p1 B
+  wait 1
+  press p2 B
+  wait 2
+  resolution 1600 900
+  wait 4
+  screen 3840x2160
+  shot res-3840x2160-2dock
+  press p1 Y
+  wait 1
+  press p2 Y
+  wait 2.5
+  findtext Назад в город
+  shot res-3840x2160-3hold
+  press p1 B
+  wait 1
+  press p2 B
+  wait 2
+  resolution 1920 804
+  wait 4
+  screen 3440x1440
+  shot res-3440x1440-2dock
+  press p1 Y
+  wait 1
+  press p2 Y
+  wait 2.5
+  findtext Назад в город
+  shot res-3440x1440-3hold
+  press p1 B
+  wait 1
+  press p2 B
+  wait 2
+  resolution 1600 1000
+  wait 4
+  screen 1920x1200
+  shot res-1920x1200-2dock
+  press p1 Y
+  wait 1
+  press p2 Y
+  wait 2.5
+  findtext Назад в город
+  shot res-1920x1200-3hold
+  press p1 B
+  wait 1
+  press p2 B
+  wait 2
+  resolution 1366 768
+  wait 4
+  screen 1366x768
+  shot res-1366x768-2dock
+  press p1 Y
+  wait 1
+  press p2 Y
+  wait 2.5
+  findtext Назад в город
+  shot res-1366x768-3hold
+  press p1 B
+  wait 1
+  press p2 B
+  wait 2
+  resolution 1920 810
+  wait 4
+  screen 2560x1080
+  shot res-2560x1080-2dock
+  press p1 Y
+  wait 1
+  press p2 Y
+  wait 2.5
+  findtext Назад в город
+  shot res-2560x1080-3hold
+  press p1 B
+  wait 1
+  press p2 B
+  wait 2
+  resolution 1600 900
+  wait 4
+  screen 1600x900
+  shot res-1600x900-2dock
+  press p1 Y
+  wait 1
+  press p2 Y
+  wait 2.5
+  findtext Назад в город
+  shot res-1600x900-3hold
+  press p1 B
+  wait 1
+  press p2 B
+  wait 2
+  resolution 1600 1000
+  wait 4
+  screen 2880x1800
+  shot res-2880x1800-2dock
+  press p1 Y
+  wait 1
+  press p2 Y
+  wait 2.5
+  findtext Назад в город
+  shot res-2880x1800-3hold
+  press p1 B
+  wait 1
+  press p2 B
+  wait 2
+  resolution 1920 1080 full
+  wait 4
+  hold p2 B
+  wait 2
+  release p2 B
+  waitfor p2undocked 12
+  wait 1
+  hold p1 B
+  wait 2
+  release p1 B
+  waitfor p1undocked 12
+  wait 3
+  resolution 1920 1080 full
+  wait 4
+  screen 1920x1080
+  findtext Причалить
+  shot res-1920x1080-4sea
+  press p2 START
+  wait 2.5
+  shot res-1920x1080-5pause
+  press p2 START
+  wait 2
+  resolution 1600 900
+  wait 4
+  screen 2560x1440
+  findtext Причалить
+  shot res-2560x1440-4sea
+  press p2 START
+  wait 2.5
+  shot res-2560x1440-5pause
+  press p2 START
+  wait 2
+  resolution 1600 1000
+  wait 4
+  screen 2560x1600
+  findtext Причалить
+  shot res-2560x1600-4sea
+  press p2 START
+  wait 2.5
+  shot res-2560x1600-5pause
+  press p2 START
+  wait 2
+  resolution 1600 900
+  wait 4
+  screen 3840x2160
+  findtext Причалить
+  shot res-3840x2160-4sea
+  press p2 START
+  wait 2.5
+  shot res-3840x2160-5pause
+  press p2 START
+  wait 2
+  resolution 1920 804
+  wait 4
+  screen 3440x1440
+  findtext Причалить
+  shot res-3440x1440-4sea
+  press p2 START
+  wait 2.5
+  shot res-3440x1440-5pause
+  press p2 START
+  wait 2
+  resolution 1600 1000
+  wait 4
+  screen 1920x1200
+  findtext Причалить
+  shot res-1920x1200-4sea
+  press p2 START
+  wait 2.5
+  shot res-1920x1200-5pause
+  press p2 START
+  wait 2
+  resolution 1366 768
+  wait 4
+  screen 1366x768
+  findtext Причалить
+  shot res-1366x768-4sea
+  press p2 START
+  wait 2.5
+  shot res-1366x768-5pause
+  press p2 START
+  wait 2
+  resolution 1920 810
+  wait 4
+  screen 2560x1080
+  findtext Причалить
+  shot res-2560x1080-4sea
+  press p2 START
+  wait 2.5
+  shot res-2560x1080-5pause
+  press p2 START
+  wait 2
+  resolution 1600 900
+  wait 4
+  screen 1600x900
+  findtext Причалить
+  shot res-1600x900-4sea
+  press p2 START
+  wait 2.5
+  shot res-1600x900-5pause
+  press p2 START
+  wait 2
+  resolution 1600 1000
+  wait 4
+  screen 2880x1800
+  findtext Причалить
+  shot res-2880x1800-4sea
+  press p2 START
+  wait 2.5
+  shot res-2880x1800-5pause
+  press p2 START
+  wait 2
+  resolution 1920 1080 full
+  wait 3
+
+rest-layout: |
+  continue
+  waitfor game 120
+  wait 3
+  coop
+  wait 4
+  click CoopHalf_P1/DockUI/DestinationButtonContainer/BoatActionsDestinationUI(Clone)/SubDestinationContainer/BoatActionSubDestinationButton (1)
+  wait 2
+  findtext рассвет
+  shot rest-p1-waits
+  findtext Ждём
+  findtext Напарник
+  layoutdump rest-p1
+
+scrim-seam: |
+  continue
+  waitfor game 120
+  wait 3
+  coop
+  wait 4
+  hold p1 B
+  wait 2
+  release p1 B
+  waitfor p1undocked 12
+  hold p2 B
+  wait 2
+  release p2 B
+  waitfor p2undocked 12
+  wait 2
+  press p1 Y
+  wait 2
+  press p1 RB
+  wait 1.5
+  press p1 RIGHT
+  wait 1
+  press p1 A
+  wait 3
+  shot seam-p1map
+  press p2 Y
+  wait 2
+  press p2 RB
+  wait 1.5
+  press p2 UP
+  wait 0.7
+  press p2 RIGHT
+  wait 1
+  press p2 A
+  wait 3
+  shot seam-bothmaps
+
+seam-dock: |
+  continue
+  waitfor game 120
+  wait 3
+  coop
+  wait 4
+  drive p2 5.5 0 -12 30
+  wait 1
+  terminal p1 time.set 1.02
+  wait 3
+  reflfix off
+  wait 2
+  shot refl-off
+  reflfix on
+  wait 2
+  shot refl-on
+
+seam: |
+  continue
+  waitfor game 120
+  wait 3
+  coop
+  wait 4
+  hold p1 B
+  wait 2
+  release p1 B
+  waitfor p1undocked 12
+  stick p1 left 0 1
+  wait 3
+  stick p1 left 0 0
+  terminal p1 time.set 1.45
+  wait 3
+  shot seam-day
+
+tooltips-both: |
+  continue
+  waitfor game 120
+  wait 3
+  coop
+  wait 4
+  press p1 RIGHT
+  wait 1
+  click CoopHalf_P1/DockUI/DestinationButtonContainer/DestinationButton: Storage
+  wait 3
+  press p2 Y
+  wait 2.5
+  press p2 UP
+  wait 0.8
+  press p2 RIGHT
+  wait 1.2
+  shot m1-both
+  press p2 RIGHT
+  wait 1.2
+  shot m2-both
+
+weather-probe: |
+  continue
+  waitfor game 120
+  wait 3
+  coop
+  wait 4
+  weather
+  terminal p1 weather.list
+  wait 1

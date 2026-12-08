@@ -1,7 +1,0 @@
-continue
-waitfor game 120
-wait 3
-coop
-wait 4
-boatcolliders
-wait 1

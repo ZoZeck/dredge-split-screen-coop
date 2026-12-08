@@ -26,7 +26,7 @@
   </PropertyGroup>
 
   <ItemGroup Condition="'$(Configuration)' != 'Test'">
-    <Compile Remove="CoopTest.cs;CoopTestExpect.cs;CoopAutorun.cs;CoopDiagnostics.cs;UiExport.cs;UiDump.cs;SceneDump.cs" />
+    <Compile Remove="CoopTest.cs;CoopTestExpect.cs;CoopAutorun.cs;CoopDiagnostics.cs;CoopTestMinigame.cs;UiDump.cs;SceneDump.cs" />
   </ItemGroup>
 
   <ItemGroup>

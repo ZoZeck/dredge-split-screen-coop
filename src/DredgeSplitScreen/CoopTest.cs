@@ -417,7 +417,6 @@ namespace DredgeSplitScreen
                 case "dlgprobe": DialogueProbe(); break;
                 case "hudprobe": HudProbe(); break;
                 case "scaleprobe": ScaleProbe(); break;
-                case "uiexport": UiExport.Run(a.Length > 1 ? a[1] : "ui"); break;
                 case "call":
                     {
                         var type = AccessTools.TypeByName(a[1]);
@@ -1593,8 +1592,8 @@ namespace DredgeSplitScreen
                     }
                     break;
                 case "minigame":
-                    UiExport.ForcedMinigame = a[1] == "off" ? (HarvestMinigameType?)null : (HarvestMinigameType)Enum.Parse(typeof(HarvestMinigameType), a[1]);
-                    WinchCore.Log.Info($"[SplitScreen] TEST minigame -> {UiExport.ForcedMinigame}");
+                    CoopTestMinigame.Forced = a[1] == "off" ? (HarvestMinigameType?)null : (HarvestMinigameType)Enum.Parse(typeof(HarvestMinigameType), a[1]);
+                    WinchCore.Log.Info($"[SplitScreen] TEST minigame -> {CoopTestMinigame.Forced}");
                     break;
                 case "worldcam": WorldCam(a.Length > 1 && a[1] == "on"); break;
                 case "ui":

@@ -5,7 +5,7 @@
 # lock local/lock-<folder name>.
 # Copies are started straight from the exe (with steam_appid.txt next to it; Steam must be running).
 # Tests use their own saves: before the launch local/testdata/<copy> is filled
-# from the fixture (DS_FIXTURE, tests/fixtures/saves by default) and the game gets
+# from the fixture (DS_FIXTURE, tests/fixtures/test-save by default) and the game gets
 # -dssaves <folder>: autotests never touch the player's saves.
 SC="$1"; TO="${2:-240}"
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
@@ -23,8 +23,8 @@ cp "$SC" "$GAME/Mods/ZoZeck.DredgeSplitScreenCoop/autotest.txt"
 rm -f "$GAME/Logs/ui-dump.txt"
 kill_own
 sleep 3
-TD="$ROOT/local/testdata/$NAME"; FIX="${DS_FIXTURE:-$ROOT/tests/fixtures/saves}"
-rm -rf "$TD"; mkdir -p "$TD"; cp -r "$FIX/." "$TD/"
+TD="$ROOT/local/testdata/$NAME"; FIX="${DS_FIXTURE:-$ROOT/tests/fixtures/test-save}"
+fill_testdata "$TD" "$FIX"
 WTD=$(cygpath -w "$TD" 2>/dev/null || echo "$TD")
 MARK="$ROOT/local/launch-$NAME.mark"; touch "$MARK"   # only logs created after this launch count
 # Started from the exe (steam_appid.txt next to it): steam://rungameid will not start a second
