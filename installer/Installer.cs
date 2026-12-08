@@ -20,6 +20,7 @@ namespace DredgeCoopSetup
         public const string ModGuid = "ZoZeck.DredgeSplitScreenCoop";
         public const string ModRepo = "ZoZeck/dredge-split-screen-coop";
         public const string ModAsset = ModGuid + ".zip";
+        public const string BugReportUrl = "https://github.com/" + ModRepo + "/issues/new?template=bug_report.yml";
         public const string WinchRepo = "DREDGE-Mods/Winch";
         public const string WinchAsset = "Winch.zip";
 

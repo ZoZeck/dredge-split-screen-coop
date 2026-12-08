@@ -1,0 +1,95 @@
+name: "Bug report · Сообщить об ошибке"
+description: "Something went wrong in co-op · Что-то пошло не так в кооперативе"
+title: "[Bug]: "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for testing the beta! Attach two files from the game folder — they let us find the bug without extra questions.
+        Спасибо, что тестируете бету! Приложите два файла из папки игры — по ним мы найдём ошибку без лишних расспросов.
+
+  - type: dropdown
+    id: player
+    attributes:
+      label: "Which player had the problem? · У какого игрока?"
+      options:
+        - "Player 1 — left half · Игрок 1 — левая половина"
+        - "Player 2 — right half · Игрок 2 — правая половина"
+        - "Both · Оба"
+        - "Not sure · Не знаю"
+    validations:
+      required: true
+
+  - type: textarea
+    id: doing
+    attributes:
+      label: "What were you doing? · Что вы делали?"
+      placeholder: "P2 was fishing near Little Marrow while P1 was selling fish at the dock"
+    validations:
+      required: true
+
+  - type: textarea
+    id: wrong
+    attributes:
+      label: "What went wrong, and what did you expect? · Что пошло не так и что ожидали?"
+      placeholder: "P2's catch appeared in P1's hold. Expected it in P2's hold"
+    validations:
+      required: true
+
+  - type: input
+    id: where
+    attributes:
+      label: "Where in the game? · Где в игре?"
+      placeholder: "Greater Marrow, day 12, night"
+
+  - type: dropdown
+    id: often
+    attributes:
+      label: "How often? · Как часто?"
+      options:
+        - "Every time · Каждый раз"
+        - "Sometimes · Иногда"
+        - "Once · Один раз"
+
+  - type: textarea
+    id: logs
+    attributes:
+      label: "Log files · Файлы журнала"
+      description: |
+        Drag both files into this box · Перетащите в это поле оба файла:
+        `DREDGE/Logs/latest.log` and the newest file in · и самый новый файл из `DREDGE/Logs/coop-trace/`
+        The mod, game and Winch versions are in the first line of latest.log — no need to type them.
+        Версии мода, игры и Winch — в первой строке latest.log, вводить их не нужно.
+      placeholder: "Drop latest.log and the coop-trace file here · Перетащите сюда latest.log и файл coop-trace"
+    validations:
+      required: true
+
+  - type: textarea
+    id: media
+    attributes:
+      label: "Screenshot or video · Снимок или видео"
+      description: "Optional · Не обязательно"
+
+  - type: dropdown
+    id: store
+    attributes:
+      label: "Game version · Версия игры"
+      options:
+        - "Steam"
+        - "GOG"
+        - "Other · Другая"
+
+  - type: input
+    id: gamepads
+    attributes:
+      label: "Gamepads · Геймпады"
+      placeholder: "2× Xbox, DualSense + Xbox"
+
+  - type: checkboxes
+    id: attached
+    attributes:
+      label: "Before you send · Перед отправкой"
+      options:
+        - label: "I attached latest.log · Я приложил latest.log"
+          required: true

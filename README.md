@@ -86,7 +86,7 @@ To uninstall, delete that folder. Co-op saves stay in `saves-coop` next to the g
 
 ## Reporting a bug
 
-Open an [issue](../../issues) and attach two files from the game folder:
+Fill in the [bug report form](../../issues/new?template=bug_report.yml) (a free GitHub account is needed) and attach two files from the game folder:
 
 - `DREDGE/Logs/latest.log` — game and mod log;
 - the newest file in `DREDGE/Logs/coop-trace/` — the mod's detailed record.

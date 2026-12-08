@@ -75,6 +75,11 @@ namespace DredgeCoopSetup
             _uninstall.Click += async (s, e) => await Run(true);
             Controls.Add(_uninstall);
 
+            var report = new LinkLabel { Text = Text_.ReportBug, LinkColor = Muted, ActiveLinkColor = Cream, LinkBehavior = LinkBehavior.HoverUnderline, TextAlign = ContentAlignment.MiddleRight };
+            report.SetBounds(x + w - 360, 600 - 52, 200, 24);
+            report.Click += (s, e) => { try { Process.Start(Installer.BugReportUrl); } catch { } };
+            Controls.Add(report);
+
             Style(_close, Text_.Close, false); _close.SetBounds(x + w - 140, 600 - 64, 140, 44);
             _close.Click += (s, e) => Close();
             Controls.Add(_close);

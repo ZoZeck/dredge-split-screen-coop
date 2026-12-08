@@ -10,7 +10,7 @@ namespace DredgeCoopSetup
         public string WinchOld, WinchOk, WinchUpdate, WinchKeep,
             Title, GameFolder, Browse, Found, NotFound, NotGame, Store, WinchState, WinchNone, WinchHave,
             InstallWinch, Install, Update, Uninstall, Running, DownloadingWinch, InstallingWinch, DownloadingMod,
-            InstallingMod, Done, DoneHint, Removed, Failed, NoAsset, OpenFolder, Close, Beta, PickTitle, NoAccess;
+            InstallingMod, Done, DoneHint, ReportBug, Removed, Failed, NoAsset, OpenFolder, Close, Beta, PickTitle, NoAccess;
 
         private static Text En() => new Text
         {
@@ -45,6 +45,7 @@ namespace DredgeCoopSetup
             OpenFolder = "Open game folder",
             Close = "Close",
             Beta = "Beta · Windows · two gamepads",
+            ReportBug = "Report a bug",
             PickTitle = "Choose the DREDGE folder (the one with DREDGE.exe)",
             NoAccess = "No permission to write to the game folder. Run the setup as administrator.",
         };
@@ -82,6 +83,7 @@ namespace DredgeCoopSetup
             OpenFolder = "Открыть папку игры",
             Close = "Закрыть",
             Beta = "Бета · Windows · два геймпада",
+            ReportBug = "Сообщить об ошибке",
             PickTitle = "Укажите папку DREDGE (ту, где лежит DREDGE.exe)",
             NoAccess = "Нет прав на запись в папку игры. Запустите установщик от имени администратора.",
         };
