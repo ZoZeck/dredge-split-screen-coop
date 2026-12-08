@@ -12,8 +12,10 @@ namespace DredgeCoopSetup
 {
     /// <summary>
     /// Установка: Winch — в папку игры (как его ставит DREDGE Mod Manager), мод — в
-    /// Mods/&lt;ModGUID&gt;/, мод включается в mod_list.json. Архивы берутся из последних
-    /// выпусков на GitHub; для проверки можно подложить свои (--winch-zip, --mod-zip).
+    /// Mods/&lt;ModGUID&gt;/, мод включается в mod_list.json. Мод — из последнего выпуска на
+    /// GitHub; Winch — всегда ровно проверенная версия (WinchPinned) по прямой ссылке, архив
+    /// сверяется по SHA-256 (новый выпуск Winch или подменённый файл мод не сломают).
+    /// Для проверки можно подложить свои архивы (--winch-zip, --mod-zip).
     /// </summary>
     internal sealed class Installer
     {
@@ -28,8 +30,12 @@ namespace DredgeCoopSetup
         public bool InstallWinch = true;
         public Action<string, int> Progress = (s, p) => { };
 
-        /// <summary>Минимальная версия Winch для мода — как MinWinchVersion в mod_meta.json мода.</summary>
-        public const string MinWinch = "0.6.2";
+        /// <summary>Версия Winch, на которой мод проверен (= MinWinchVersion в mod_meta.json мода).
+        /// Новую версию Winch — сначала проверить, потом сменить здесь версию, ссылку и SHA-256
+        /// (SHA-256 GitHub показывает у файла выпуска: gh api repos/DREDGE-Mods/Winch/releases).</summary>
+        public const string WinchPinned = "0.6.2";
+        public const string WinchUrl = "https://github.com/DREDGE-Mods/Winch/releases/download/v0.6.2/Winch.zip";
+        public const string WinchSha256 = "f3e0f70b2a134165a94180e94955a8b1023db93aa929c70eeee81be81c238019";
 
         public static string ModDir(string game) => Path.Combine(game, "Mods", ModGuid);
 
@@ -46,9 +52,18 @@ namespace DredgeCoopSetup
             return "?";
         }
 
-        /// <summary>Подходит ли версия Winch моду (не старше MinWinch). Неизвестная — не подходит.</summary>
-        public static bool WinchOk(string version) =>
-            TryVersion(version, out var have) && TryVersion(MinWinch, out var need) && have >= need;
+        /// <summary>Установленный Winch против проверенного: None — нет или версия непонятна,
+        /// Older — старее, Same — та самая, Newer — новее (мод может работать с ошибками).</summary>
+        public enum WinchStatus { None, Older, Same, Newer }
+
+        public static WinchStatus Compare(string version)
+        {
+            if (!TryVersion(version, out var have) || !TryVersion(WinchPinned, out var pin)) return WinchStatus.None;
+            int c = Norm(have).CompareTo(Norm(pin));
+            return c < 0 ? WinchStatus.Older : c > 0 ? WinchStatus.Newer : WinchStatus.Same;
+        }
+
+        private static Version Norm(Version v) => new Version(v.Major, v.Minor, Math.Max(0, v.Build), Math.Max(0, v.Revision));
 
         private static bool TryVersion(string s, out Version v)
         {
@@ -84,7 +99,7 @@ namespace DredgeCoopSetup
             {
                 if (InstallWinch)
                 {
-                    string winch = WinchZip ?? Download(WinchRepo, WinchAsset, temp, Text.T.DownloadingWinch, 5, 40);
+                    string winch = WinchZip ?? DownloadWinch(temp);
                     Progress(Text.T.InstallingWinch, 45);
                     Extract(winch, game, stripSingleFolder: true);
                 }
@@ -112,6 +127,19 @@ namespace DredgeCoopSetup
             Progress(Text.T.Removed, 100);
         }
 
+        /// <summary>Скачать проверенный Winch по прямой ссылке и сверить SHA-256: не совпало — ничего не ставим.</summary>
+        private string DownloadWinch(string temp)
+        {
+            var file = Path.Combine(temp, WinchAsset);
+            Fetch(WinchUrl, file, Text.T.DownloadingWinch, 5, 40);
+            string sha;
+            using (var s = File.OpenRead(file))
+            using (var h = System.Security.Cryptography.SHA256.Create())
+                sha = BitConverter.ToString(h.ComputeHash(s)).Replace("-", "").ToLowerInvariant();
+            if (sha != WinchSha256) throw new Exception(Text.T.BadHash);
+            return file;
+        }
+
         /// <summary>Скачать файл последнего выпуска репозитория GitHub.</summary>
         private string Download(string repo, string asset, string temp, string what, int p0, int p1)
         {
@@ -119,7 +147,12 @@ namespace DredgeCoopSetup
             string url;
             using (var wc = Client())
             {
-                var json = wc.DownloadString($"https://api.github.com/repos/{repo}/releases/latest");
+                string json;
+                try { json = wc.DownloadString($"https://api.github.com/repos/{repo}/releases/latest"); }
+                catch (WebException e) when (e.Response is HttpWebResponse r && r.StatusCode == HttpStatusCode.NotFound)
+                { throw new Exception(string.Format(Text.T.NoRelease, repo)); }
+                catch (WebException e) when (e.Response == null)
+                { throw new Exception(Text.T.NoInternet); }
                 var rel = new JavaScriptSerializer().Deserialize<Dictionary<string, object>>(json);
                 var assets = (rel["assets"] as System.Collections.ArrayList)?.Cast<Dictionary<string, object>>() ?? Enumerable.Empty<Dictionary<string, object>>();
                 var a = assets.FirstOrDefault(x => string.Equals(x["name"] as string, asset, StringComparison.OrdinalIgnoreCase))
@@ -128,6 +161,13 @@ namespace DredgeCoopSetup
                 url = a["browser_download_url"] as string;
             }
             var file = Path.Combine(temp, asset);
+            Fetch(url, file, what, p0, p1);
+            return file;
+        }
+
+        private void Fetch(string url, string file, string what, int p0, int p1)
+        {
+            Progress(what, p0);
             using (var wc = Client())
             {
                 wc.DownloadProgressChanged += (s, e) => Progress($"{what} {e.ProgressPercentage}%", p0 + (p1 - p0) * e.ProgressPercentage / 100);
@@ -136,9 +176,9 @@ namespace DredgeCoopSetup
                 wc.DownloadFileCompleted += (s, e) => { err = e.Error; done.Set(); };
                 wc.DownloadFileAsync(new Uri(url), file);
                 done.WaitOne();
+                if (err is WebException we && we.Response == null) throw new Exception(Text.T.NoInternet);
                 if (err != null) throw err;
             }
-            return file;
         }
 
         private static WebClient Client()

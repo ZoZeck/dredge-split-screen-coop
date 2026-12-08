@@ -70,13 +70,13 @@ namespace DredgeCoopSetup
             _install.Click += async (s, e) => await Run(false);
             Controls.Add(_install);
 
-            _uninstall.Text = Text_.Uninstall; _uninstall.SetBounds(x + 240, 600 - 52, 200, 24);
+            _uninstall.Text = Text_.Uninstall; _uninstall.SetBounds(x + 240, 600 - 52, 120, 24);   // не шире — справа ссылка «Сообщить об ошибке»
             _uninstall.LinkColor = Muted; _uninstall.ActiveLinkColor = Cream; _uninstall.LinkBehavior = LinkBehavior.HoverUnderline;
             _uninstall.Click += async (s, e) => await Run(true);
             Controls.Add(_uninstall);
 
             var report = new LinkLabel { Text = Text_.ReportBug, LinkColor = Muted, ActiveLinkColor = Cream, LinkBehavior = LinkBehavior.HoverUnderline, TextAlign = ContentAlignment.MiddleRight };
-            report.SetBounds(x + w - 360, 600 - 52, 200, 24);
+            report.SetBounds(x + w - 320, 600 - 52, 160, 24);
             report.Click += (s, e) => { try { Process.Start(Installer.BugReportUrl); } catch { } };
             Controls.Add(report);
 
@@ -133,15 +133,21 @@ namespace DredgeCoopSetup
                 : "⚠  " + (string.IsNullOrEmpty(g) ? Text_.NotFound : Text_.NotGame);
 
             string winch = ok ? Installer.WinchVersion(g) : null;
-            bool fits = Installer.WinchOk(winch);
+            var st = winch == null ? Installer.WinchStatus.None : Installer.Compare(winch);
+            string pin = Installer.WinchPinned;
             _winchState.Visible = _updateWinch.Visible = ok && !store;
-            _winchState.ForeColor = winch == null || !fits ? Warn : Good;
+            _winchState.ForeColor = st == Installer.WinchStatus.Same ? Good : Warn;
             _winchState.Text = string.Format(Text_.WinchState,
-                winch == null ? Text_.WinchNone : fits ? string.Format(Text_.WinchOk, winch) : string.Format(Text_.WinchOld, winch, Installer.MinWinch));
-            // Winch нет или старый — ставится обязательно; подходит — по желанию
-            _updateWinch.Text = winch != null && fits ? Text_.WinchKeep : Text_.WinchUpdate;
-            _updateWinch.Checked = winch == null || !fits;
-            _updateWinch.Enabled = winch != null && fits;
+                winch == null ? string.Format(Text_.WinchNone, pin)
+                : st == Installer.WinchStatus.Same ? string.Format(Text_.WinchOk, winch)
+                : st == Installer.WinchStatus.Newer ? string.Format(Text_.WinchNew, winch, pin)
+                : string.Format(Text_.WinchOld, winch, pin));
+            // нет или старый — ставится обязательно; та самая — по желанию;
+            // новее — предлагаем вернуть проверенную (галочка стоит, снять можно)
+            _updateWinch.Text = string.Format(st == Installer.WinchStatus.Same ? Text_.WinchKeep
+                : st == Installer.WinchStatus.Newer ? Text_.WinchRollback : Text_.WinchUpdate, pin);
+            _updateWinch.Checked = st != Installer.WinchStatus.Same;
+            _updateWinch.Enabled = st == Installer.WinchStatus.Same || st == Installer.WinchStatus.Newer;
 
             bool installed = ok && Installer.ModInstalled(g);
             _install.Text = installed ? Text_.Update : Text_.Install;

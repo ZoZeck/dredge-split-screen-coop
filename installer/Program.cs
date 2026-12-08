@@ -15,6 +15,7 @@ namespace DredgeCoopSetup
         ///   --winch-zip &lt;zip&gt;    свой архив Winch вместо загрузки
         ///   --mod-zip &lt;zip&gt;      свой архив мода вместо загрузки
         ///   --no-winch            не ставить Winch
+        ///   --keep-new-winch      с --silent: Winch новее проверенного — оставить (по умолчанию — вернуть проверенный)
         ///   --silent              установить без окна (код выхода 0 — успех)
         ///   --uninstall           с --silent: удалить мод
         ///   --shot &lt;png&gt;         сохранить снимок окна и выйти
@@ -24,7 +25,7 @@ namespace DredgeCoopSetup
         {
             var inst = new Installer();
             string game = null, shot = null;
-            bool silent = false, uninstall = false, noWinch = false;
+            bool silent = false, uninstall = false, noWinch = false, keepNew = false;
             for (int i = 0; i < args.Length; i++)
             {
                 string Next() => i + 1 < args.Length ? args[++i] : null;
@@ -34,6 +35,7 @@ namespace DredgeCoopSetup
                     case "--winch-zip": inst.WinchZip = Next(); break;
                     case "--mod-zip": inst.ModZip = Next(); break;
                     case "--no-winch": noWinch = true; break;
+                    case "--keep-new-winch": keepNew = true; break;
                     case "--silent": silent = true; break;
                     case "--uninstall": uninstall = true; break;
                     case "--shot": shot = Next(); break;
@@ -47,13 +49,16 @@ namespace DredgeCoopSetup
                 try
                 {
                     if (game == null) throw new Exception("game folder not found");
-                    inst.Progress = (s, p) => Console.WriteLine($"{p,3}% {s}");
+                    string last = null;
+                    inst.Progress = (s, p) => { if (s == last) return; last = s; Console.WriteLine($"{p,3}% {s}"); };
                     if (uninstall) inst.Uninstall(game);
                     else
                     {
                         string have = Installer.WinchVersion(game);
-                        inst.InstallWinch = !noWinch && (have == null || !Installer.WinchOk(have));
-                        Console.WriteLine($"winch: {have ?? "none"} -> {(inst.InstallWinch ? "install" : "keep")}");
+                        var st = Installer.Compare(have);
+                        inst.InstallWinch = !noWinch && st != Installer.WinchStatus.Same && !(st == Installer.WinchStatus.Newer && keepNew);
+                        Console.WriteLine($"winch: {have ?? "none"} ({st}) -> {(inst.InstallWinch ? "install " + Installer.WinchPinned : "keep")}");
+                        if (st == Installer.WinchStatus.Newer) Console.WriteLine("warning: " + string.Format(Text.T.WinchNew, have, Installer.WinchPinned));
                         inst.Install(game);
                     }
                     return 0;
