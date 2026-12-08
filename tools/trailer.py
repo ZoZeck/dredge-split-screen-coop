@@ -2,6 +2,7 @@
 
   python tools/trailer.py <папка с дублями> <выход.gif|.webp> [папка для кадров монтажа]
   Для README: TRAILER_W=960 TRAILER_FPS=15 python tools/trailer.py local/trailer docs/images/trailer.webp
+  GIF для Steam (до 5 МБ): TRAILER_W=560 TRAILER_FPS=12 TRAILER_COLORS=160 python tools/trailer.py local/trailer docs/images/trailer.gif
 
 Каждый кадр трейлера — левая половина из одного дубля, правая из другого: игроки
 в разных местах карты в одно и то же игровое время (время на съёмке остановлено,
@@ -124,7 +125,16 @@ def main(root, out, frames_dir=None):
         seq[0].save(out, save_all=True, append_images=seq[1:], duration=int(1000 / FPS), loop=0, quality=82, method=4)
         print(out, len(seq), 'frames', round(len(seq) / FPS, 1), 's', os.path.getsize(out) // 1024, 'KB')
         return
-    pal = [im.quantize(colors=int(os.environ.get('TRAILER_COLORS', 140)), method=Image.Quantize.MEDIANCUT, dither=Image.Dither.FLOYDSTEINBERG) for im in seq]
+    # GIF: одна палитра на все кадры (по выборке кадров) — неподвижное (интерфейс, небо) не
+    # меняется от кадра к кадру, и GIF хранит только изменившееся; так файл в разы меньше.
+    colors = int(os.environ.get('TRAILER_COLORS', 140))
+    dither = Image.Dither.FLOYDSTEINBERG if os.environ.get('TRAILER_DITHER', '0') == '1' else Image.Dither.NONE
+    sample = seq[::max(1, len(seq) // 24)]
+    sheet = Image.new('RGB', (W, H * len(sample)))
+    for i, im in enumerate(sample):
+        sheet.paste(im, (0, i * H))
+    palette = sheet.quantize(colors=colors, method=Image.Quantize.MEDIANCUT)
+    pal = [im.quantize(palette=palette, dither=dither) for im in seq]
     pal[0].save(out, save_all=True, append_images=pal[1:], duration=int(1000 / FPS), loop=0, optimize=True, disposal=1)
     print(out, len(seq), 'frames', round(len(seq) / FPS, 1), 's', os.path.getsize(out) // 1024, 'KB')
 
