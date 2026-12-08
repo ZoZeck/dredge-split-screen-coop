@@ -221,6 +221,8 @@ namespace DredgeSplitScreen
 
                 // Свой пересчёт характеристик лодки P2 из её инвентаря.
                 var p2Stats = CoopBoatData.CreateStats();
+                // Своя вибрация P2 (CoopVibration).
+                CoopVibration.Setup();
 
                 // Этап 3: владельцы и патчи жизненного цикла. Ставится в том же
                 // кадре, что и клон, — до его Start, который будет в следующем.
@@ -701,6 +703,7 @@ namespace DredgeSplitScreen
             CoopBoatData.SyncFromSlots();
             CoopFields.Uninstall();
             CoopBoatData.Teardown();
+            CoopVibration.Teardown();
             CoopAbilities.Teardown();
             CoopUi.Teardown();
             CoopRadialState.Reset();

@@ -45,6 +45,14 @@ namespace DredgeSplitScreen
         }
 
         public void Set(InputControlType b, bool down) { if (down) _held.Add(b); else _held.Remove(b); }
+
+        /// <summary>Сколько раз игра включала вибрацию этого геймпада (проверка, что вибрирует свой).</summary>
+        public int Vibrations;
+        public override void Vibrate(float leftMotor, float rightMotor)
+        {
+            if (leftMotor > 0f || rightMotor > 0f) Vibrations++;
+            base.Vibrate(leftMotor, rightMotor);
+        }
         public bool Held(InputControlType b) => _held.Contains(b);
 
         public override void Update(ulong updateTick, float deltaTime)
@@ -505,6 +513,7 @@ namespace DredgeSplitScreen
                         var seat = a.Length > 1 && a[1] == "p2" ? Seat.P2 : Seat.P1;
                         var boat = seat == Seat.P2 ? CoopBoat.Secondary : CoopBoat.Primary;
                         _hitBefore = new[] { HullDamage(Seat.P1), HullDamage(Seat.P2) };
+                        _vibBefore = new[] { Pad1?.Vibrations ?? 0, Pad2?.Vibrations ?? 0 };
                         _hitSeat = seat;
                         var go = new GameObject("CoopTestHitProbe");
                         go.SetActive(false);
@@ -519,6 +528,9 @@ namespace DredgeSplitScreen
                         AccessTools.Field(typeof(VariablePlayerDamager), "damagePoints").SetValue(dmg, a.Length > 2 ? int.Parse(a[2]) : 1);
                         AccessTools.Field(typeof(VariablePlayerDamager), "requireOneHealthToKill").SetValue(dmg, a.Length > 3 && a[3] == "one");
                         AccessTools.Field(typeof(VariablePlayerDamager), "oneHitOnly").SetValue(dmg, true);
+                        // вибрация удара — как у монстров (VibrationData игры)
+                        var vib = Resources.FindObjectsOfTypeAll<VibrationData>().FirstOrDefault(v => v.name.Contains("Attack")) ?? Resources.FindObjectsOfTypeAll<VibrationData>().FirstOrDefault();
+                        AccessTools.Field(typeof(VariablePlayerDamager), "hitVibration").SetValue(dmg, vib);
                         AccessTools.Field(typeof(VariablePlayerDamager), "automaticallyAddListeners").SetValue(dmg, true);
                         // Слой: как у настоящих датчиков игры; иначе — любой, что сталкивается со слоем лодки.
                         var hull = boat.GetComponentsInChildren<Collider>(true).FirstOrDefault(x => x.CompareTag("Player"));
@@ -1775,6 +1787,9 @@ namespace DredgeSplitScreen
                 case "clockcenter": c = Expect.ClockCentered; break;
                 case "p2notesclear": c = Expect.P2NotesClearOfClock; break;
                 case "hitonlytarget": c = HitOnlyTarget; break;
+                case "vibrateonlytarget": c = () => _vibBefore != null && (_hitSeat == Seat.P1
+                    ? Pad1.Vibrations > _vibBefore[0] && Pad2.Vibrations == _vibBefore[1]
+                    : Pad2.Vibrations > _vibBefore[1] && Pad1.Vibrations == _vibBefore[0]); break;
                 case "bothdamaged": c = () => _hitBefore != null && HullDamage(Seat.P1) > _hitBefore[0] && HullDamage(Seat.P2) > _hitBefore[1]; break;
                 case "near": c = CoopWorldEvents.BoatsNear; break;
                 case "p2kept-newer": c = () => P2Kept("newer"); break;
@@ -2268,6 +2283,7 @@ namespace DredgeSplitScreen
         }
 
         private static int _p2FileSlot;
+        private static int[] _vibBefore;
 
         /// <summary>Рядом с файлом лодки 2 лежит его копия с такой пометкой (CoopRules.P2KeptCopyName).</summary>
         private static bool P2Kept(string why)

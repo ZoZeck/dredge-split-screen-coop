@@ -68,6 +68,9 @@ namespace DredgeSplitScreen
             // Свой пересчёт скорости, света и прочего — из своего инвентаря.
             Add<GameManager, PlayerStats>("PlayerStats", () => GameManager.Instance, "<PlayerStats>k__BackingField",
                 () => CoopBoatData.P2Stats);
+            // Своя вибрация: P2 вибрирует через свой менеджер и свой геймпад (CoopVibration).
+            Add<GameManager, VibrationManager>("Vibration", () => GameManager.Instance, "_vibrationManager",
+                () => CoopVibration.P2);
             Add<DredgeInputManager, DredgeControlBindings>("Controls", () => GameManager.Instance?.Input, "controls",
                 () => CoopInput.Player2Bindings);
             // Иконки подсказок: у P2 всегда геймпад, его собственного стиля.

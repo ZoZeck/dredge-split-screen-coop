@@ -31,6 +31,7 @@ namespace DredgeSplitScreen
                     CoopEvents.Install(HarmonyInstance);
                 else
                     WinchCore.Log.Error("[SplitScreen] events: argument rewrite NOT supported — event routing disabled");
+                CoopVibration.Install(HarmonyInstance);
             }
             catch (Exception e)
             {
