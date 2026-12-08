@@ -114,6 +114,9 @@ namespace DredgeSplitScreen
         private static PopupWindow _slotWindow;
         private static bool _launching;
         public static GameObject CoopButton { get; private set; }
+        public static bool SlotWindowShowing => _slotWindow != null && _slotWindow.IsShowing;
+        internal static void HideSlotWindow() { if (SlotWindowShowing) _slotWindow.HideProxy(); }
+        internal static string SlotWindowId => _slotWindow == null ? "none" : _slotWindow.GetInstanceID() + (_slotWindow.IsShowing ? " showing" : " hidden");
 
         [HarmonyPostfix, HarmonyPatch(typeof(TitleController), "Awake")]
         private static void TitleAwake(TitleController __instance)
@@ -179,6 +182,20 @@ namespace DredgeSplitScreen
 
         [HarmonyPrefix, HarmonyPatch(typeof(ContinueOrNewButton), "OnClick")]
         private static void ContinueClicked() => CoopSaves.SetMode(CoopSaves.SaveMode.Single);
+
+        // A game dialog switches input to the SYSTEM layer and never switches it back, while the slot
+        // window listens for "Back" on POPUP_WINDOW: after a dialog over the co-op slots (who plays,
+        // "From single", delete) the window could no longer be closed.
+        [HarmonyPostfix, HarmonyPatch(typeof(PopupDialog), "Hide")]
+        private static void DialogHidden(PopupDialog __instance)
+        {
+            if (!SlotWindowShowing || _launching) return;   // a slot is loading: the game sets its own input
+            if (Object.FindObjectsOfType<PopupDialog>().Any(d => d != __instance)) return;   // the next dialog is already open
+            var input = GameManager.Instance != null ? GameManager.Instance.Input : null;
+            if (input == null || input.GetActiveActionLayer() == ActionLayer.POPUP_WINDOW) return;
+            input.SetActiveActionLayer(ActionLayer.POPUP_WINDOW);
+            WinchCore.Log.Info("[SplitScreen] menu: dialog closed, input back to the slot window");
+        }
 
         // The slot window was closed without loading anything — back to single-player.
         [HarmonyPostfix, HarmonyPatch(typeof(TitleController), "OnSaveSlotWindowHideComplete")]

@@ -121,12 +121,13 @@ namespace DredgeSplitScreen
                 foreach (var code in Locales()) Winch.Util.LocalizationUtil.AddLocalizedString(code, key, label);
                 buttons.Add(new DialogButtonOptions { buttonString = key, id = slot, hideOnButtonPress = true });
             }
-            buttons.Add(new DialogButtonOptions { buttonString = "prompt.cancel", id = -1, hideOnButtonPress = true, isBackOption = true });
+            // The game uses a back option's id as its index in buttonOptions: it must equal the position.
+            buttons.Add(new DialogButtonOptions { buttonString = "prompt.cancel", id = buttons.Count, hideOnButtonPress = true, isBackOption = true });
             dm.ShowDialog(new DialogOptions { text = KeyPick, showScrim = true, buttonOptions = buttons.ToArray() }, r =>
             {
                 // The game's window doesn't return selection anywhere when it closes — the gamepad "lost" the menu.
                 // Selection goes to "Load" of the new slot or back to the button.
-                if (r.id < 0) { Focus(copyButtonOf(slotUi)); return; }
+                if (r.isBackOption) { Focus(copyButtonOf(slotUi)); return; }
                 PickBoat(slotUi, r.id, coopSlot);
             });
         }
@@ -143,11 +144,11 @@ namespace DredgeSplitScreen
             {
                 new DialogButtonOptions { buttonString = KeyBoatCopy, id = 0, hideOnButtonPress = true },
                 new DialogButtonOptions { buttonString = KeyBoatNew, id = 1, hideOnButtonPress = true },
-                new DialogButtonOptions { buttonString = "prompt.cancel", id = -1, hideOnButtonPress = true, isBackOption = true },
+                new DialogButtonOptions { buttonString = "prompt.cancel", id = 2, hideOnButtonPress = true, isBackOption = true },
             };
             dm.ShowDialog(new DialogOptions { text = KeyBoat, showScrim = true, buttonOptions = buttons }, r =>
             {
-                if (r.id < 0) { Focus(copyButtonOf(slotUi)); return; }
+                if (r.isBackOption) { Focus(copyButtonOf(slotUi)); return; }
                 if (Copy(singleSlot, coopSlot, newBoat: r.id == 1)) RefreshWindow();
                 Focus(SelectButton(slotUi));
             });
