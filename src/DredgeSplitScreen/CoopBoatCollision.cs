@@ -4,7 +4,7 @@ using Winch.Core;
 namespace DredgeSplitScreen
 {
     /// <summary>
-    /// Boats collide with each other (reported by the project owner (2026-12-06)).
+    /// Boats collide with each other.
     ///
     /// In the game's physics matrix the Player layer doesn't collide with itself:
     /// single-player has only one boat. Both boats are on this layer, so they

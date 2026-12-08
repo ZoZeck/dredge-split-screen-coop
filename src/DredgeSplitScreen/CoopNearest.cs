@@ -10,8 +10,7 @@ using Object = UnityEngine.Object;
 namespace DredgeSplitScreen
 {
     /// <summary>
-    /// Area monsters are shared by both players and follow the nearest boat
-    /// (project owner's decision, 2026-12-06).
+    /// Area monsters are shared by both players and follow the nearest boat.
     ///
     /// The Marrows night fish, the Gale Cliffs serpent, the Devil's Spine and Twisted Strand monsters, the ice
     /// monster, the crocodiles and their spawners live in their areas, in the same

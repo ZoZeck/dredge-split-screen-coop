@@ -4,7 +4,7 @@ using InControl;
 namespace DredgeSplitScreen
 {
     /// <summary>
-    /// Co-op is gamepad-only (project owner's decision (2026-12-06)).
+    /// Co-op is gamepad-only.
     ///
     /// DredgeInputManager.Update takes the "current input source" from
     /// controls.LastInputType: move the mouse or press a key and both players'

@@ -178,8 +178,8 @@ namespace DredgeSplitScreen
     }
 
     /// <summary>
-    /// The slowdown while a radial is open is shared by both, as intended
-    /// (project owner's decision). But ShowRadial/HideRadial each set Time.timeScale
+    /// The slowdown while a radial is open is shared by both, as intended.
+    /// But ShowRadial/HideRadial each set Time.timeScale
     /// on their own: if both radials are open and one closes, its
     /// HideRadial would restore normal speed while the other player is still in the menu.
     /// So after closing, the slowdown is restored while the other player's radial
@@ -302,8 +302,8 @@ namespace DredgeSplitScreen
         {
             if (!CoopBoat.IsActive || _inside || im == null) return;
             // Pause (shared menu) — P2's actions are not processed: otherwise P2's D-pad
-            // opened the map and encyclopedia behind the menu instead of navigating it
-            // (reported by the project owner, 2026-12-07). Pause is lifted by whoever set it —
+            // opened the map and encyclopedia behind the menu instead of navigating it.
+            // Pause is lifted by whoever set it —
             // through the vanilla set (CoopPause), which doesn't take part here.
             if (!CoopRules.PlayerInputRuns(1, GameManager.Instance != null && (GameManager.Instance.IsPaused || CoopPause.SettingsShown))) return;
             _inside = true;

@@ -11,7 +11,7 @@ using Object = UnityEngine.Object;
 namespace DredgeSplitScreen
 {
     /// <summary>
-    /// "From single-player" (project owner's decision, 2026-12-07): an empty co-op slot has
+    /// "From single-player": an empty co-op slot has
     /// a button that copies a single-player save into that co-op slot.
     /// The single-player save is not changed (dredge-saveN.bin and Winch's .json
     /// are copied; backups are not). The second boat appears on the first
@@ -132,7 +132,7 @@ namespace DredgeSplitScreen
         }
 
         /// <summary>
-        /// "Second player's boat" (project owner's decision 2026-12-07, per the mockup):
+        /// "Second player's boat":
         /// a copy of boat 1 or a new boat, as at game start.
         /// </summary>
         private static void PickBoat(SaveSlotUI slotUi, int singleSlot, int coopSlot)

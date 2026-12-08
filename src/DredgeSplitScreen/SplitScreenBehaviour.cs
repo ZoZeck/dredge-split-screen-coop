@@ -118,7 +118,7 @@ namespace DredgeSplitScreen
             // New game: a cutscene, then the dock's intro conversation. Co-op starts only
             // when all that is over and has held for half a second in a row: co-op assembled in
             // the middle of the intro copied the hidden compass and panic eye to P2 and started
-            // the intro for P2 too (2026-12-07).
+            // the intro for P2 too.
             if (!CoopStartReady(gm)) { _readySince = -1f; return; }
             if (_readySince < 0f) _readySince = Time.unscaledTime;
             if (Time.unscaledTime - _readySince < 0.5f) return;
@@ -154,7 +154,7 @@ namespace DredgeSplitScreen
             if (UnityEngine.Input.GetKeyDown(KeyCode.F7)) _showFps = !_showFps;
             FpsSample();
             // F10/F11 are for debugging only: a single-player game is always single-player, co-op
-            // turns on by itself when a co-op save loads (project owner's decision, 2026-12-07).
+            // turns on by itself when a co-op save loads.
             if (UnityEngine.Input.GetKeyDown(KeyCode.F10) && !CoopSaves.IsCoop && !CoopTest.Active)
                 WinchCore.Log.Info("[SplitScreen] F10 ignored: single-player save");
             else if (UnityEngine.Input.GetKeyDown(KeyCode.F10))

@@ -7,8 +7,8 @@ using Winch.Core;
 namespace DredgeSplitScreen
 {
     /// <summary>
-    /// Small side notifications — only for the player they happened to
-    /// (project owner's decision, 2026-12-06): damage, catch, sale, repair etc.
+    /// Small side notifications — only for the player they happened to:
+    /// damage, catch, sale, repair etc.
     ///
     /// The game's path: UIController.ShowNotification* → localized string →
     /// GameEvents.TriggerNotification → NotificationsUI. The

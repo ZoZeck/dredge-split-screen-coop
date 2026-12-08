@@ -6,8 +6,8 @@ namespace DredgeSplitScreen
 {
     /// <summary>
     /// Teleport (the "manifest" ability to the Collector's island, and the teleport anchor)
-    /// moves only the boat of whoever used it (project owner's decision,
-    /// 2026-12-07). The game itself provides this: the ability fires in its own
+    /// moves only the boat of whoever used it.
+    /// The game itself provides this: the ability fires in its own
     /// player's context, PlayerTeleport and its coroutine are components of that player's boat
     /// (CoopOwnership), and the teleport camera is that player's own.
     ///

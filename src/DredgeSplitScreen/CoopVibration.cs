@@ -10,8 +10,8 @@ using Winch.Core;
 namespace DredgeSplitScreen
 {
     /// <summary>
-    /// Vibration goes only to the gamepad of the player it happened to (reported by the project owner, 2026-12-08:
-    /// "P1's gamepad vibrates from P2's actions and vice versa, vibrations add up").
+    /// Vibration goes only to the gamepad of the player it happened to (otherwise P1's gamepad
+    /// vibrated from P2's actions and vice versa, and vibrations added up).
     ///
     /// The game has one VibrationManager, and it vibrates InputManager.ActiveDevice — the gamepad
     /// used last. In co-op:

@@ -115,8 +115,8 @@ namespace DredgeSplitScreen
         }
 
         /// <summary>
-        /// Shared UI (the pause menu) is navigated only by whoever opened it
-        /// (reported by the project owner (2026-12-07)). While P2 has focus, P1's
+        /// Shared UI (the pause menu) is navigated only by whoever opened it.
+        /// While P2 has focus, P1's
         /// event system (which drives the shared UI) listens to P2's gamepad;
         /// while the game is paused, P2's own event system doesn't run.
         /// </summary>

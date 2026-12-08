@@ -23,7 +23,7 @@ namespace DredgeSplitScreen
     /// PlayerStats computes speed, light etc. by iterating the items of
     /// SaveData.Inventory.
     ///
-    /// Shared (user's decision): money, storage (grids[STORAGE]),
+    /// Shared: money, storage (grids[STORAGE]),
     /// story-unlocked abilities, the whole world state.
     ///
     /// Same mechanism as for singletons (CoopFields): on entering P2's seat
@@ -168,7 +168,7 @@ namespace DredgeSplitScreen
         }
 
         /// <summary>
-        /// New boat as at game start (project owner's decision, 2026-12-07): hold, trawl,
+        /// New boat as at game start: hold, trawl,
         /// hull and boat variables come from the new-game template (SaveDataTemplate, the same
         /// way SaveManager.CreateSaveData creates a save), no upgrades. The hold grid
         /// matches the template's hull.
@@ -232,7 +232,7 @@ namespace DredgeSplitScreen
         }
 
         /// <summary>
-        /// Boat 2 gets a different colour by default (project owner's decision, 2026-12-07):
+        /// Boat 2 gets a different colour by default:
         /// hull — the game palette colour most different from boat 1's hull;
         /// roof — same as boat 1. Can be repainted at the shipwright; identical
         /// colours are allowed.

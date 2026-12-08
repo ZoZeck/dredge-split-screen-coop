@@ -6,7 +6,7 @@ using UnityEngine.UI;
 namespace DredgeSplitScreen
 {
     /// <summary>
-    /// One shared message under the shared clock (project owner's decision, 2026-12-07):
+    /// One shared message under the shared clock:
     ///   • only one boat at a dock — "To save, both players must
     ///     dock" (game icon: a diamond with "!") until the second docks or the
     ///     first undocks;

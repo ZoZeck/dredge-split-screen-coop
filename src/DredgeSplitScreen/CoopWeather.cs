@@ -7,7 +7,7 @@ using Winch.Core;
 namespace DredgeSplitScreen
 {
     /// <summary>
-    /// Weather is one for the whole world (project owner's decision, 2026-12-06): near each other
+    /// Weather is one for the whole world: near each other
     /// both always have the same; if the world weather (e.g. snow) is impossible in a
     /// player's zone, that player doesn't get it.
     ///

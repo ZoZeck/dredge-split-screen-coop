@@ -56,7 +56,7 @@ namespace DredgeSplitScreen
         public static Object MapObject(Object o) => o != null && Map.TryGetValue(o, out var m) ? m : null;
 
         /// <summary>Width of a half's "virtual screen": stash + inventory fit side by side.</summary>
-        internal const float LayoutWidth = 1300f;   // two 650 panels side by side (mockup)
+        internal const float LayoutWidth = 1300f;   // two 650 panels side by side
 
         private struct Half
         {

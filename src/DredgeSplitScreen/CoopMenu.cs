@@ -11,7 +11,7 @@ using Object = UnityEngine.Object;
 namespace DredgeSplitScreen
 {
     /// <summary>
-    /// Main menu (project owner's decisions, 2026-12-07, "Co-op saves" mockups):
+    /// Main menu:
     ///   • a "Co-op (2 players)" button below "Load / New" — a copy of the game's
     ///     button; opens the same slot window, but over the saves-coop folder;
     ///   • "Continue" and "Load / New" are always single-player;
@@ -262,7 +262,7 @@ namespace DredgeSplitScreen
             AccessTools.FieldRefAccess<PopupDialog, Transform>("buttonContainer");
 
         /// <summary>
-        /// "Who is playing today?" (project owner's decision, 2026-12-07): four buttons
+        /// "Who is playing today?": four buttons
         /// in a row didn't fit and overlapped. A large "Together" on top, below it
         /// two "Solo"; "Cancel" is hidden — "Back" (B) does it, as before.
         /// </summary>

@@ -18,7 +18,7 @@ namespace DredgeSplitScreen
     /// On a tie — P1, as in vanilla. Fields are swapped (CoopFields), so
     /// getters that Mono inlined inside TimeController don't get in the way.
     ///
-    /// Rule approved by the project owner (2026-12-06): time passes if at least
+    /// Rule: time passes if at least
     /// one player is sailing or fishing, and is not summed — the speed is as in the original.
     /// </summary>
     [HarmonyPatch(typeof(TimeController), "Update")]

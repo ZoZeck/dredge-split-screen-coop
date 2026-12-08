@@ -5,9 +5,8 @@ using Winch.Core;
 namespace DredgeSplitScreen
 {
     /// <summary>
-    /// A dock slot taken by one player is not available to the other
-    /// (project owner's decision, 2026-12-06): they dock at another slot of the same
-    /// port.
+    /// A dock slot taken by one player is not available to the other:
+    /// they dock at another slot of the same port.
     ///
     /// In the game DockPOIHandler.OnPressBegin takes the slot nearest to the boat
     /// (VectorUtils.GetClosestIndex over DockPOI.dockSlots) and drives the boat there

@@ -6,7 +6,7 @@ using Winch.Core;
 namespace DredgeSplitScreen
 {
     /// <summary>
-    /// The world edge holds both boats (project owner's decision, 2026-12-06).
+    /// The world edge holds both boats.
     ///
     /// In the game the edge is not a wall: past the soft radius a warning is shown,
     /// past the hard one the Leviathan appears and attacks (a world event). The

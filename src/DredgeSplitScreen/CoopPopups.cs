@@ -11,7 +11,7 @@ namespace DredgeSplitScreen
 {
     /// <summary>
     /// Cabin windows (map, journal, messages, encyclopedia) — separate for each player,
-    /// in their own half and without pausing (project owner's decision, 2026-12-06).
+    /// in their own half and without pausing.
     ///
     /// The windows live on the GameCanvases/PopupCanvas canvas, which is not part of
     /// P2's UI copy: P2's UIController references mapWindow / journalWindow / … pointed to
@@ -19,14 +19,14 @@ namespace DredgeSplitScreen
     ///   * a canvas copy for P2, activated as P2; P2 components' references to
     ///     P1's windows are retargeted to the copy, the copy's references to P1's UI — to P2's UI;
     ///   * each canvas's content goes into its half's container, cabin windows
-    ///     are additionally shrunk to the half's width (as in the mockup);
+    ///     are additionally shrunk to the half's width;
     ///   * the pauseGame flag is cleared on cabin windows: an open map doesn't stop the game;
     ///   * two boats on the map: your own "you are here" marker and a copy for the other player
     ///     (a different color), both updated every frame — the game keeps running.
     /// </summary>
     internal static class CoopPopups
     {
-        // window -> (on-screen scale, vertical center in half px), as in the mockup
+        // window -> (on-screen scale, vertical center in half px)
         private static readonly Dictionary<string, KeyValuePair<float, float>> Fit = new Dictionary<string, KeyValuePair<float, float>>
         {
             { "MapWindow", new KeyValuePair<float, float>(0.62f, 430f) },

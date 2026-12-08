@@ -21,7 +21,7 @@ namespace DredgeSplitScreen
     /// itself has an owner (it sits on a boat or camera), the owner's scope
     /// is used, as for the other lifecycle methods.
     ///
-    /// Project owner's rule (2026-12-06): whoever got hit takes the damage.
+    /// Rule: whoever got hit takes the damage.
     /// </summary>
     internal static class CoopHits
     {

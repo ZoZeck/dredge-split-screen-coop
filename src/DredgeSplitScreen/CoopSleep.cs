@@ -6,7 +6,7 @@ using Winch.Core;
 namespace DredgeSplitScreen
 {
     /// <summary>
-    /// Sleep in co-op (project owner's decision, 2026-12-06): players sleep only when BOTH
+    /// Sleep in co-op: players sleep only when BOTH
     /// are docked (at any docks) and BOTH chose to sleep.
     ///
     /// In the game, sleep is the "Rest" option at a dock: RestDestinationUI.ShowMainUI
@@ -132,7 +132,7 @@ namespace DredgeSplitScreen
 
         /// <summary>
         /// The shared-sleep screen is shared; the game listens for "Wake up" (B) only on the gamepad
-        /// of whoever went to bed second. Project owner's decision (2026-12-07): either player
+        /// of whoever went to bed second. Rule: either player
         /// can stop the sleep, no matter who went to bed first. During a shared-sleep night,
         /// B is listened for on both gamepads.
         /// </summary>

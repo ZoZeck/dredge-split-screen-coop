@@ -7,7 +7,7 @@ namespace DredgeSplitScreen
     /// <summary>
     /// If P1 is docked when co-op turns on (the game loads at a dock,
     /// and F10 is almost always pressed there), P2's boat appears at THE SAME dock in a
-    /// free slot, already moored (project owner's decision, 2026-12-06).
+    /// free slot, already moored.
     ///
     /// Done the same way the game places the boat when loading a save
     /// (GameSceneInitializer.LoadPlayer): the boat goes to DockPOI.dockSlots[i],

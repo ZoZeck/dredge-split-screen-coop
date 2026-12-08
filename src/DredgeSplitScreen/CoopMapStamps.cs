@@ -12,7 +12,7 @@ namespace DredgeSplitScreen
     /// Map stamps are shared (SaveData.mapStamps), but there are two maps — one each.
     /// A map draws stamps when opened; a stamp placed or removed by one player
     /// didn't appear on or vanish from the partner's already open map until it
-    /// was reopened (2026-12-07). Now placing and removing a stamp is
+    /// was reopened. Now placing and removing a stamp is
     /// repeated on the other player's open map — visuals only; the data is
     /// changed by the map of the player who placed it.
     /// </summary>

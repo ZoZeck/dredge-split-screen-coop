@@ -9,7 +9,7 @@ using Object = UnityEngine.Object;
 namespace DredgeSplitScreen
 {
     /// <summary>
-    /// Playing alone in a co-op save (project owner's decision, 2026-12-07): after
+    /// Playing alone in a co-op save: after
     /// "Load" — "Solo: boat 1" or "Solo: boat 2".
     ///
     ///   • Full screen, co-op doesn't turn on.

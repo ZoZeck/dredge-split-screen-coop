@@ -7,7 +7,7 @@ using Winch.Core;
 namespace DredgeSplitScreen
 {
     /// <summary>
-    /// Random world events are per player (project owner's decision, 2026-12-06).
+    /// Random world events are per player.
     ///
     /// The game has one WorldEventManager and one current event. The mod splits its
     /// state by seat (CoopFields): current event, last roll time,
@@ -133,7 +133,7 @@ namespace DredgeSplitScreen
         /// The world edge and the story start an event directly, bypassing the roll. Boats
         /// nearby share one event: if the partner already has the same family
         /// (Leviathan beyond the edge), the second one doesn't appear. Far apart —
-        /// each gets their own, even two Leviathans at once (project owner's rule, 2026-12-06).
+        /// each gets their own, even two Leviathans at once.
         /// </summary>
         [HarmonyPrefix, HarmonyPatch(typeof(WorldEventManager), "DoEvent")]
         private static bool DoEventPrefix(WorldEventData __0)

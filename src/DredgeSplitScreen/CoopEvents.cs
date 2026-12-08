@@ -48,8 +48,8 @@ namespace DredgeSplitScreen
     {
         /// <summary>
         /// Tooltips: an unowned request (shared menu with no owner — settings, pause) is shown
-        /// only by the panel of whoever drives the shared menu (playtest 2026-12-07: two
-        /// "Game mode" tooltips).
+        /// only by the panel of whoever drives the shared menu (otherwise two
+        /// "Game mode" tooltips appeared).
         /// </summary>
         private static readonly HashSet<string> SharedUiEvents = new HashSet<string> { "OnUITooltipRequested", "OnUITooltipClearRequested" };
 
@@ -77,7 +77,7 @@ namespace DredgeSplitScreen
             "OnRadialMenuShowingToggled",
             // dialogue — per player (goal 6)
             "OnDialogueStarted", "OnDialogueCompleted",
-            // small side notifications — only to the player they happened to (project owner's decision, 2026-12-06)
+            // small side notifications — only to the player they happened to
             "OnNotificationTriggered",
         };
 
@@ -213,7 +213,7 @@ namespace DredgeSplitScreen
         /// A player event raised by unowned code (outside a player scope) is heard
         /// by both. Such sites cause bugs like "P2 is controlled by P1's code":
         /// the first three cases per event are logged with a stack trace so they
-        /// show up in the project owner's play sessions.
+        /// show up in play-session logs.
         /// </summary>
         private static void ReportImplicit(string ev)
         {

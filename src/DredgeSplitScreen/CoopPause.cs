@@ -5,7 +5,7 @@ using Winch.Core;
 namespace DredgeSplitScreen
 {
     /// <summary>
-    /// One shared pause (project owner's decision, 2026-12-06): either player pauses —
+    /// One shared pause: either player pauses —
     /// both are paused, there is one pause menu; only the player who paused
     /// can unpause.
     ///
@@ -100,7 +100,7 @@ namespace DredgeSplitScreen
 
         /// <summary>
         /// The settings screen (SettingsDialog) is open — shared, full screen. It opens
-        /// not only from pause: the game shows it without pausing too (playtest 2026-12-07 —
+        /// not only from pause: the game shows it without pausing too (this showed up as
         /// two selection frames and two "Game mode" tooltips, both players navigated). While it's open,
         /// P2's own selection system is off, as on pause; if P2 opened it, P2's gamepad
         /// drives the shared menu.

@@ -4,7 +4,7 @@ using UnityEngine;
 namespace DredgeSplitScreen
 {
     /// <summary>
-    /// Seam down the middle of each half on the water (reported by the project owner, 2026-12-06).
+    /// Seam down the middle of each half on the water.
     ///
     /// PlanarReflections (water reflections, from URP Boat Attack) renders the
     /// reflection with a separate camera into a texture before each camera and

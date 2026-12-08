@@ -9,8 +9,8 @@ using Object = UnityEngine.Object;
 namespace DredgeSplitScreen
 {
     /// <summary>
-    /// "Report a bug" button in the bottom row of the pause and settings menu (project owner's
-    /// decision (2026-12-08): simplest option, open the GitHub issue form). The form is in the
+    /// "Report a bug" button in the bottom row of the pause and settings menu (the
+    /// simplest option: it opens the GitHub issue form). The form is in the
     /// game's language: Russian for ru, English otherwise. Requires a GitHub account.
     /// The button is a copy of "Restore default settings" without its handler.
     /// </summary>

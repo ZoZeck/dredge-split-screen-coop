@@ -7,8 +7,7 @@ using Object = UnityEngine.Object;
 namespace DredgeSplitScreen
 {
     /// <summary>
-    /// Window layout in a half of the screen — per the "DREDGE split screen:
-    /// UI layout" mockup.
+    /// Window layout in a half of the screen.
     ///
     /// Window logic is untouched. A window's group is put into a wrapper container
     /// the size of its parent, and the wrapper is shifted: panel slide-ins (SlidePanel),
@@ -53,7 +52,7 @@ namespace DredgeSplitScreen
 
             // side notifications: at the left edge of their own half, below the shared clock (~90 px
             // of screen with the wheel) — for P2 the top-left corner is right under the clock, and shifting
-            // right ran into P2's compass (reported by the project owner on the mockup, 2026-12-06).
+            // right ran into P2's compass.
             // Same for P1, so both look alike.
             Wrap(half, "NotificationHolder", new Vector2(0f, -NotesDropPx / s));
 

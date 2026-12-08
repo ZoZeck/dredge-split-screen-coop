@@ -6,7 +6,7 @@ using Winch.Core;
 namespace DredgeSplitScreen
 {
     /// <summary>
-    /// When a co-op save is written (project owner's decisions, 2026-12-07):
+    /// When a co-op save is written:
     ///   • only when both boats are at a dock (docks may differ);
     ///   • undocking from the "both docked" state saves (the game writes before
     ///     the boat leaves);

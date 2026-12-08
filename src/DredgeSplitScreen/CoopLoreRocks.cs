@@ -5,8 +5,8 @@ using UnityEngine.Rendering;
 namespace DredgeSplitScreen
 {
     /// <summary>
-    /// Glowing "lore" rocks (project owner's decision, 2026-12-06: near — for
-    /// both, apart — each their own).
+    /// Glowing "lore" rocks: near — for
+    /// both, apart — each their own.
     ///
     /// In the game LoreRockManager.Update turns on the glow (a shared material,
     /// _GlowStrength) when the player's panic is below the threshold, and ramps it up smoothly.

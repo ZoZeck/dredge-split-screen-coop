@@ -11,7 +11,7 @@ namespace DredgeSplitScreen
     /// The icon above an action spot (anchor at a dock, fish at a fishing spot, inspect…) is
     /// InteractPointUI, a world-space sprite. The game has one, accessed via
     /// GameManager.UI.InteractPointUI: for P2 (a copy of UIController) it is the same
-    /// object. Both cameras saw it (playtest 2026-12-07: P2's dock
+    /// object. Both cameras saw it (P2's dock
     /// anchor in P1's half), and when the players were at different spots the icon jumped between
     /// them. P2 gets its own instance; before a half's camera renders, only its player's
     /// icon renderers are enabled. The icon's layer is left alone: the game draws it

@@ -8,8 +8,7 @@ using Winch.Core;
 namespace DredgeSplitScreen
 {
     /// <summary>
-    /// Ocean, fog, water colour and the panic effect follow each half's boat
-    /// (project owner's decision (2026-12-06)).
+    /// Ocean, fog, water colour and the panic effect follow each half's boat.
     ///
     /// FogController, WaterController, SanityChromaticAberration and OceanMover
     /// compute their state every frame from GameManager.Player and write it into

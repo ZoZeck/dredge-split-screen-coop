@@ -7,7 +7,7 @@ using Winch.Core;
 namespace DredgeSplitScreen
 {
     /// <summary>
-    /// Where saves are stored (project owner's decisions, 2026-12-07).
+    /// Where saves are stored.
     ///
     ///   single player — saves/       (as in the game; the mod does not touch these files)
     ///   co-op         — saves-coop/  (own slots, own backups

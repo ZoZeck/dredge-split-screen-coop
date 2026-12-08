@@ -5,7 +5,7 @@ namespace DredgeSplitScreen
 {
     /// <summary>
     /// Inspecting a spot (the buoy near Greater Marrow etc.) shows the scene only
-    /// to the player who inspected it (reported by the project owner, 2026-12-06).
+    /// to the player who inspected it.
     ///
     /// InspectPOIHandler.StartDialogue enables the spot's own virtual camera
     /// (ConversationPOI.vCam, a world object). The world is on the shared layer — it was picked up

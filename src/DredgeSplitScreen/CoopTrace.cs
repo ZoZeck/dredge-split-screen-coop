@@ -11,8 +11,8 @@ using Winch.Core;
 namespace DredgeSplitScreen
 {
     /// <summary>
-    /// Detailed trace — separate from the Winch log (project owner's decision, 2026-12-07:
-    /// "compress, but all data matters").
+    /// Detailed trace — separate from the Winch log
+    /// (compact, but all data matters).
     ///
     /// The Winch log gets only events (pause, sleep, save, hits, errors). Everything
     /// frequent — sticks, P2 input path, boat speed and position, world culling,
@@ -44,7 +44,7 @@ namespace DredgeSplitScreen
         private static readonly StringBuilder Line = new StringBuilder(256);
         private static readonly Dictionary<string, Vector2> Written = new Dictionary<string, Vector2>();
 
-        /// <summary>Release stage: the mod is in beta (project owner's decision, 2026-12-07).</summary>
+        /// <summary>Release stage: the mod is in beta.</summary>
         public const string Stage = "beta";
 
         public static string ModVersion

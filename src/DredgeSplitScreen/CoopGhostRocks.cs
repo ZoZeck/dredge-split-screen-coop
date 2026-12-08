@@ -4,7 +4,7 @@ using UnityEngine;
 namespace DredgeSplitScreen
 {
     /// <summary>
-    /// Ghost rocks are shared by both players (project owner's decision (2026-12-06)).
+    /// Ghost rocks are shared by both players.
     ///
     /// In single-player a rock (GhostRockManager.UpdateRock) is needed when the
     /// player's panic is below the rock's threshold, it is night and the boat is
