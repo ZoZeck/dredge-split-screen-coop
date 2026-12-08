@@ -6,6 +6,14 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), versions: [Sem
 
 ## [Unreleased]
 
+## [0.2.1] — 2026-12-08
+
+### Fixed
+
+- The co-op slot window could not be closed with Back (B / Esc) after a dialog over it was cancelled ("Who is playing today?", "From single").
+- Cancelling the "From single" save or boat choice with Back caused an error.
+- In the pause and settings menu "Save and quit" stuck out past the panel edge after the "Report a bug" button was added; the bottom row fits again.
+
 ## [0.2.0] — 2026-12-08
 
 Public beta.
