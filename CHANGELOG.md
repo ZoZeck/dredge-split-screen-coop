@@ -8,6 +8,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), versions: [Sem
 
 ### Added
 
+- All mod texts are in the 12 languages of the game: English, Russian, German, French, Italian, Spanish, Portuguese (Brazil), Polish, Japanese, Korean, Simplified and Traditional Chinese. They follow the game language and change at once when it is switched in the settings.
 - Game version check: co-op works only on DREDGE versions the mod was tested on (now 1.5.3). After a game update to an unknown version the "Co-op (2 players)" button explains that co-op is off until the mod is updated, and co-op does not start, so co-op saves are safe; single-player works as usual. The first log line says whether the game version is supported.
 - A "Report a bug" button in the bottom row of the pause and settings menu opens the bug report form on GitHub in the game's language (a free GitHub account is needed).
 - Setup program for regular players `DREDGE-SplitScreen-Coop-Setup.exe` (`installer/`): finds DREDGE (Steam, GOG), installs exactly Winch 0.6.2, the version the mod is tested with, from a direct link and checks its SHA-256 (a new Winch release or a replaced file cannot break the mod); a Winch that is already 0.6.2 is left as it is, an older one is replaced, a newer one gets a warning and an offer to go back to 0.6.2; downloads the mod from the latest GitHub release, can remove the mod; a clear message when GitHub has no release yet or there is no internet. The README describes two ways to install: the setup program and manual.
@@ -39,6 +40,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), versions: [Sem
 
 ### Fixed
 
+- Sleep notifications and the "connect a second gamepad" hint were shown in Russian in every game language.
 - Vibration goes only to the gamepad of the player it happened to; the players' vibrations no longer stack (issue 45).
 - A second-boat file that could not be read (broken or from a newer mod version) is no longer lost: a file from a newer version is read (unknown fields are skipped), and a copy is kept next to it before it is overwritten or the boat is recreated. In solo play the partner's boat at a distant dock is now found (issue 44).
 - Changing the resolution or window size during co-op lays out the halves, tooltips and control prompts again. Before, on ultrawide screens the UI stood as a column in the middle of each half and P1's prompts spilled into P2's half (issue 43).

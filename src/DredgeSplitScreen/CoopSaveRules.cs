@@ -22,8 +22,8 @@ namespace DredgeSplitScreen
     [HarmonyPatch]
     internal static class CoopSaveRules
     {
-        public const string KeyQuitNotBoth = "dss.quit.notboth";
-        public const string KeyQuitNoSave = "dss.quit.nosave";
+        public const string KeyQuitNotBoth = CoopTexts.QuitNotBoth;
+        public const string KeyQuitNoSave = CoopTexts.QuitNoSave;
 
         /// <summary>Whether a co-op save may be written now.</summary>
         public static bool Allowed()
@@ -128,7 +128,7 @@ namespace DredgeSplitScreen
             bool p1 = CoopBoat.IsActive ? CoopBoat.Primary != null && CoopBoat.Primary.IsDocked : GameManager.Instance.Player != null && GameManager.Instance.Player.IsDocked;
             bool p2 = !CoopBoat.IsActive || (CoopBoat.Secondary != null && CoopBoat.Secondary.IsDocked);
             if (CoopSession.Current == CoopSession.Players.SoloP2) { var t = p1; p1 = p2; p2 = t; }
-            string atSea = CoopRules.BoatsAtSeaText(p1, p2, CoopMenu.IsRussian());
+            string atSea = CoopMenu.Text(CoopRules.BoatsAtSeaKey(p1, p2));
             var sd = GameManager.Instance.SaveData;
             string last = sd == null ? "—" : TimeHelper.FormattedTimeString(sd.lastSavedTime);
             // The game doesn't format mod strings — the ready text goes under a separate key.

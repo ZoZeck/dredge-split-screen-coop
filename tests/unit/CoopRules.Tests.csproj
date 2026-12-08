@@ -9,6 +9,7 @@
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="..\..\src\DredgeSplitScreen\CoopRules.cs" Link="CoopRules.cs" />
+    <Compile Include="..\..\src\DredgeSplitScreen\CoopTexts.cs" Link="CoopTexts.cs" />
   </ItemGroup>
   <ItemGroup>
     <!-- Inspects game and mod code without running them (StaticChecks.cs). -->

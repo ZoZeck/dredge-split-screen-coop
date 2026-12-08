@@ -21,11 +21,11 @@ namespace DredgeSplitScreen
     [HarmonyPatch]
     internal static class CoopCopy
     {
-        public const string KeyButton = "dss.copy.button";
-        public const string KeyPick = "dss.copy.pick";
-        public const string KeyBoat = "dss.copy.boat";
-        public const string KeyBoatCopy = "dss.copy.boat.copy";
-        public const string KeyBoatNew = "dss.copy.boat.new";
+        public const string KeyButton = CoopTexts.CopyButton;
+        public const string KeyPick = CoopTexts.CopyPick;
+        public const string KeyBoat = CoopTexts.CopyBoat;
+        public const string KeyBoatCopy = CoopTexts.CopyBoatCopy;
+        public const string KeyBoatNew = CoopTexts.CopyBoatNew;
         private const string KeySlotPrefix = "dss.copy.slot";
 
         private static readonly Dictionary<SaveSlotUI, GameObject> Buttons = new Dictionary<SaveSlotUI, GameObject>();
@@ -65,7 +65,7 @@ namespace DredgeSplitScreen
             var tmp = copy.GetComponentInChildren<TMPro.TMP_Text>(true);
             var loc = tmp != null ? tmp.GetComponent<UnityEngine.Localization.Components.LocalizeStringEvent>() : null;
             if (loc != null) Object.DestroyImmediate(loc);
-            if (tmp != null) tmp.text = CoopMenu.Text(KeyButton);
+            CoopMenu.Bind(tmp, KeyButton);
             copy.SetActive(true);
             int slotNum = (int)AccessTools.Field(typeof(SaveSlotUI), "slotNum").GetValue(slot);
             // Directly on the Unity button, as with "Co-op" (CoopMenu): the game's handler waits for the appear animation.
@@ -97,7 +97,7 @@ namespace DredgeSplitScreen
                         string dock = sd.dockId;
                         try { dock = LocalizationSettings.StringDatabase.GetLocalizedString(LanguageManager.STRING_TABLE, sd.dockId); } catch { }
                         int day = (int)Math.Ceiling(sd.Time == 0m ? (decimal)sd.GetFloatVariable("time", 0f) : sd.Time);
-                        label = $"{dock} — {(CoopMenu.IsRussian() ? "день" : "day")} {Math.Max(1, day)}";
+                        label = CoopMenu.Text(CoopTexts.CopyDay, dock, Math.Max(1, day));
                     }
                 }
                 catch (Exception e) { WinchCore.Log.Warn($"[SplitScreen] copy: cannot read single slot {i}: {e.Message}"); }

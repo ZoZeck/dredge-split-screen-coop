@@ -64,7 +64,7 @@ namespace DredgeSplitScreen
         private void OnGUI()
         {
             if (!_showFps) return;
-            GUI.Label(new Rect(10, 10, 400, 30), $"FPS {_fpsShown:F0}  (худший кадр {_fpsWorstShown:F0} мс)");
+            GUI.Label(new Rect(10, 10, 400, 30), $"FPS {_fpsShown:F0}  (worst frame {_fpsWorstShown:F0} ms)");
         }
 
 #endif
@@ -127,7 +127,7 @@ namespace DredgeSplitScreen
                 if (Time.unscaledTime > _padHintAt && GameEvents.Instance != null)
                 {
                     _padHintAt = Time.unscaledTime + 10f;
-                    GameEvents.Instance.TriggerNotification(NotificationType.ERROR, "Подключите второй геймпад — кооп начнётся сам.");
+                    GameEvents.Instance.TriggerNotification(NotificationType.ERROR, CoopMenu.Text(CoopTexts.PadConnect));
                 }
                 return;
             }

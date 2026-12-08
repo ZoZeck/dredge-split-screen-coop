@@ -22,54 +22,50 @@ namespace DredgeSplitScreen
     [HarmonyPatch]
     internal static class CoopMenu
     {
-        public const string KeyMenu = "dss.menu.coop";
-        public const string KeyWho = "dss.who.text";
-        public const string KeyBoth = "dss.who.both";
-        public const string KeySolo1 = "dss.who.solo1";
-        public const string KeySolo2 = "dss.who.solo2";
+        public const string KeyMenu = CoopTexts.MenuCoop;
+        public const string KeyWho = CoopTexts.WhoText;
+        public const string KeyBoth = CoopTexts.WhoBoth;
+        public const string KeySolo1 = CoopTexts.WhoSolo1;
+        public const string KeySolo2 = CoopTexts.WhoSolo2;
 
-        private static readonly Dictionary<string, (string ru, string en)> Texts = new Dictionary<string, (string, string)>
-        {
-            { KeyMenu, ("Кооп (2 игрока)", "Co-op (2 players)") },
-            { KeyWho, ("Кто сегодня играет?\n\n«Вдвоём» — каждый на своей лодке, экран делится пополам.\n«Один» — одна лодка на весь экран; вторая ждёт у своего причала со всем грузом.",
-                       "Who is playing today?\n\n“Together” — each on their own boat, split screen.\n“Solo” — one boat full screen; the other waits at its dock with all its cargo.") },
-            { KeyBoth, ("Вдвоём", "Together") },
-            { KeySolo1, ("Один: лодка 1", "Solo: boat 1") },
-            { KeySolo2, ("Один: лодка 2", "Solo: boat 2") },
-            { CoopSaveRules.KeyQuitNotBoth, ("Вы действительно хотите выйти?\n\nИгра сохраняется, только когда обе лодки у причала.\n{0}. Последнее сохранение: {1}.\nВсё, что было после, пропадёт.",
-                                             "Are you sure you want to quit?\n\nThe game saves only when both boats are docked.\n{0}. Last save: {1}.\nEverything since then will be lost.") },
-            { CoopSaveRules.KeyQuitNoSave, ("Выйти без сохранения", "Quit without saving") },
-            { CoopCopy.KeyButton, ("Из одиночной", "From single") },
-            { CoopReportBug.Key, ("Сообщить об ошибке", "Report a bug") },
-            { CoopVersionGate.KeyOk, ("Понятно", "OK") },
-            { CoopCopy.KeyPick, ("Продолжить одиночную игру вдвоём\n\nВыберите одиночное сохранение. В кооп-слот попадёт его копия, само сохранение не изменится.",
-                                 "Continue a single-player game together\n\nPick a single-player save. A copy goes into this co-op slot; the save itself is not changed.") },
-            { CoopCopy.KeyBoat, ("Лодка второго игрока\n\n«Копия лодки 1» — тот же корпус, улучшения и снаряжение. Трюм и трал пустые, сюжетных предметов и реликвий нет. Можно сразу плыть куда угодно.\n\n«Новая лодка» — как в начале игры: простой корпус и стартовое снаряжение. Улучшения покупаются заново у корабельщика за общие деньги.\n\nЛодка 2 появится у того же причала, на соседнем месте.",
-                                 "Boat of player 2\n\n“Copy of boat 1” — same hull, upgrades and equipment. Empty hold and trawl, no story items or relics. Can go anywhere right away.\n\n“New boat” — as at the start of the game: basic hull and starting equipment. Upgrades are bought again at the shipwright with shared money.\n\nBoat 2 appears at the same dock, in the next berth.") },
-            { CoopCopy.KeyBoatCopy, ("Копия лодки 1", "Copy of boat 1") },
-            { CoopCopy.KeyBoatNew, ("Новая лодка", "New boat") },
-        };
+        /// <summary>Russian game language: chooses the Russian bug report form (only RU and EN forms exist).</summary>
+        public static bool IsRussian() => Language() == "ru";
 
-        public static bool IsRussian()
-        {
-            var code = LocalizationSettings.SelectedLocale != null ? LocalizationSettings.SelectedLocale.Identifier.Code : "en";
-            return code.StartsWith("ru", StringComparison.OrdinalIgnoreCase);
-        }
+        /// <summary>The game's current language as a <see cref="CoopTexts"/> column ("en", "de", "zh-Hans"…).</summary>
+        public static string Language() =>
+            CoopTexts.LanguageOf(LocalizationSettings.SelectedLocale != null ? LocalizationSettings.SelectedLocale.Identifier.Code : "en");
 
-        /// <summary>A mod string in the game's language (Russian for ru, otherwise English).</summary>
-        public static string Text(string key) => Texts.TryGetValue(key, out var t) ? (IsRussian() ? t.ru : t.en) : key;
+        /// <summary>A mod string in the game's current language.</summary>
+        public static string Text(string key) => CoopTexts.Get(key, Language());
 
-        /// <summary>Mod strings go into Winch's translation table (for game dialogs that take keys).</summary>
+        /// <summary>A mod string with values filled in ({0}, {1}…).</summary>
+        public static string Text(string key, params object[] args) => string.Format(Text(key), args);
+
+        /// <summary>Raised after the player switches the game language; mod texts set by hand refresh on it.</summary>
+        public static event Action LanguageChanged;
+        private static bool _localeHooked;
+
+        /// <summary>Mod strings go into Winch's translation table (for game dialogs that take keys), each in its own language.</summary>
         public static void RegisterStrings()
         {
             try
             {
-                var locales = LocalizationSettings.AvailableLocales?.Locales;
-                var codes = locales != null && locales.Count > 0 ? locales.Select(l => l.Identifier.Code).ToList() : new List<string> { "en", "ru" };
-                foreach (var code in codes)
-                    foreach (var kv in Texts)
-                        Winch.Util.LocalizationUtil.AddLocalizedString(code, kv.Key,
-                            code.StartsWith("ru", StringComparison.OrdinalIgnoreCase) ? kv.Value.ru : kv.Value.en);
+                foreach (var code in LocaleCodes())
+                {
+                    string lang = CoopTexts.LanguageOf(code);
+                    foreach (var key in CoopTexts.Keys)
+                        Winch.Util.LocalizationUtil.AddLocalizedString(code, key, CoopTexts.Get(key, lang));
+                }
+                if (!_localeHooked)
+                {
+                    _localeHooked = true;
+                    LocalizationSettings.SelectedLocaleChanged += _ =>
+                    {
+                        WinchCore.Log.Info($"[SplitScreen] language: {LocalizationSettings.SelectedLocale?.Identifier.Code} -> mod texts {Language()}");
+                        try { LanguageChanged?.Invoke(); }
+                        catch (Exception e) { WinchCore.Log.Warn($"[SplitScreen] language: refresh failed: {e.Message}"); }
+                    };
+                }
             }
             catch (Exception e) { WinchCore.Log.Warn($"[SplitScreen] menu: strings not registered: {e.Message}"); }
         }
@@ -77,9 +73,40 @@ namespace DredgeSplitScreen
         /// <summary>A string built on the fly (with values filled in) — into all languages.</summary>
         public static void SetRuntimeString(string key, string text)
         {
+            foreach (var code in LocaleCodes()) Winch.Util.LocalizationUtil.AddLocalizedString(code, key, text);
+        }
+
+        private static readonly List<(TMPro.TMP_Text text, string key)> Bound = new List<(TMPro.TMP_Text, string)>();
+
+        /// <summary>Sets a mod label now and again whenever the game language changes.</summary>
+        public static void Bind(TMPro.TMP_Text tmp, string key)
+        {
+            if (tmp == null) return;
+            // One line that shrinks to fit: translations differ a lot in length, and the copied
+            // game buttons are narrow (German, Italian, Japanese… wrapped and got cut off).
+            if (!tmp.enableAutoSizing)
+            {
+                tmp.fontSizeMax = tmp.fontSize;
+                tmp.fontSizeMin = Mathf.Max(8f, tmp.fontSize * 0.55f);
+                tmp.enableAutoSizing = true;
+            }
+            tmp.enableWordWrapping = false;
+            tmp.text = Text(key);
+            Bound.RemoveAll(b => b.text == null || b.text == tmp);
+            Bound.Add((tmp, key));
+            if (Bound.Count == 1) LanguageChanged += RefreshBound;
+        }
+
+        private static void RefreshBound()
+        {
+            Bound.RemoveAll(b => b.text == null);
+            foreach (var b in Bound) b.text.text = Text(b.key);
+        }
+
+        private static List<string> LocaleCodes()
+        {
             var locales = LocalizationSettings.AvailableLocales?.Locales;
-            var codes = locales != null && locales.Count > 0 ? locales.Select(l => l.Identifier.Code).ToList() : new List<string> { "en", "ru" };
-            foreach (var code in codes) Winch.Util.LocalizationUtil.AddLocalizedString(code, key, text);
+            return locales != null && locales.Count > 0 ? locales.Select(l => l.Identifier.Code).ToList() : new List<string> { "en", "ru" };
         }
 
         // ------------------------------------------------------------ button
@@ -114,7 +141,7 @@ namespace DredgeSplitScreen
                 var tmp = copy.GetComponentInChildren<TMPro.TMP_Text>(true);
                 var loc = tmp != null ? tmp.GetComponent<UnityEngine.Localization.Components.LocalizeStringEvent>() : null;
                 if (loc != null) Object.DestroyImmediate(loc);
-                if (tmp != null) tmp.text = Text(KeyMenu);
+                Bind(tmp, KeyMenu);
                 // Below "Load / New", or before "Settings" if it's missing.
                 int at = load != null && load.transform.parent == settings.transform.parent ? load.transform.GetSiblingIndex() + 1 : settings.transform.GetSiblingIndex();
                 copy.transform.SetSiblingIndex(at);

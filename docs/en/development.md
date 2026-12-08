@@ -19,7 +19,7 @@ For those who want to build the mod or change the code. Commit and version rules
 ## Tests
 
 - `tools/run-unit-tests.sh` — co-op rules and checks on the game DLL, without starting the game, in seconds.
-- `tools/run-all-tests.sh` — everything: unit tests and the in-game scenarios from `tests/regression`. Needs the test build. In test mode the mod drives two virtual gamepads itself and does not touch your saves. About half an hour on one copy of the game, twice as fast on two.
+- `tools/run-all-tests.sh` — everything: unit tests and the in-game scenarios from `tests/regression.yaml`. Needs the test build. In test mode the mod drives two virtual gamepads itself and does not touch your saves. About half an hour on one copy of the game, twice as fast on two.
 
 Scenario commands are described in [tests/README.md](../../tests/README.md).
 
@@ -30,6 +30,7 @@ DREDGE has one player, and all of the game's code assumes it is about that playe
 - **Player seats** (`CoopContext`): every piece of game code runs as P1 or P2. How the mod knows which — in [ownership.md](ownership.md).
 - **Personal fields** (`CoopFields`): UI, input, the selection frame and boat data are swapped to the fields of the player the code runs as.
 - **Events** (`CoopEvents`): a player event is heard only by that player, shared events by both.
+- **Texts** (`CoopTexts`): everything players see, in the 12 game languages; the mod follows the game language and updates its labels when it changes.
 - **Rules** (`CoopRules`): "who gets what" decisions are pure functions checked by unit tests.
 
 Sources are in `src/DredgeSplitScreen/`, one file per subsystem (`CoopSleep`, `CoopWeather`, `CoopSaves`…), the entry point is `Loader.cs`.

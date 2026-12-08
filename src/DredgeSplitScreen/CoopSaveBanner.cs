@@ -42,8 +42,10 @@ namespace DredgeSplitScreen
             if (want.Length == 0) { if (_root != null) _root.SetActive(false); return; }
             if (!Ensure()) return;
             bool saved = want == "saved";
-            _text.text = saved ? (CoopMenu.IsRussian() ? "Игра сохранена" : "Game saved")
-                               : (CoopMenu.IsRussian() ? "Для сохранения оба игрока должны причалить" : "To save, both players must dock");
+            _text.text = CoopMenu.Text(saved ? CoopTexts.BannerSaved : CoopTexts.BannerDock);
+            // The clock's font follows the game language (CJK fonts differ) — take it every time.
+            var sample = CoopLayout.SharedClockRoot != null ? CoopLayout.SharedClockRoot.GetComponentsInChildren<TMP_Text>(true).FirstOrDefault(t => t != _text) : null;
+            if (sample != null && sample.font != _text.font) { _text.font = sample.font; _text.fontSharedMaterial = sample.fontSharedMaterial; }
             _bar.color = saved ? Green : Cream;
             _iconA.sprite = Sprite(saved ? "ShipIcon" : "AlertIcon");
             _iconB.sprite = Sprite("ShipIcon");

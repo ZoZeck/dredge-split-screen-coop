@@ -1,5 +1,5 @@
 # Exploration scenarios for the test build: screenshots, state dumps, performance.
-# Unlike tests/regression they have no expect checks.
+# Unlike tests/regression.yaml they have no expect checks.
 #
 # Each key is a scenario name; its block holds the commands of the test mode, one per line
 # (see tests/README.md). Run one with:  tools/run-scenario.sh <name> [timeout-sec]
@@ -1014,3 +1014,805 @@ weather-probe: |
   weather
   terminal p1 weather.list
   wait 1
+
+languages: |
+  # Every mod text in every game language: main menu, version dialog, co-op slots, "From single",
+  # boat choice, "Who is playing today?", the message under the clock, notifications, pause menu
+  # with "Report a bug", the quit dialog. Screenshots: Logs/shots/lang-<language>-<n>-<view>.png.
+  # Labels are pressed by their text in each language (from CoopTexts.cs).
+  waitfor title 120
+  wait 3
+
+  lang en
+  wait 3
+  shot lang-en-1-title
+  wait 1
+  gameversion 9.9.9
+  click ButtonContainer/Coop
+  wait 2
+  shot lang-en-2-version
+  wait 1
+  press p1 B
+  wait 1
+  gameversion off
+  click ButtonContainer/Coop
+  wait 3
+  shot lang-en-3-slots
+  wait 1
+  savewrites on
+  clicktext From single
+  wait 2
+  shot lang-en-4-pick
+  wait 1
+  clicktext day 3
+  wait 2
+  shot lang-en-5-boat
+  wait 1
+  clicktext Copy of boat 1
+  wait 2
+  click SaveSlotWindow/Container/Panel/SlotList/SaveSlot/LoadOrNewButton
+  wait 2
+  shot lang-en-6-who
+  wait 1
+  clicktext Together
+  waitfor game 180
+  wait 5
+  expect coopon 40
+  wait 2
+  hold p2 B
+  wait 2
+  release p2 B
+  waitfor p2undocked 12
+  expect bannerdock 6
+  wait 1
+  shot lang-en-7-banner
+  wait 1
+  modnote dss.sleep.needdock p1
+  modnote dss.sleep.partnerdock p2
+  wait 1
+  modnote dss.pad.connect p1
+  modnote dss.sleep.partnerrest p2
+  wait 2
+  shot lang-en-8-notes
+  wait 1
+  press p1 START
+  wait 2
+  shot lang-en-9-pause
+  wait 1
+  click QuitButton
+  wait 2
+  shot lang-en-10-quit
+  wait 1
+  press p1 B
+  wait 1
+  reset
+  waitfor title 120
+  wait 3
+
+  lang ru
+  wait 3
+  shot lang-ru-1-title
+  wait 1
+  gameversion 9.9.9
+  click ButtonContainer/Coop
+  wait 2
+  shot lang-ru-2-version
+  wait 1
+  press p1 B
+  wait 1
+  gameversion off
+  click ButtonContainer/Coop
+  wait 3
+  shot lang-ru-3-slots
+  wait 1
+  savewrites on
+  clicktext Из одиночной
+  wait 2
+  shot lang-ru-4-pick
+  wait 1
+  clicktext день 3
+  wait 2
+  shot lang-ru-5-boat
+  wait 1
+  clicktext Копия лодки 1
+  wait 2
+  click SaveSlotWindow/Container/Panel/SlotList/SaveSlot/LoadOrNewButton
+  wait 2
+  shot lang-ru-6-who
+  wait 1
+  clicktext Вдвоём
+  waitfor game 180
+  wait 5
+  expect coopon 40
+  wait 2
+  hold p2 B
+  wait 2
+  release p2 B
+  waitfor p2undocked 12
+  expect bannerdock 6
+  wait 1
+  shot lang-ru-7-banner
+  wait 1
+  modnote dss.sleep.needdock p1
+  modnote dss.sleep.partnerdock p2
+  wait 1
+  modnote dss.pad.connect p1
+  modnote dss.sleep.partnerrest p2
+  wait 2
+  shot lang-ru-8-notes
+  wait 1
+  press p1 START
+  wait 2
+  shot lang-ru-9-pause
+  wait 1
+  click QuitButton
+  wait 2
+  shot lang-ru-10-quit
+  wait 1
+  press p1 B
+  wait 1
+  reset
+  waitfor title 120
+  wait 3
+
+  lang de
+  wait 3
+  shot lang-de-1-title
+  wait 1
+  gameversion 9.9.9
+  click ButtonContainer/Coop
+  wait 2
+  shot lang-de-2-version
+  wait 1
+  press p1 B
+  wait 1
+  gameversion off
+  click ButtonContainer/Coop
+  wait 3
+  shot lang-de-3-slots
+  wait 1
+  savewrites on
+  clicktext Aus Solo
+  wait 2
+  shot lang-de-4-pick
+  wait 1
+  clicktext Tag 3
+  wait 2
+  shot lang-de-5-boat
+  wait 1
+  clicktext Kopie von Boot 1
+  wait 2
+  click SaveSlotWindow/Container/Panel/SlotList/SaveSlot/LoadOrNewButton
+  wait 2
+  shot lang-de-6-who
+  wait 1
+  clicktext Zusammen
+  waitfor game 180
+  wait 5
+  expect coopon 40
+  wait 2
+  hold p2 B
+  wait 2
+  release p2 B
+  waitfor p2undocked 12
+  expect bannerdock 6
+  wait 1
+  shot lang-de-7-banner
+  wait 1
+  modnote dss.sleep.needdock p1
+  modnote dss.sleep.partnerdock p2
+  wait 1
+  modnote dss.pad.connect p1
+  modnote dss.sleep.partnerrest p2
+  wait 2
+  shot lang-de-8-notes
+  wait 1
+  press p1 START
+  wait 2
+  shot lang-de-9-pause
+  wait 1
+  click QuitButton
+  wait 2
+  shot lang-de-10-quit
+  wait 1
+  press p1 B
+  wait 1
+  reset
+  waitfor title 120
+  wait 3
+
+  lang fr
+  wait 3
+  shot lang-fr-1-title
+  wait 1
+  gameversion 9.9.9
+  click ButtonContainer/Coop
+  wait 2
+  shot lang-fr-2-version
+  wait 1
+  press p1 B
+  wait 1
+  gameversion off
+  click ButtonContainer/Coop
+  wait 3
+  shot lang-fr-3-slots
+  wait 1
+  savewrites on
+  clicktext Du solo
+  wait 2
+  shot lang-fr-4-pick
+  wait 1
+  clicktext jour 3
+  wait 2
+  shot lang-fr-5-boat
+  wait 1
+  clicktext Copie du bateau 1
+  wait 2
+  click SaveSlotWindow/Container/Panel/SlotList/SaveSlot/LoadOrNewButton
+  wait 2
+  shot lang-fr-6-who
+  wait 1
+  clicktext Ensemble
+  waitfor game 180
+  wait 5
+  expect coopon 40
+  wait 2
+  hold p2 B
+  wait 2
+  release p2 B
+  waitfor p2undocked 12
+  expect bannerdock 6
+  wait 1
+  shot lang-fr-7-banner
+  wait 1
+  modnote dss.sleep.needdock p1
+  modnote dss.sleep.partnerdock p2
+  wait 1
+  modnote dss.pad.connect p1
+  modnote dss.sleep.partnerrest p2
+  wait 2
+  shot lang-fr-8-notes
+  wait 1
+  press p1 START
+  wait 2
+  shot lang-fr-9-pause
+  wait 1
+  click QuitButton
+  wait 2
+  shot lang-fr-10-quit
+  wait 1
+  press p1 B
+  wait 1
+  reset
+  waitfor title 120
+  wait 3
+
+  lang it
+  wait 3
+  shot lang-it-1-title
+  wait 1
+  gameversion 9.9.9
+  click ButtonContainer/Coop
+  wait 2
+  shot lang-it-2-version
+  wait 1
+  press p1 B
+  wait 1
+  gameversion off
+  click ButtonContainer/Coop
+  wait 3
+  shot lang-it-3-slots
+  wait 1
+  savewrites on
+  clicktext Da singola
+  wait 2
+  shot lang-it-4-pick
+  wait 1
+  clicktext giorno 3
+  wait 2
+  shot lang-it-5-boat
+  wait 1
+  clicktext Copia della barca 1
+  wait 2
+  click SaveSlotWindow/Container/Panel/SlotList/SaveSlot/LoadOrNewButton
+  wait 2
+  shot lang-it-6-who
+  wait 1
+  clicktext Insieme
+  waitfor game 180
+  wait 5
+  expect coopon 40
+  wait 2
+  hold p2 B
+  wait 2
+  release p2 B
+  waitfor p2undocked 12
+  expect bannerdock 6
+  wait 1
+  shot lang-it-7-banner
+  wait 1
+  modnote dss.sleep.needdock p1
+  modnote dss.sleep.partnerdock p2
+  wait 1
+  modnote dss.pad.connect p1
+  modnote dss.sleep.partnerrest p2
+  wait 2
+  shot lang-it-8-notes
+  wait 1
+  press p1 START
+  wait 2
+  shot lang-it-9-pause
+  wait 1
+  click QuitButton
+  wait 2
+  shot lang-it-10-quit
+  wait 1
+  press p1 B
+  wait 1
+  reset
+  waitfor title 120
+  wait 3
+
+  lang es
+  wait 3
+  shot lang-es-1-title
+  wait 1
+  gameversion 9.9.9
+  click ButtonContainer/Coop
+  wait 2
+  shot lang-es-2-version
+  wait 1
+  press p1 B
+  wait 1
+  gameversion off
+  click ButtonContainer/Coop
+  wait 3
+  shot lang-es-3-slots
+  wait 1
+  savewrites on
+  clicktext Desde solo
+  wait 2
+  shot lang-es-4-pick
+  wait 1
+  clicktext día 3
+  wait 2
+  shot lang-es-5-boat
+  wait 1
+  clicktext Copia del barco 1
+  wait 2
+  click SaveSlotWindow/Container/Panel/SlotList/SaveSlot/LoadOrNewButton
+  wait 2
+  shot lang-es-6-who
+  wait 1
+  clicktext Juntos
+  waitfor game 180
+  wait 5
+  expect coopon 40
+  wait 2
+  hold p2 B
+  wait 2
+  release p2 B
+  waitfor p2undocked 12
+  expect bannerdock 6
+  wait 1
+  shot lang-es-7-banner
+  wait 1
+  modnote dss.sleep.needdock p1
+  modnote dss.sleep.partnerdock p2
+  wait 1
+  modnote dss.pad.connect p1
+  modnote dss.sleep.partnerrest p2
+  wait 2
+  shot lang-es-8-notes
+  wait 1
+  press p1 START
+  wait 2
+  shot lang-es-9-pause
+  wait 1
+  click QuitButton
+  wait 2
+  shot lang-es-10-quit
+  wait 1
+  press p1 B
+  wait 1
+  reset
+  waitfor title 120
+  wait 3
+
+  lang pt
+  wait 3
+  shot lang-pt-1-title
+  wait 1
+  gameversion 9.9.9
+  click ButtonContainer/Coop
+  wait 2
+  shot lang-pt-2-version
+  wait 1
+  press p1 B
+  wait 1
+  gameversion off
+  click ButtonContainer/Coop
+  wait 3
+  shot lang-pt-3-slots
+  wait 1
+  savewrites on
+  clicktext Do solo
+  wait 2
+  shot lang-pt-4-pick
+  wait 1
+  clicktext dia 3
+  wait 2
+  shot lang-pt-5-boat
+  wait 1
+  clicktext Cópia do barco 1
+  wait 2
+  click SaveSlotWindow/Container/Panel/SlotList/SaveSlot/LoadOrNewButton
+  wait 2
+  shot lang-pt-6-who
+  wait 1
+  clicktext Juntos
+  waitfor game 180
+  wait 5
+  expect coopon 40
+  wait 2
+  hold p2 B
+  wait 2
+  release p2 B
+  waitfor p2undocked 12
+  expect bannerdock 6
+  wait 1
+  shot lang-pt-7-banner
+  wait 1
+  modnote dss.sleep.needdock p1
+  modnote dss.sleep.partnerdock p2
+  wait 1
+  modnote dss.pad.connect p1
+  modnote dss.sleep.partnerrest p2
+  wait 2
+  shot lang-pt-8-notes
+  wait 1
+  press p1 START
+  wait 2
+  shot lang-pt-9-pause
+  wait 1
+  click QuitButton
+  wait 2
+  shot lang-pt-10-quit
+  wait 1
+  press p1 B
+  wait 1
+  reset
+  waitfor title 120
+  wait 3
+
+  lang pl
+  wait 3
+  shot lang-pl-1-title
+  wait 1
+  gameversion 9.9.9
+  click ButtonContainer/Coop
+  wait 2
+  shot lang-pl-2-version
+  wait 1
+  press p1 B
+  wait 1
+  gameversion off
+  click ButtonContainer/Coop
+  wait 3
+  shot lang-pl-3-slots
+  wait 1
+  savewrites on
+  clicktext Z gry solo
+  wait 2
+  shot lang-pl-4-pick
+  wait 1
+  clicktext dzień 3
+  wait 2
+  shot lang-pl-5-boat
+  wait 1
+  clicktext Kopia łodzi 1
+  wait 2
+  click SaveSlotWindow/Container/Panel/SlotList/SaveSlot/LoadOrNewButton
+  wait 2
+  shot lang-pl-6-who
+  wait 1
+  clicktext Razem
+  waitfor game 180
+  wait 5
+  expect coopon 40
+  wait 2
+  hold p2 B
+  wait 2
+  release p2 B
+  waitfor p2undocked 12
+  expect bannerdock 6
+  wait 1
+  shot lang-pl-7-banner
+  wait 1
+  modnote dss.sleep.needdock p1
+  modnote dss.sleep.partnerdock p2
+  wait 1
+  modnote dss.pad.connect p1
+  modnote dss.sleep.partnerrest p2
+  wait 2
+  shot lang-pl-8-notes
+  wait 1
+  press p1 START
+  wait 2
+  shot lang-pl-9-pause
+  wait 1
+  click QuitButton
+  wait 2
+  shot lang-pl-10-quit
+  wait 1
+  press p1 B
+  wait 1
+  reset
+  waitfor title 120
+  wait 3
+
+  lang ja
+  wait 3
+  shot lang-ja-1-title
+  wait 1
+  gameversion 9.9.9
+  click ButtonContainer/Coop
+  wait 2
+  shot lang-ja-2-version
+  wait 1
+  press p1 B
+  wait 1
+  gameversion off
+  click ButtonContainer/Coop
+  wait 3
+  shot lang-ja-3-slots
+  wait 1
+  savewrites on
+  clicktext シングルから
+  wait 2
+  shot lang-ja-4-pick
+  wait 1
+  clicktext 3日目
+  wait 2
+  shot lang-ja-5-boat
+  wait 1
+  clicktext 船1のコピー
+  wait 2
+  click SaveSlotWindow/Container/Panel/SlotList/SaveSlot/LoadOrNewButton
+  wait 2
+  shot lang-ja-6-who
+  wait 1
+  clicktext 2人で
+  waitfor game 180
+  wait 5
+  expect coopon 40
+  wait 2
+  hold p2 B
+  wait 2
+  release p2 B
+  waitfor p2undocked 12
+  expect bannerdock 6
+  wait 1
+  shot lang-ja-7-banner
+  wait 1
+  modnote dss.sleep.needdock p1
+  modnote dss.sleep.partnerdock p2
+  wait 1
+  modnote dss.pad.connect p1
+  modnote dss.sleep.partnerrest p2
+  wait 2
+  shot lang-ja-8-notes
+  wait 1
+  press p1 START
+  wait 2
+  shot lang-ja-9-pause
+  wait 1
+  click QuitButton
+  wait 2
+  shot lang-ja-10-quit
+  wait 1
+  press p1 B
+  wait 1
+  reset
+  waitfor title 120
+  wait 3
+
+  lang ko
+  wait 3
+  shot lang-ko-1-title
+  wait 1
+  gameversion 9.9.9
+  click ButtonContainer/Coop
+  wait 2
+  shot lang-ko-2-version
+  wait 1
+  press p1 B
+  wait 1
+  gameversion off
+  click ButtonContainer/Coop
+  wait 3
+  shot lang-ko-3-slots
+  wait 1
+  savewrites on
+  clicktext 싱글에서
+  wait 2
+  shot lang-ko-4-pick
+  wait 1
+  clicktext 3일째
+  wait 2
+  shot lang-ko-5-boat
+  wait 1
+  clicktext 배 1 복사본
+  wait 2
+  click SaveSlotWindow/Container/Panel/SlotList/SaveSlot/LoadOrNewButton
+  wait 2
+  shot lang-ko-6-who
+  wait 1
+  clicktext 함께
+  waitfor game 180
+  wait 5
+  expect coopon 40
+  wait 2
+  hold p2 B
+  wait 2
+  release p2 B
+  waitfor p2undocked 12
+  expect bannerdock 6
+  wait 1
+  shot lang-ko-7-banner
+  wait 1
+  modnote dss.sleep.needdock p1
+  modnote dss.sleep.partnerdock p2
+  wait 1
+  modnote dss.pad.connect p1
+  modnote dss.sleep.partnerrest p2
+  wait 2
+  shot lang-ko-8-notes
+  wait 1
+  press p1 START
+  wait 2
+  shot lang-ko-9-pause
+  wait 1
+  click QuitButton
+  wait 2
+  shot lang-ko-10-quit
+  wait 1
+  press p1 B
+  wait 1
+  reset
+  waitfor title 120
+  wait 3
+
+  lang zh-Hans
+  wait 3
+  shot lang-zh-Hans-1-title
+  wait 1
+  gameversion 9.9.9
+  click ButtonContainer/Coop
+  wait 2
+  shot lang-zh-Hans-2-version
+  wait 1
+  press p1 B
+  wait 1
+  gameversion off
+  click ButtonContainer/Coop
+  wait 3
+  shot lang-zh-Hans-3-slots
+  wait 1
+  savewrites on
+  clicktext 从单人存档
+  wait 2
+  shot lang-zh-Hans-4-pick
+  wait 1
+  clicktext 第 3 天
+  wait 2
+  shot lang-zh-Hans-5-boat
+  wait 1
+  clicktext 船 1 的副本
+  wait 2
+  click SaveSlotWindow/Container/Panel/SlotList/SaveSlot/LoadOrNewButton
+  wait 2
+  shot lang-zh-Hans-6-who
+  wait 1
+  clicktext 一起
+  waitfor game 180
+  wait 5
+  expect coopon 40
+  wait 2
+  hold p2 B
+  wait 2
+  release p2 B
+  waitfor p2undocked 12
+  expect bannerdock 6
+  wait 1
+  shot lang-zh-Hans-7-banner
+  wait 1
+  modnote dss.sleep.needdock p1
+  modnote dss.sleep.partnerdock p2
+  wait 1
+  modnote dss.pad.connect p1
+  modnote dss.sleep.partnerrest p2
+  wait 2
+  shot lang-zh-Hans-8-notes
+  wait 1
+  press p1 START
+  wait 2
+  shot lang-zh-Hans-9-pause
+  wait 1
+  click QuitButton
+  wait 2
+  shot lang-zh-Hans-10-quit
+  wait 1
+  press p1 B
+  wait 1
+  reset
+  waitfor title 120
+  wait 3
+
+  lang zh-Hant
+  wait 3
+  shot lang-zh-Hant-1-title
+  wait 1
+  gameversion 9.9.9
+  click ButtonContainer/Coop
+  wait 2
+  shot lang-zh-Hant-2-version
+  wait 1
+  press p1 B
+  wait 1
+  gameversion off
+  click ButtonContainer/Coop
+  wait 3
+  shot lang-zh-Hant-3-slots
+  wait 1
+  savewrites on
+  clicktext 從單人存檔
+  wait 2
+  shot lang-zh-Hant-4-pick
+  wait 1
+  clicktext 第 3 天
+  wait 2
+  shot lang-zh-Hant-5-boat
+  wait 1
+  clicktext 船 1 的副本
+  wait 2
+  click SaveSlotWindow/Container/Panel/SlotList/SaveSlot/LoadOrNewButton
+  wait 2
+  shot lang-zh-Hant-6-who
+  wait 1
+  clicktext 一起
+  waitfor game 180
+  wait 5
+  expect coopon 40
+  wait 2
+  hold p2 B
+  wait 2
+  release p2 B
+  waitfor p2undocked 12
+  expect bannerdock 6
+  wait 1
+  shot lang-zh-Hant-7-banner
+  wait 1
+  modnote dss.sleep.needdock p1
+  modnote dss.sleep.partnerdock p2
+  wait 1
+  modnote dss.pad.connect p1
+  modnote dss.sleep.partnerrest p2
+  wait 2
+  shot lang-zh-Hant-8-notes
+  wait 1
+  press p1 START
+  wait 2
+  shot lang-zh-Hant-9-pause
+  wait 1
+  click QuitButton
+  wait 2
+  shot lang-zh-Hant-10-quit
+  wait 1
+  press p1 B
+  wait 1
+  reset
+  waitfor title 120
+  wait 3
+  lang ru
+  wait 2

@@ -59,9 +59,10 @@ Rules:
 
 - one commit — one logical change;
 - no co-author lines or tool signatures (`Co-Authored-By`, "Generated with …");
-- the mod builds without errors before a commit; if a change affects in-game behaviour, run the related scenarios from `tests/regression`;
+- the mod builds without errors before a commit; if a change affects in-game behaviour, run the related scenarios from `tests/regression.yaml`;
 - do not commit game files (assembly dumps, sprites, screenshots) — they live in `local/` and `.gitignore`;
 - do not commit saves, personal paths or personal data;
+- every text the mod shows to players lives in `src/DredgeSplitScreen/CoopTexts.cs`, in all 12 game languages (a unit test checks that none is missing); check new texts with the `languages` scenario (`tools/run-scenario.sh languages`);
 - comments in code (`.cs`, `.csproj`) are in English only; Russian is allowed only in string literals the mod shows to players;
 - documents are kept in two languages and changed together: `X.md` (English) and `X_RU.md` (Russian) side by side — in the root and in any folder (`tests/README.md`), in `docs/` — the same file in `docs/en/` and `docs/ru/`. Working notes that are not meant for everyone go to `local/`.
 

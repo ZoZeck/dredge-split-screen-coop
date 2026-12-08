@@ -1442,6 +1442,26 @@ namespace DredgeSplitScreen
                         WinchCore.Log.Info("[SplitScreen] TEST VIS" + sb);
                     }
                     break;
+                case "lang":
+                    {
+                        // lang de | lang ja-JP: switch the game language (as the settings menu does)
+                        var loc = UnityEngine.Localization.Settings.LocalizationSettings.AvailableLocales.Locales
+                            .FirstOrDefault(l => string.Equals(l.Identifier.Code, a[1], StringComparison.OrdinalIgnoreCase))
+                            ?? UnityEngine.Localization.Settings.LocalizationSettings.AvailableLocales.Locales
+                            .FirstOrDefault(l => l.Identifier.Code.StartsWith(a[1], StringComparison.OrdinalIgnoreCase));
+                        if (loc == null) { WinchCore.Log.Warn($"[SplitScreen] TEST lang {a[1]}: no such locale"); break; }
+                        UnityEngine.Localization.Settings.LocalizationSettings.SelectedLocale = loc;
+                        WinchCore.Log.Info($"[SplitScreen] TEST lang -> {loc.Identifier.Code} (mod texts {CoopMenu.Language()})");
+                    }
+                    break;
+                case "modnote":
+                    {
+                        // modnote <text key> [p1|p2]: show a mod notification in the current language
+                        var seat = a.Length > 2 && a[2] == "p2" ? Seat.P2 : Seat.P1;
+                        using (CoopContext.As(seat)) GameEvents.Instance.TriggerNotification(NotificationType.QUEST_UPDATED, CoopMenu.Text(a[1]));
+                        WinchCore.Log.Info($"[SplitScreen] TEST modnote {a[1]} {seat}");
+                    }
+                    break;
                 case "gameversion":
                     // gameversion 9.9.9 | gameversion off: override the game version to test CoopVersionGate
                     CoopVersionGate.Override = a[1] == "off" ? null : a[1];

@@ -112,7 +112,7 @@ namespace DredgeSplitScreen
                 _w.WriteLine("# " + StartLine());
                 _w.Flush();
                 Application.quitting += Close;
-                WinchCore.Log.Info($"[SplitScreen] trace: {_path} (частые данные — там; развернуть: tools/trace.py)");
+                WinchCore.Log.Info($"[SplitScreen] trace: {_path} (frequent data goes there; expand with tools/trace.py)");
             }
             catch (Exception e)
             {

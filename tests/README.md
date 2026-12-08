@@ -7,7 +7,7 @@ Three levels, from fast to slow. New behaviour is covered by code tests where po
 | What | How to run | Time |
 |---|---|---|
 | **Code tests** (`tests/unit`, no game) — the main level. Co-op rules (`CoopRules`: threats, dock, sleep, event delivery, coroutine owner, pause, tutorial window, co-op start, boat 2) and model scenarios built on them (for example, the windows of two UIs). Checks on the game and mod DLLs (`StaticChecks.cs`, Mono.Cecil): every name the mod takes from the game as a string (patch targets, `AccessTools`) exists; player events exist; every place that raises a player event runs as its owner or has been reviewed ([docs/en/ownership.md](../docs/en/ownership.md)); the mod really calls the tested rules | `tools/run-unit-tests.sh` (builds the mod itself into `local/buildcheck`; the game DLL comes from `DREDGE_DIR` or `DREDGE_MANAGED`) | ~3 s |
-| **In-game regression** (`tests/regression/*.txt`): all scenarios in one game launch, with `reset` between them (co-op off, the save is re-read from disk); scenarios are split between two copies of the game | `tools/run-all-tests.sh` (`tools/run-all-tests.sh 04 18` — only these; `DREDGE_DIR2=none` — one copy) | ~40 s per scenario; 50 scenarios ≈ 35 min on one copy, twice as fast on two |
+| **In-game regression** (`tests/regression.yaml`): all scenarios in one game launch, with `reset` between them (co-op off, the save is re-read from disk); scenarios are split between two copies of the game | `tools/run-all-tests.sh` (`tools/run-all-tests.sh 04 18` — only these; `DREDGE_DIR2=none` — one copy) | ~40 s per scenario; 50 scenarios ≈ 35 min on one copy, twice as fast on two |
 | One scenario | `DREDGE_DIR=…/DREDGE tools/run-test.sh <file> <sec>` | ~1 min |
 
 `tools/run-all-tests.sh` runs the code tests first, then the in-game ones; exit code 1 on failure.
@@ -16,8 +16,8 @@ In test mode the mod connects two virtual gamepads and runs the scenario line by
 
 **Game copies.** The main one is `DREDGE_DIR`, the second is `DREDGE_DIR2`, for example `…/DREDGE-2` (a copy of the game folder with `steam_appid.txt` next to the exe; both are started straight from the exe, Steam must be running). Each copy has its own mod, `autotest.txt` and `Logs`, and its own lock `local/lock-<folder>` — whoever holds it plays. `tools/build.sh` builds the mod into the main copy and copies it to all others (a copy busy with a running game — later with `tools/sync-mod.sh`).
 
-- `regression/` — scenarios with `expect` checks.
-- `scenarios.yaml` — exploration scenarios without checks (screenshots, state dumps, performance), all in one file: `tools/run-scenario.sh <name>` runs one, `tools/run-scenario.sh` lists them.
+- `regression.yaml` — regression scenarios with `expect` checks, all in one file: `tools/run-all-tests.sh` runs them all, `tools/run-scenario.sh <name>` runs one.
+- `scenarios.yaml` — exploration scenarios without checks (screenshots, state dumps, performance), all in one file: `tools/run-scenario.sh <name>` runs one, `tools/run-scenario.sh` lists the scenarios of both files.
 - `fixtures/test-save/` — the test save the game starts from.
 
 ## Scenario commands (main ones)
@@ -34,6 +34,7 @@ In test mode the mod connects two virtual gamepads and runs the scenario line by
 | `shot <name>`, `state`, `hull`, `near` | screenshot, state, hull damage, distances to world events. The screenshot is taken at the end of the frame: commands after `shot` up to the next `wait`/`expect` end up in the frame — add a `wait` |
 | `ability p1\|p2 <name>` | use an ability as a player (manifest — island teleport, lights, etc.) |
 | `savewrites on\|off` | allow the game to write saves — only into the `-dssaves` test folder; `reset` restores it |
+| `lang <code>`, `modnote <text key> [p1\|p2]`, `gameversion <version>\|off` | switch the game language (`de`, `ja-JP`, `zh-Hant`…); show a mod notification in the current language; pretend another game version |
 | `clicktext <label>`, `objinfo <part of path>` | press a button by its label; object components and their event subscribers |
 | `waitfor title`, `expect coopsaves / coopon / coopoff / bannerdock / bannersaved / bannernone / parked / soloboat2 / p2savedock` | co-op saves: see [docs/en/saves.md](../docs/en/saves.md) |
 | `hitprobe <p1\|p2>` | a real monster hit (the player's sensor and damage) on a player's boat |

@@ -12,7 +12,7 @@ namespace DredgeSplitScreen
     internal static class CoopVersionGate
     {
         public const string KeyBlocked = "coop.version-blocked";
-        public const string KeyOk = "coop.ok";
+        public const string KeyOk = CoopTexts.Ok;
 
         /// <summary>Version override for testing (test command gameversion).</summary>
         public static string Override;
@@ -39,9 +39,7 @@ namespace DredgeSplitScreen
             Allow();
             LastShown = true;
             string tested = string.Join(", ", CoopRules.SupportedGameVersions);
-            CoopMenu.SetRuntimeString(KeyBlocked, CoopMenu.IsRussian()
-                ? $"Кооп выключен\n\nМод проверен на DREDGE {tested}, а у вас версия {Current}. Чтобы обновление игры не испортило кооп-сохранения, кооп включится после обновления мода.\n\nОдиночная игра работает как обычно."
-                : $"Co-op is disabled\n\nThe mod was tested on DREDGE {tested}, but you have version {Current}. So that the game update can't damage your co-op saves, co-op will be back once the mod is updated.\n\nSingle-player works as usual.");
+            CoopMenu.SetRuntimeString(KeyBlocked, CoopMenu.Text(CoopTexts.VersionBlocked, tested, Current));
             var dm = GameManager.Instance != null ? GameManager.Instance.DialogManager : null;
             if (dm == null) return;
             dm.ShowDialog(new DialogOptions

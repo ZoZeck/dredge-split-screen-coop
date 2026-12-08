@@ -231,8 +231,42 @@ namespace DredgeSplitScreen
             False(CoopRules.CoopSaveAllowed(true, true, false), "лодка 2 в море — нет");
             False(CoopRules.CoopSaveAllowed(true, false, true), "лодка 1 в море — нет");
             True(CoopRules.CoopSaveAllowed(false, true, false), "одна лодка (игра одному) — своя у причала");
-            Eq("Лодка 2 в море", CoopRules.BoatsAtSeaText(true, false, true), "окно выхода");
-            Eq("Обе лодки в море", CoopRules.BoatsAtSeaText(false, false, true), "окно выхода — обе");
+            Eq(CoopTexts.AtSeaP2, CoopRules.BoatsAtSeaKey(true, false), "окно выхода");
+            Eq(CoopTexts.AtSeaBoth, CoopRules.BoatsAtSeaKey(false, false), "окно выхода — обе");
+            Eq("Лодка 2 в море", CoopTexts.Get(CoopRules.BoatsAtSeaKey(true, false), "ru"), "окно выхода по-русски");
+        }
+
+        [Test] static void Texts_EveryLanguageComplete()
+        {
+            Eq(12, CoopTexts.Languages.Length, "все языки игры");
+            foreach (var key in CoopTexts.Keys)
+            {
+                var row = CoopTexts.Row(key);
+                Eq(CoopTexts.Languages.Length, row.Length, "переводов столько же, сколько языков: " + key);
+                var holes = System.Text.RegularExpressions.Regex.Matches(row[0], @"\{\d\}").Select(m => m.Value).OrderBy(x => x).ToArray();
+                for (int i = 0; i < row.Length; i++)
+                {
+                    True(!string.IsNullOrWhiteSpace(row[i]), $"есть текст: {key} / {CoopTexts.Languages[i]}");
+                    var mine = System.Text.RegularExpressions.Regex.Matches(row[i], @"\{\d\}").Select(m => m.Value).OrderBy(x => x).ToArray();
+                    True(holes.SequenceEqual(mine), $"те же {{0}}/{{1}}: {key} / {CoopTexts.Languages[i]}");
+                    True(i < 2 || row[i] != row[0] || row[0].Length <= 3, $"переведено, а не скопировано с английского: {key} / {CoopTexts.Languages[i]}");
+                }
+            }
+        }
+
+        [Test] static void Texts_LanguageFromGameLocale()
+        {
+            Eq("en", CoopTexts.LanguageOf("en"), "английский");
+            Eq("ru", CoopTexts.LanguageOf("ru"), "русский");
+            Eq("pt", CoopTexts.LanguageOf("pt-BR"), "португальский (Бразилия)");
+            Eq("ja", CoopTexts.LanguageOf("ja-JP"), "японский");
+            Eq("ko", CoopTexts.LanguageOf("ko-KR"), "корейский");
+            Eq("zh-Hans", CoopTexts.LanguageOf("zh-Hans"), "китайский упрощённый");
+            Eq("zh-Hant", CoopTexts.LanguageOf("zh-Hant"), "китайский традиционный");
+            Eq("en", CoopTexts.LanguageOf("tr"), "неизвестный язык — английский");
+            Eq("en", CoopTexts.LanguageOf(null), "нет языка — английский");
+            Eq("Report a bug", CoopTexts.Get(CoopTexts.ReportBug, "tr"), "неизвестный язык — английский текст");
+            Eq("unknown.key", CoopTexts.Get("unknown.key", "de"), "неизвестный ключ — сам ключ");
         }
 
         [Test] static void Colour_Boat2DiffersFromBoat1()

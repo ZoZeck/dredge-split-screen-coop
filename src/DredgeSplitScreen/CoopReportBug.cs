@@ -17,7 +17,7 @@ namespace DredgeSplitScreen
     [HarmonyPatch]
     internal static class CoopReportBug
     {
-        public const string Key = "coop.report-bug";
+        public const string Key = CoopTexts.ReportBug;
         private const string Repo = "https://github.com/ZoZeck/dredge-split-screen-coop/issues/new?template=";
 
         public static string Url => Repo + (CoopMenu.IsRussian() ? "bug_report_ru.yml" : "bug_report.yml");
@@ -39,7 +39,7 @@ namespace DredgeSplitScreen
                 var tmp = copy.GetComponentInChildren<TMPro.TMP_Text>(true);
                 var loc = tmp != null ? tmp.GetComponent<UnityEngine.Localization.Components.LocalizeStringEvent>() : null;
                 if (loc != null) Object.DestroyImmediate(loc);
-                if (tmp != null) tmp.text = CoopMenu.Text(Key);
+                CoopMenu.Bind(tmp, Key);
                 copy.transform.SetSiblingIndex(reset.transform.GetSiblingIndex());   // left of "Restore settings"
                 copy.SetActive(was);
 

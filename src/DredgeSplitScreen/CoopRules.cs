@@ -254,13 +254,13 @@ namespace DredgeSplitScreen
         public static bool CoopSaveAllowed(bool twoBoats, bool p1Docked, bool p2Docked) =>
             twoBoats ? p1Docked && p2Docked : p1Docked;
 
-        /// <summary>Which boats are at sea — for the quit dialog.</summary>
-        public static string BoatsAtSeaText(bool p1Docked, bool p2Docked, bool ru)
+        /// <summary>Which boats are at sea — text key (CoopTexts) for the quit dialog.</summary>
+        public static string BoatsAtSeaKey(bool p1Docked, bool p2Docked)
         {
-            if (!p1Docked && !p2Docked) return ru ? "Обе лодки в море" : "Both boats are at sea";
-            if (!p1Docked) return ru ? "Лодка 1 в море" : "Boat 1 is at sea";
-            if (!p2Docked) return ru ? "Лодка 2 в море" : "Boat 2 is at sea";
-            return ru ? "Обе лодки у причала" : "Both boats are docked";
+            if (!p1Docked && !p2Docked) return CoopTexts.AtSeaBoth;
+            if (!p1Docked) return CoopTexts.AtSeaP1;
+            if (!p2Docked) return CoopTexts.AtSeaP2;
+            return CoopTexts.AtSeaNone;
         }
 
         /// <summary>The palette colour most different from the chosen one (boat 2 doesn't look like boat 1).</summary>
