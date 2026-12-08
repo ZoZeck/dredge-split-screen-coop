@@ -1,7 +1,7 @@
 #!/bin/bash
 # live-start.sh <start-scenario> — start a game copy in live test mode and leave it running.
 # The scenario must end with the "live" command; further commands come from tools/live.sh.
-# The copy is DREDGE_DIR (DREDGE-2 by default); saves are its own (local/testdata/<copy>, fixture
+# The copy is DREDGE_DIR2, or DREDGE_DIR if there is no second copy; saves are its own (local/testdata/<copy>, fixture
 # DS_FIXTURE, tests/fixtures/test-save by default); the player's saves are not touched.
 SC="$1"
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"

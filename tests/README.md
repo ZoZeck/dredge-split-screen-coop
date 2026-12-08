@@ -63,7 +63,7 @@ KEEP=1 tools/live-start.sh local/live-resume.txt   # KEEP=1 — continue from th
 tools/live.sh 10 "status" "go p2 poi 60"          # send commands, show new log lines after 10 s
 ```
 
-The start scenario must end with the `live` command; after that commands are read from `live.txt` in the mod folder (written by `tools/live.sh`) until `end`. The copy is `DREDGE_DIR` (DREDGE-2 by default), the saves are test ones (`local/testdata/<copy>`).
+The start scenario must end with the `live` command; after that commands are read from `live.txt` in the mod folder (written by `tools/live.sh`) until `end`. The copy is `DREDGE_DIR2`, or `DREDGE_DIR` if there is no second copy, the saves are test ones (`local/testdata/<copy>`).
 
 | Command | What it does |
 |---|---|
