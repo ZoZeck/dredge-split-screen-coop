@@ -42,6 +42,14 @@ namespace DredgeSplitScreen
                 CoopMenu.Bind(tmp, Key);
                 copy.transform.SetSiblingIndex(reset.transform.GetSiblingIndex());   // left of "Restore settings"
                 copy.SetActive(was);
+                // The row was laid out for three 300-wide buttons (padding 100, spacing 50 in a
+                // 1400 row); a fourth one pushed "Save and quit" past the panel edge.
+                var row = copy.transform.parent.GetComponent<HorizontalLayoutGroup>();
+                if (row != null)
+                {
+                    row.padding.left = row.padding.right = Mathf.Min(row.padding.left, 40);
+                    row.spacing = Mathf.Min(row.spacing, 30f);
+                }
 
                 var button = copy.GetComponentInChildren<Button>(true);
                 if (button != null)
