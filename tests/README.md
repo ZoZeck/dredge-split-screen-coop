@@ -7,7 +7,7 @@ Three levels, from fast to slow. New behaviour is covered by code tests where po
 | What | How to run | Time |
 |---|---|---|
 | **Code tests** (`tests/unit`, no game) — the main level. Co-op rules (`CoopRules`: threats, dock, sleep, event delivery, coroutine owner, pause, tutorial window, co-op start, boat 2) and model scenarios built on them (for example, the windows of two UIs). Checks on the game and mod DLLs (`StaticChecks.cs`, Mono.Cecil): every name the mod takes from the game as a string (patch targets, `AccessTools`) exists; player events exist; every place that raises a player event runs as its owner or has been reviewed ([docs/en/ownership.md](../docs/en/ownership.md)); the mod really calls the tested rules | `tools/run-unit-tests.sh` (builds the mod itself into `local/buildcheck`; the game DLL comes from `DREDGE_DIR` or `DREDGE_MANAGED`) | ~3 s |
-| **In-game regression** (`tests/regression.yaml`): all scenarios in one game launch, with `reset` between them (co-op off, the save is re-read from disk); scenarios are split between two copies of the game | `tools/run-all-tests.sh` (`tools/run-all-tests.sh 04 18` — only these; `DREDGE_DIR2=none` — one copy) | ~40 s per scenario; 50 scenarios ≈ 35 min on one copy, twice as fast on two |
+| **In-game regression** (`tests/regression.yaml`): all scenarios in one game launch, with `reset` between them (co-op off, the save is re-read from disk); scenarios are split between two copies of the game | `tools/run-all-tests.sh` (`tools/run-all-tests.sh 04 18` — only these; `DREDGE_DIR2=none` — one copy) | ~40 s per scenario; 52 scenarios ≈ 35 min on one copy, twice as fast on two |
 | One scenario | `DREDGE_DIR=…/DREDGE tools/run-test.sh <file> <sec>` | ~1 min |
 
 `tools/run-all-tests.sh` runs the code tests first, then the in-game ones; exit code 1 on failure.
@@ -36,6 +36,7 @@ In test mode the mod connects two virtual gamepads and runs the scenario line by
 | `savewrites on\|off` | allow the game to write saves — only into the `-dssaves` test folder; `reset` restores it |
 | `lang <code>`, `modnote <text key> [p1\|p2]`, `gameversion <version>\|off` | switch the game language (`de`, `ja-JP`, `zh-Hant`…); show a mod notification in the current language; pretend another game version |
 | `clicktext <label>`, `objinfo <part of path>` | press a button by its label; object components and their event subscribers |
+| `layoutof <object name>`, `slotinfo`, `expect slotwindow / noslotwindow / settingsrowfits` | rectangles and layout settings of an object's parent and siblings; the slot windows; the co-op slot window is open / closed; the pause menu bottom row fits in the panel |
 | `waitfor title`, `expect coopsaves / coopon / coopoff / bannerdock / bannersaved / bannernone / parked / soloboat2 / p2savedock` | co-op saves: see [docs/en/saves.md](../docs/en/saves.md) |
 | `hitprobe <p1\|p2>` | a real monster hit (the player's sensor and damage) on a player's boat |
 | `threats` | dump world event and monster data |

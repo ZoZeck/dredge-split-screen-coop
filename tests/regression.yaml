@@ -1690,3 +1690,61 @@
   click ButtonContainer/Coop
   wait 2
   expect coopsaves
+
+51-slot-window-back: |
+  # A dialog over the co-op slot window ("From single", "Who is playing today?") is cancelled
+  # with B: no error, and B then still closes the slot window.
+  waitfor title 120
+  wait 2
+  click ButtonContainer/Coop
+  wait 3
+  expect slotwindow 5
+  clicktext Из одиночной
+  wait 2
+  press p1 B
+  wait 2
+  expect slotwindow 3
+  press p1 B
+  wait 2
+  expect noslotwindow 3
+  click ButtonContainer/Coop
+  wait 3
+  savewrites on
+  clicktext Из одиночной
+  wait 2
+  clicktext день 3
+  wait 2
+  clicktext Копия лодки 1
+  wait 2
+  click SaveSlotWindow/Container/Panel/SlotList/SaveSlot/LoadOrNewButton
+  wait 2
+  press p1 B
+  wait 2
+  expect slotwindow 3
+  press p1 B
+  wait 2
+  expect noslotwindow 3
+  expect singlesaves 3
+
+52-settings-row-fits: |
+  # The bottom row of the pause menu (with "Report a bug") fits inside the panel,
+  # in single-player (full width) and in co-op (half width).
+  continue
+  waitfor game 120
+  wait 4
+  press p1 START
+  wait 3
+  expect settingsrowfits 5
+  shot 52-row-single
+  wait 1
+  press p1 START
+  wait 2
+  coop
+  wait 4
+  press p1 START
+  wait 3
+  expect settingsrowfits 5
+  shot 52-row-coop
+  wait 1
+  press p1 START
+  wait 1

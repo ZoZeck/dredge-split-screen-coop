@@ -1542,6 +1542,9 @@ namespace DredgeSplitScreen
                         _driveUntil = -1f;
                         foreach (var pad in new[] { Pad1, Pad2 })
                             if (pad != null) foreach (InputControlType b in Enum.GetValues(typeof(InputControlType))) { try { pad.Set(b, false); } catch { } }
+                        // at the title LoadTitleFromGame does not reload the scene: close what the scenario left open
+                        foreach (var d in Object.FindObjectsOfType<PopupDialog>()) Object.Destroy(d.gameObject);
+                        CoopMenu.HideSlotWindow();
                         if (CoopBoat.IsActive) CoopBoat.Teardown();
                         var gm = GameManager.Instance;
                         if (gm != null && gm.IsPaused) gm.UnpauseAndDismissSettings();
@@ -1625,6 +1628,8 @@ namespace DredgeSplitScreen
                     }
                     break;
                 case "layoutdump": LayoutDump(a.Length > 1 ? a[1] : ""); break;
+                case "layoutof": LayoutOf(string.Join(" ", a.Skip(1))); break;
+                case "slotinfo": WinchCore.Log.Info("[SplitScreen] TEST SLOTINFO mine=" + CoopMenu.SlotWindowId + " " + string.Join(" | ", Object.FindObjectsOfType<SaveSlotWindow>(true).Select(w => $"{w.GetInstanceID()} act={w.gameObject.activeInHierarchy} showing={w.IsShowing} scene={w.gameObject.scene.name} path={PathOf(w.transform)}"))); break;
                 case "dockslots":
                 {
                     var sb = new StringBuilder();
@@ -1854,6 +1859,9 @@ namespace DredgeSplitScreen
                 case "coopsaves": c = () => CoopSaves.IsCoop; break;
                 case "versionblocked": c = () => CoopVersionGate.LastShown; break;
                 case "singlesaves": c = () => !CoopSaves.IsCoop; break;
+                case "slotwindow": c = () => CoopMenu.SlotWindowShowing; break;
+                case "noslotwindow": c = () => !CoopMenu.SlotWindowShowing; break;
+                case "settingsrowfits": c = () => SettingsRowFits(); break;
                 case "p2dockcam": c = () => { var v = ActiveVcam(CoopBoat.Cam2); return v != null && v.name.IndexOf("Dock", StringComparison.OrdinalIgnoreCase) >= 0; }; break;
                 case "mapstampsync":
                 case "mapstampsempty":
@@ -2126,6 +2134,70 @@ namespace DredgeSplitScreen
         }
 
         /// <summary>P1's GameCanvas window layout: on-screen rectangles (px) of active panels down to depth 4.</summary>
+        /// <summary>The settings / pause menu bottom row: every active button is inside the row.</summary>
+        private static bool SettingsRowFits()
+        {
+            var b = CoopReportBug.Button;
+            if (b == null || !b.activeInHierarchy || !(b.transform.parent is RectTransform row)) return false;
+            var c = new Vector3[4];
+            row.GetWorldCorners(c);
+            float left = c[0].x, right = c[2].x;
+            int n = 0;
+            foreach (RectTransform ch in row)
+            {
+                if (!ch.gameObject.activeInHierarchy) continue;
+                ch.GetWorldCorners(c);
+                if (c[0].x < left - 1f || c[2].x > right + 1f) return false;
+                n++;
+            }
+            return n >= 3;
+        }
+
+        /// <summary>layoutof <name>: rectangles and layout settings of an object's parent and of its siblings.</summary>
+        private static void LayoutOf(string name)
+        {
+            var t = Object.FindObjectsOfType<Transform>(true).FirstOrDefault(x => x.name == name && x.gameObject.activeInHierarchy)
+                    ?? Object.FindObjectsOfType<Transform>(true).FirstOrDefault(x => x.name == name);
+            if (t == null) { WinchCore.Log.Warn($"[SplitScreen] TEST layoutof {name}: not found"); return; }
+            var sb = new StringBuilder();
+            var corners = new Vector3[4];
+            string Rect(Transform x)
+            {
+                if (!(x is RectTransform rt)) return "-";
+                rt.GetWorldCorners(corners);
+                return $"x={corners[0].x:F0}..{corners[2].x:F0} w={corners[2].x - corners[0].x:F0} size={rt.rect.width:F0}x{rt.rect.height:F0} anchor={rt.anchorMin}-{rt.anchorMax} pivot={rt.pivot} pos={rt.anchoredPosition} sizeDelta={rt.sizeDelta} scale={rt.localScale.x:F2}";
+            }
+            string Layout(Transform x)
+            {
+                var parts = new List<string>();
+                foreach (var c in x.GetComponents<Component>())
+                {
+                    if (c is UnityEngine.UI.HorizontalOrVerticalLayoutGroup g)
+                        parts.Add($"{c.GetType().Name}(pad={g.padding.left},{g.padding.right} spacing={g.spacing} align={g.childAlignment} ctrlW={g.childControlWidth} expandW={g.childForceExpandWidth} scaleW={g.childScaleWidth})");
+                    else if (c is UnityEngine.UI.LayoutElement le)
+                        parts.Add($"LayoutElement(ignore={le.ignoreLayout} min={le.minWidth} pref={le.preferredWidth} flex={le.flexibleWidth})");
+                    else if (c is UnityEngine.UI.ContentSizeFitter f)
+                        parts.Add($"ContentSizeFitter(h={f.horizontalFit})");
+                    else if (c != null && !(c is RectTransform) && !(c is CanvasRenderer))
+                        parts.Add(c.GetType().Name);
+                }
+                if (x is RectTransform r) parts.Add($"prefW={UnityEngine.UI.LayoutUtility.GetPreferredWidth(r):F0} minW={UnityEngine.UI.LayoutUtility.GetMinWidth(r):F0} flexW={UnityEngine.UI.LayoutUtility.GetFlexibleWidth(r):F0}");
+                return string.Join(" ", parts);
+            }
+            var p = t.parent;
+            for (var up = p != null ? p.parent : null; up != null && sb.Length < 4000; up = up.parent)
+                sb.Append($" ||ancestor {up.name} {Rect(up)} [{Layout(up)}]");
+            sb.Append($" ||PARENT {p?.name} {Rect(p)} [{Layout(p)}]");
+            if (p != null)
+                for (int i = 0; i < p.childCount; i++)
+                {
+                    var ch = p.GetChild(i);
+                    var tmp = ch.GetComponentInChildren<TMPro.TMP_Text>(true);
+                    sb.Append($" ||  #{i} {ch.name} act={ch.gameObject.activeSelf} {Rect(ch)} [{Layout(ch)}] text='{tmp?.text}' font={tmp?.fontSize:F1} auto={tmp?.enableAutoSizing}");
+                }
+            WinchCore.Log.Info($"[SplitScreen] TEST LAYOUTOF {name} screen={Screen.width}x{Screen.height}{sb}");
+        }
+
         private static void LayoutDump(string tag)
         {
             var root = (CoopUi.P1Canvas != null ? CoopUi.P1Canvas : GameObject.Find("GameCanvases/GameCanvas"))?.transform;
