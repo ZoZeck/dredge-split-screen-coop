@@ -74,9 +74,9 @@ namespace DredgeCoopSetup
                 form.Shown += (s, e) =>
                 {
                     Application.DoEvents();
-                    using (var bmp = new Bitmap(form.ClientSize.Width, form.ClientSize.Height))
+                    using (var bmp = new Bitmap(form.Width, form.Height))
                     {
-                        form.DrawToBitmap(bmp, new Rectangle(Point.Empty, form.ClientSize));
+                        form.DrawToBitmap(bmp, new Rectangle(Point.Empty, form.Size));
                         bmp.Save(shot);
                     }
                     form.Close();
