@@ -1,15 +1,15 @@
 #!/usr/bin/env python3
-"""Развернуть запись coop-trace (Logs/coop-trace/*.txt или .txt.gz) в полный вид по времени.
+"""Expand a coop-trace record (Logs/coop-trace/*.txt or .txt.gz) into a full timeline.
 
-  python tools/trace.py <файл>                      все строки: время по часам (как в журнале Winch),
-                                                    замер — со всеми полями на этот момент
-  python tools/trace.py <файл> --fill               и замеры без изменений — каждые 0,25 с
-  python tools/trace.py <файл> --fields s2,v2,move2 только эти поля
-  python tools/trace.py <файл> --from 15:07:20 --to 15:07:40
-  python tools/trace.py <файл> --notes culling      только заметки этих категорий (через запятую)
-  python tools/trace.py <файл> --csv                таблица CSV (замеры), для Excel
+  python tools/trace.py <file>                      all lines: wall-clock time (as in the Winch log),
+                                                    each sample with all fields at that moment
+  python tools/trace.py <file> --fill               also unchanged samples — every 0.25 s
+  python tools/trace.py <file> --fields s2,v2,move2 only these fields
+  python tools/trace.py <file> --from 15:07:20 --to 15:07:40
+  python tools/trace.py <file> --notes culling      only notes of these categories (comma-separated)
+  python tools/trace.py <file> --csv                CSV table (samples), for Excel
 
-Формат записи — в src/DredgeSplitScreen/CoopTrace.cs.
+The record format is described in src/DredgeSplitScreen/CoopTrace.cs.
 """
 import argparse, csv, datetime, gzip, io, sys
 
@@ -107,7 +107,7 @@ def main():
         elif kind == 'N':
             print(clock(t), 'N', p[0], p[1])
         elif kind == 'R':
-            print(clock(t), 'R', p[0], f'(повторено ещё {p[1]} раз)')
+            print(clock(t), 'R', p[0], f'(repeated {p[1]} more times)')
         else:
             print(p)
 
