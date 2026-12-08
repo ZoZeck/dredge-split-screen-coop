@@ -1,23 +1,11 @@
-# сборка
+# build output
 bin/
 obj/
 *.user
 .vs/
-# рабочие данные: файлы игры, выгрузки, снимки, вывод макета
+# local working data, never published: game dumps, screenshots, test saves, notes
 local/
-# сейвы и логи игры
+# game saves and logs
 *.bin
 *.bak
 Logs/
-# выгрузки и снимки из игры (код, типы, спрайты, интерфейс) — чужое, не публикуется
-dump/
-dump-*/
-uiexport/
-layout/
-screens/
-preview/
-site/
-# старая рабочая копия исходников мода и дубликаты документов
-mod/
-/HANDOFF-2.md
-/winch-installed-files.txt

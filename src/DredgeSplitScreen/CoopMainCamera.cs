@@ -20,7 +20,7 @@ namespace DredgeSplitScreen
     /// an enabled camera tagged MainCamera, so for the duration of the methods
     /// listed below, when run on behalf of P2, the tag moves to P2's camera.
     /// Outside these methods (and for P1) everything is as in vanilla. Only methods that
-    /// actually read Camera.main are listed (dump/calls.csv), so there are few switches.
+    /// actually read Camera.main are listed (calls.csv from tools/asmdump), so there are few switches.
     /// </summary>
     [HarmonyPatch]
     internal static class CoopMainCamera
