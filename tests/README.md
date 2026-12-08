@@ -15,10 +15,10 @@ The old way (one game launch per scenario): `tools/run-all-tests-separate.sh`.
 
 In test mode the mod connects two virtual gamepads and runs the scenario line by line. Saves are not written in tests.
 
-**Game copies.** The main one is `DREDGE_DIR`, the second is `DREDGE_DIR2`, for example `…/DREDGE-2` (a copy of the game folder with `steam_appid.txt` next to the exe; both are started straight from the exe, Steam must be running). Each copy has its own mod, `autotest.txt` and `Logs`, and its own lock `local/lock-<folder>` — whoever holds it plays. `tools/build.sh` builds the mod into the main copy and copies it to all others (a copy busy with a running game — later with `tools/sync-mod.sh`). UI export for the mockup — `tools/export-ui.sh` (DREDGE-2 by default), scenarios in `tests/export`.
+**Game copies.** The main one is `DREDGE_DIR`, the second is `DREDGE_DIR2`, for example `…/DREDGE-2` (a copy of the game folder with `steam_appid.txt` next to the exe; both are started straight from the exe, Steam must be running). Each copy has its own mod, `autotest.txt` and `Logs`, and its own lock `local/lock-<folder>` — whoever holds it plays. `tools/build.sh` builds the mod into the main copy and copies it to all others (a copy busy with a running game — later with `tools/sync-mod.sh`).
 
 - `regression/` — scenarios with `expect` checks.
-- `scenarios/` — exploration and export scenarios (screenshots, UI export).
+- `scenarios/` — exploration scenarios (screenshots, state dumps).
 
 ## Scenario commands (main ones)
 
