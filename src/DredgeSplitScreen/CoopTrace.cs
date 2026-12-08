@@ -69,7 +69,7 @@ namespace DredgeSplitScreen
         /// система и язык системы. Язык игры и дополнения известны позже — EnvironmentLine.
         /// </summary>
         public static string StartLine() =>
-            $"==== DREDGE Split-Screen Co-op {ModVersion} ({Stage}) | game {Application.version} | Winch {WinchVersion()} | " +
+            $"==== DREDGE Split-Screen Co-op {ModVersion} ({Stage}) | game {Application.version}{(CoopRules.GameVersionSupported(Application.version) ? " (supported)" : " (NOT supported: co-op disabled)")} | Winch {WinchVersion()} | " +
             $"Unity {Application.unityVersion} | {SystemInfo.operatingSystem} | system language {Application.systemLanguage}";
 
         private static bool _envLogged;

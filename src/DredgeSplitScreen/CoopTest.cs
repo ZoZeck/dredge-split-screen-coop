@@ -1443,6 +1443,11 @@ namespace DredgeSplitScreen
                         WinchCore.Log.Info("[SplitScreen] TEST VIS" + sb);
                     }
                     break;
+                case "gameversion":
+                    // gameversion 9.9.9 | gameversion off: подменить версию игры для проверки CoopVersionGate
+                    CoopVersionGate.Override = a[1] == "off" ? null : a[1];
+                    WinchCore.Log.Info($"[SplitScreen] TEST gameversion -> {CoopVersionGate.Current} supported={CoopVersionGate.Supported}");
+                    break;
                 case "p2file":
                     {
                         // p2file newer|garbage: испортить файл лодки 2 текущего кооп-слота — как будто
@@ -1828,6 +1833,7 @@ namespace DredgeSplitScreen
                 case "bannersaved": c = () => CoopSaveBanner.Shown == "saved"; break;
                 case "bannernone": c = () => CoopSaveBanner.Shown == ""; break;
                 case "coopsaves": c = () => CoopSaves.IsCoop; break;
+                case "versionblocked": c = () => CoopVersionGate.LastShown; break;
                 case "singlesaves": c = () => !CoopSaves.IsCoop; break;
                 case "p2dockcam": c = () => { var v = ActiveVcam(CoopBoat.Cam2); return v != null && v.name.IndexOf("Dock", StringComparison.OrdinalIgnoreCase) >= 0; }; break;
                 case "mapstampsync":

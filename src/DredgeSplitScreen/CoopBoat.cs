@@ -84,6 +84,7 @@ namespace DredgeSplitScreen
         public static bool TrySetup()
         {
             if (IsActive) { WinchCore.Log.Info("[SplitScreen] coop already active"); return true; }
+            if (!CoopVersionGate.Allow()) return false;   // незнакомая версия игры — кооп не включается
 
             if (!CoopInput.IsReady)
             {

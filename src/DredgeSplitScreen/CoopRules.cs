@@ -209,6 +209,12 @@ namespace DredgeSplitScreen
         /// <summary>Файл данных второй лодки рядом с кооп-слотом.</summary>
         public static string P2FileName(int slot) => $"dredge-save{slot}-p2.bin";
 
+        /// <summary>Версии DREDGE, на которых мод проверен. Новая версия игры — кооп выключен, пока мод не обновят.</summary>
+        public static readonly string[] SupportedGameVersions = { "1.5.3" };
+
+        public static bool GameVersionSupported(string version) =>
+            version != null && System.Array.IndexOf(SupportedGameVersions, version.Trim()) >= 0;
+
         /// <summary>
         /// Версия формата файла лодки 2. Файл — массив: [0] версия, [1] трюм, [2] трал,
         /// [3] улучшения, [4] переменные лодки; с версии 2 — [5] причал, [6] место.

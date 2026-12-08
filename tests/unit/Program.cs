@@ -37,7 +37,7 @@ namespace DredgeSplitScreen
             return fail == 0 ? 0 : 1;
         }
 
-        // ------------------------------------------------ угрозы (docs/threats.md)
+        // ------------------------------------------------ угрозы
 
         [Test] static void Threats_GhostBoatsAreOneFamily()
         {
@@ -214,6 +214,15 @@ namespace DredgeSplitScreen
             Eq(CoopRules.P2File.Unreadable, CoopRules.P2FileStatus(2, 5), "версия 2 без причала — нечитаем");
             Eq("dredge-save1-p2.unreadable-20261208-013000.bin", CoopRules.P2KeptCopyName("dredge-save1-p2.bin", "unreadable", "20261208-013000"), "копия нечитаемого файла рядом");
             Eq("dredge-save3-p2.newer-20261208-013000.bin", CoopRules.P2KeptCopyName("dredge-save3-p2.bin", "newer", "20261208-013000"), "копия файла от новой версии");
+        }
+
+        [Test] static void Version_OnlyTestedGameVersions()
+        {
+            True(CoopRules.GameVersionSupported("1.5.3"), "проверенная версия — кооп есть");
+            True(CoopRules.GameVersionSupported(" 1.5.3 "), "пробелы не мешают");
+            False(CoopRules.GameVersionSupported("1.5.4"), "новая версия игры — кооп выключен");
+            False(CoopRules.GameVersionSupported("1.6.0"), "новая версия игры — кооп выключен");
+            False(CoopRules.GameVersionSupported(null), "версия неизвестна — кооп выключен");
         }
 
         [Test] static void Saves_OnlyWhenBothDocked()
