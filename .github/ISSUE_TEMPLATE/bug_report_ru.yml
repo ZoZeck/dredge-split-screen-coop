@@ -1,0 +1,92 @@
+name: "Сообщить об ошибке (русский)"
+description: "Что-то пошло не так в кооперативе"
+title: "[Ошибка]: "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Спасибо, что тестируете бету! Приложите два файла из папки игры — по ним мы найдём ошибку без лишних расспросов.
+
+  - type: dropdown
+    id: player
+    attributes:
+      label: "У какого игрока проблема?"
+      options:
+        - "Игрок 1 — левая половина"
+        - "Игрок 2 — правая половина"
+        - "У обоих"
+        - "Не знаю"
+    validations:
+      required: true
+
+  - type: textarea
+    id: doing
+    attributes:
+      label: "Что вы делали?"
+      placeholder: "P2 ловил рыбу у Малой Соли, а P1 продавал рыбу у причала"
+    validations:
+      required: true
+
+  - type: textarea
+    id: wrong
+    attributes:
+      label: "Что пошло не так и что вы ожидали?"
+      placeholder: "Улов P2 оказался в трюме P1. Ожидал — в трюме P2"
+    validations:
+      required: true
+
+  - type: input
+    id: where
+    attributes:
+      label: "Где в игре?"
+      placeholder: "Большая Соль, день 12, ночь"
+
+  - type: dropdown
+    id: often
+    attributes:
+      label: "Как часто?"
+      options:
+        - "Каждый раз"
+        - "Иногда"
+        - "Один раз"
+
+  - type: textarea
+    id: logs
+    attributes:
+      label: "Файлы журнала"
+      description: |
+        Перетащите в это поле оба файла: `DREDGE/Logs/latest.log` и самый новый файл из `DREDGE/Logs/coop-trace/`.
+        Версии мода, игры и Winch — в первой строке latest.log, вводить их не нужно.
+      placeholder: "Перетащите сюда latest.log и файл coop-trace"
+    validations:
+      required: true
+
+  - type: textarea
+    id: media
+    attributes:
+      label: "Снимок экрана или видео"
+      description: "Не обязательно"
+
+  - type: dropdown
+    id: store
+    attributes:
+      label: "Версия игры"
+      options:
+        - "Steam"
+        - "GOG"
+        - "Другая"
+
+  - type: input
+    id: gamepads
+    attributes:
+      label: "Геймпады"
+      placeholder: "2× Xbox, DualSense + Xbox"
+
+  - type: checkboxes
+    id: attached
+    attributes:
+      label: "Перед отправкой"
+      options:
+        - label: "Я приложил latest.log"
+          required: true

@@ -1,5 +1,5 @@
-name: "Bug report · Сообщить об ошибке"
-description: "Something went wrong in co-op · Что-то пошло не так в кооперативе"
+name: "Bug report (English)"
+description: "Something went wrong in co-op"
 title: "[Bug]: "
 labels: ["bug"]
 body:
@@ -7,24 +7,23 @@ body:
     attributes:
       value: |
         Thanks for testing the beta! Attach two files from the game folder — they let us find the bug without extra questions.
-        Спасибо, что тестируете бету! Приложите два файла из папки игры — по ним мы найдём ошибку без лишних расспросов.
 
   - type: dropdown
     id: player
     attributes:
-      label: "Which player had the problem? · У какого игрока?"
+      label: "Which player had the problem?"
       options:
-        - "Player 1 — left half · Игрок 1 — левая половина"
-        - "Player 2 — right half · Игрок 2 — правая половина"
-        - "Both · Оба"
-        - "Not sure · Не знаю"
+        - "Player 1 — left half"
+        - "Player 2 — right half"
+        - "Both"
+        - "Not sure"
     validations:
       required: true
 
   - type: textarea
     id: doing
     attributes:
-      label: "What were you doing? · Что вы делали?"
+      label: "What were you doing?"
       placeholder: "P2 was fishing near Little Marrow while P1 was selling fish at the dock"
     validations:
       required: true
@@ -32,7 +31,7 @@ body:
   - type: textarea
     id: wrong
     attributes:
-      label: "What went wrong, and what did you expect? · Что пошло не так и что ожидали?"
+      label: "What went wrong, and what did you expect?"
       placeholder: "P2's catch appeared in P1's hold. Expected it in P2's hold"
     validations:
       required: true
@@ -40,56 +39,54 @@ body:
   - type: input
     id: where
     attributes:
-      label: "Where in the game? · Где в игре?"
+      label: "Where in the game?"
       placeholder: "Greater Marrow, day 12, night"
 
   - type: dropdown
     id: often
     attributes:
-      label: "How often? · Как часто?"
+      label: "How often?"
       options:
-        - "Every time · Каждый раз"
-        - "Sometimes · Иногда"
-        - "Once · Один раз"
+        - "Every time"
+        - "Sometimes"
+        - "Once"
 
   - type: textarea
     id: logs
     attributes:
-      label: "Log files · Файлы журнала"
+      label: "Log files"
       description: |
-        Drag both files into this box · Перетащите в это поле оба файла:
-        `DREDGE/Logs/latest.log` and the newest file in · и самый новый файл из `DREDGE/Logs/coop-trace/`
+        Drag both files into this box: `DREDGE/Logs/latest.log` and the newest file in `DREDGE/Logs/coop-trace/`.
         The mod, game and Winch versions are in the first line of latest.log — no need to type them.
-        Версии мода, игры и Winch — в первой строке latest.log, вводить их не нужно.
-      placeholder: "Drop latest.log and the coop-trace file here · Перетащите сюда latest.log и файл coop-trace"
+      placeholder: "Drop latest.log and the coop-trace file here"
     validations:
       required: true
 
   - type: textarea
     id: media
     attributes:
-      label: "Screenshot or video · Снимок или видео"
-      description: "Optional · Не обязательно"
+      label: "Screenshot or video"
+      description: "Optional"
 
   - type: dropdown
     id: store
     attributes:
-      label: "Game version · Версия игры"
+      label: "Game version"
       options:
         - "Steam"
         - "GOG"
-        - "Other · Другая"
+        - "Other"
 
   - type: input
     id: gamepads
     attributes:
-      label: "Gamepads · Геймпады"
+      label: "Gamepads"
       placeholder: "2× Xbox, DualSense + Xbox"
 
   - type: checkboxes
     id: attached
     attributes:
-      label: "Before you send · Перед отправкой"
+      label: "Before you send"
       options:
-        - label: "I attached latest.log · Я приложил latest.log"
+        - label: "I attached latest.log"
           required: true
