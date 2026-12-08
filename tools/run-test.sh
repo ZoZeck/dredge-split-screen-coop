@@ -1,12 +1,12 @@
 #!/bin/bash
 # run-test.sh <scenario-file> <timeout-seconds>
-# Копия игры — DREDGE_DIR (по умолчанию основная из Steam). Можно держать
-# несколько копий (например .../DREDGE-2) и гонять их одновременно: у каждой
-# свой мод, autotest.txt и Logs, свой замок local/lock-<имя папки>.
-# Все копии запускаются напрямую через exe (рядом steam_appid.txt; Steam должен быть запущен).
-# Сохранения теста — свои: перед запуском папка local/testdata/<копия> заполняется
-# заготовкой (DS_FIXTURE, по умолчанию tests/fixtures/saves), и игра получает
-# -dssaves <папка>: сохранения игрока автотесты не трогают.
+# The game copy is DREDGE_DIR. Several copies (e.g. .../DREDGE-2) can run
+# at the same time: each has its own mod, autotest.txt and Logs, and its own
+# lock local/lock-<folder name>.
+# Copies are started straight from the exe (with steam_appid.txt next to it; Steam must be running).
+# Tests use their own saves: before the launch local/testdata/<copy> is filled
+# from the fixture (DS_FIXTURE, tests/fixtures/saves by default) and the game gets
+# -dssaves <folder>: autotests never touch the player's saves.
 SC="$1"; TO="${2:-240}"
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 . "$(dirname "${BASH_SOURCE[0]}")/env.sh"
@@ -15,7 +15,7 @@ NAME=$(basename "$GAME")
 WINEXE=$(cygpath -w "$GAME/DREDGE.exe" 2>/dev/null || echo "$GAME/DREDGE.exe")
 LOCK="$ROOT/local/lock-$NAME"
 mkdir -p "$ROOT/local"
-# замок копии игры: кто держит — тот и играет; второй ждёт
+# per-copy lock: whoever holds it plays, the other waits
 until mkdir "$LOCK" 2>/dev/null; do sleep 3; done
 trap 'rmdir "$LOCK" 2>/dev/null' EXIT
 kill_own() { powershell.exe -NoProfile -Command "Get-Process -Name DREDGE -ErrorAction SilentlyContinue | Where-Object { \$_.Path -eq '$WINEXE' } | Stop-Process -Force" >/dev/null 2>&1; }
@@ -26,9 +26,9 @@ sleep 3
 TD="$ROOT/local/testdata/$NAME"; FIX="${DS_FIXTURE:-$ROOT/tests/fixtures/saves}"
 rm -rf "$TD"; mkdir -p "$TD"; cp -r "$FIX/." "$TD/"
 WTD=$(cygpath -w "$TD" 2>/dev/null || echo "$TD")
-MARK="$ROOT/local/launch-$NAME.mark"; touch "$MARK"   # лог — только созданный после запуска
-# Напрямую через exe (рядом steam_appid.txt): steam://rungameid не запускает вторую
-# копию, пока Steam считает игру уже запущенной (другая копия).
+MARK="$ROOT/local/launch-$NAME.mark"; touch "$MARK"   # only logs created after this launch count
+# Started from the exe (steam_appid.txt next to it): steam://rungameid will not start a second
+# copy while Steam thinks the game is already running (another copy).
 powershell.exe -NoProfile -Command "Start-Process -FilePath '$WINEXE' -WorkingDirectory '$(cygpath -w "$GAME")' -ArgumentList '-dssaves','\"$WTD\"'" >/dev/null 2>&1
 sleep 15
 END=$((SECONDS+TO))
@@ -36,7 +36,7 @@ newest_log() { find "$GAME/Logs" -maxdepth 1 -name 'Winch-*.log' -newer "$MARK" 
 BOOT=$((SECONDS+120))
 while [ $SECONDS -lt $END ]; do
   L=$(newest_log)
-  [ -z "$L" ] && [ $SECONDS -gt $BOOT ] && break   # за 2 мин игра так и не стартовала
+  [ -z "$L" ] && [ $SECONDS -gt $BOOT ] && break   # the game did not start within 2 min
   if [ -n "$L" ] && grep -q "TEST: script finished" "$L" 2>/dev/null; then break; fi
   sleep 3
 done

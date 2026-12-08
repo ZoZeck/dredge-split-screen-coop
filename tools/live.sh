@@ -1,6 +1,6 @@
 #!/bin/bash
-# live.sh [секунд] "команда1" "команда2" … — подать команды в живую игру и через N секунд (по умолчанию 3)
-# показать новые строки теста из журнала. Без команд — только показать новое.
+# live.sh [seconds] "command1" "command2" … — send commands to the live game and after N seconds (3 by default)
+# show the new test lines from the log. Without commands — only show what is new.
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 . "$(dirname "${BASH_SOURCE[0]}")/env.sh"
 GAME="${DREDGE_DIR2:-$DREDGE_DIR}"

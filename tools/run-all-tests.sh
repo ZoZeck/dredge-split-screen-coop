@@ -1,17 +1,17 @@
 #!/bin/bash
-# Все тесты: быстрые тесты правил кодом (секунды), затем регрессионные
-# сценарии tests/regression/*.txt — параллельно на двух копиях игры
-# (DREDGE и DREDGE-2, если вторая есть), каждая копия гоняет свою половину
-# сценариев за ОДИН запуск: между сценариями «reset» (кооп выкл., сейв
-# перечитывается с диска, игра в меню). Итог по сценариям; код выхода 1 при провале.
-# tools/run-all-tests.sh 04 18 — только сценарии, в имени которых есть «04» или «18».
-# DREDGE_DIR2=none — только одна копия игры.
-# Старый способ (по запуску игры на сценарий): tools/run-all-tests-separate.sh.
+# All tests: fast code tests of the rules (seconds), then the regression
+# scenarios tests/regression/*.txt — in parallel on two game copies
+# (DREDGE_DIR and DREDGE_DIR2 if set); each copy runs its half of the
+# scenarios in ONE launch, with "reset" between scenarios (co-op off, the save
+# re-read from disk, back to the menu). Summary per scenario; exit code 1 on failure.
+# tools/run-all-tests.sh 04 18 — only scenarios whose name contains "04" or "18".
+# DREDGE_DIR2=none — one game copy only.
+# The old way (one game launch per scenario): tools/run-all-tests-separate.sh.
 cd "$(dirname "$0")/.."
 . "$(dirname "${BASH_SOURCE[0]}")/env.sh"
 MAIN="$DREDGE_DIR"
 SECOND="${DREDGE_DIR2:-none}"
-FILTERS=("$@")   # части имён сценариев: tools/run-all-tests.sh 04 06 18
+FILTERS=("$@")
 fail=0
 
 echo "=== быстрые тесты правил (код)"

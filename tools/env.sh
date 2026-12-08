@@ -1,13 +1,13 @@
 #!/bin/bash
-# Путь к игре — только через переменные окружения: личных путей в репозитории нет.
+# The game path comes only from environment variables: no personal paths in the repository.
 #
-#   DREDGE_DIR   папка игры DREDGE (обязательно)
-#   DREDGE_DIR2  вторая копия игры для параллельных тестов и живого режима (необязательно)
+#   DREDGE_DIR   DREDGE game folder (required)
+#   DREDGE_DIR2  a second game copy for parallel tests and live mode (optional)
 #
-# Свои значения удобно держать в local/env.sh (папка local/ в git не попадает), например:
+# Keep your own values in local/env.sh (local/ is not tracked by git), for example:
 #   export DREDGE_DIR="${DREDGE_DIR:-D:/Steam/steamapps/common/DREDGE}"
 #   export DREDGE_DIR2="${DREDGE_DIR2:-D:/Steam/steamapps/common/DREDGE-2}"
-# Значение, заданное в команде (DREDGE_DIR=... bash tools/run-test.sh ...), важнее файла.
+# A value given on the command line (DREDGE_DIR=... bash tools/run-test.sh ...) wins over the file.
 _ENV_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 [ -f "$_ENV_ROOT/local/env.sh" ] && . "$_ENV_ROOT/local/env.sh"
 : "${DREDGE_DIR:?DREDGE_DIR is not set: path to the DREDGE game folder (export it or put it into local/env.sh)}"

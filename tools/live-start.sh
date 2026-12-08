@@ -1,8 +1,8 @@
 #!/bin/bash
-# live-start.sh <сценарий-начала> — запустить копию игры в живом режиме теста и оставить её работать.
-# Сценарий должен заканчиваться командой «live»: дальше команды подаёт tools/live.sh.
-# Копия — DREDGE_DIR (по умолчанию DREDGE-2), сохранения — свои (local/testdata/<копия>, заготовка
-# DS_FIXTURE, по умолчанию tests/fixtures/saves); сохранения игрока не трогаются.
+# live-start.sh <start-scenario> — start a game copy in live test mode and leave it running.
+# The scenario must end with the "live" command; further commands come from tools/live.sh.
+# The copy is DREDGE_DIR (DREDGE-2 by default); saves are its own (local/testdata/<copy>, fixture
+# DS_FIXTURE, tests/fixtures/saves by default); the player's saves are not touched.
 SC="$1"
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 . "$(dirname "${BASH_SOURCE[0]}")/env.sh"
@@ -14,7 +14,7 @@ sleep 3
 cp "$SC" "$GAME/Mods/ZoZeck.DredgeSplitScreenCoop/autotest.txt"
 rm -f "$GAME/Mods/ZoZeck.DredgeSplitScreenCoop/live.txt"
 TD="$ROOT/local/testdata/$NAME"; FIX="${DS_FIXTURE:-$ROOT/tests/fixtures/saves}"
-# KEEP=1 — продолжить с сохранений прошлого живого запуска (папка не сбрасывается)
+# KEEP=1 — continue from the previous live run's saves (the folder is not reset)
 if [ "$KEEP" != "1" ]; then rm -rf "$TD"; mkdir -p "$TD"; cp -r "$FIX/." "$TD/"; fi
 WTD=$(cygpath -w "$TD" 2>/dev/null || echo "$TD")
 touch "$ROOT/local/live-$NAME.mark"

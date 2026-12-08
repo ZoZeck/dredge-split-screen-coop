@@ -1,6 +1,6 @@
 #!/bin/bash
-# Скопировать собранный мод из основной копии игры в остальные (DREDGE-2 и т.п.).
-# Копия должна быть закрыта (файл мода занят, пока игра запущена).
+# Copy the built mod from the main game copy to the other copies (DREDGE-2 etc.).
+# The copy must be closed (the mod file is locked while the game runs).
 . "$(dirname "${BASH_SOURCE[0]}")/env.sh"
 MAIN="$DREDGE_DIR"
 src="$MAIN/Mods/ZoZeck.DredgeSplitScreenCoop"

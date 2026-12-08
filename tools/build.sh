@@ -1,6 +1,6 @@
 #!/bin/bash
-# Тестовая сборка мода (-c Test: с автотестами и отладочными клавишами) прямо в папку модов игры (DREDGE_DIR, см. tools/env.sh)
-# и копия в остальные копии игры для параллельных тестов (DREDGE-2 и т.п.).
+# Test build of the mod (-c Test: autotests and debug keys) straight into the game's mod folder (DREDGE_DIR, see tools/env.sh),
+# then copied into the other game copies used for parallel tests (DREDGE-2 etc.).
 set -e
 . "$(dirname "${BASH_SOURCE[0]}")/env.sh"
 cd "$(dirname "$0")/.."

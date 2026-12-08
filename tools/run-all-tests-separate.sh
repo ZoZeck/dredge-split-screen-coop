@@ -1,6 +1,6 @@
 #!/bin/bash
-# Прогон всех регрессионных сценариев (tests/regression/*.txt) — по запуску игры на сценарий (медленно, ~2 мин на сценарий).
-# Итог: строки EXPECT PASS/FAIL каждого сценария, ошибки Unity; код выхода 1, если что-то не прошло.
+# Runs all regression scenarios (tests/regression/*.txt), one game launch per scenario (slow, ~2 min each).
+# Prints each scenario's EXPECT PASS/FAIL lines and Unity errors; exit code 1 if anything failed.
 cd "$(dirname "$0")/.."
 . "$(dirname "${BASH_SOURCE[0]}")/env.sh"
 GAME="$DREDGE_DIR"
