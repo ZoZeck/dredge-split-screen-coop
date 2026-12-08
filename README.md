@@ -27,6 +27,7 @@ Beta · Windows · Winch mod · [Русская версия](README_RU.md)
 | Game | DREDGE 1.5.3 on Steam or GOG (not the Microsoft Store version) |
 | Mod loader | [Winch 0.6.2](https://github.com/DREDGE-Mods/Winch/releases/tag/v0.6.2) — the version the mod is tested with; newer ones may work, but are not checked |
 | System | Windows |
+| Language | All 12 languages of the game: the mod's texts follow the language chosen in the game settings |
 | Controllers | **Two gamepads.** Keyboard and mouse are not used in co-op |
 
 ## Installation
