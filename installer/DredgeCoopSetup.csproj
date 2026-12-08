@@ -14,7 +14,7 @@
     <ApplicationIcon>icon.ico</ApplicationIcon>
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
-    <Version>0.1.0</Version>
+    <Version>0.2.0</Version>
     <Product>DREDGE Split-Screen Co-op Setup</Product>
     <Company>ZoZeck</Company>
     <Copyright>MIT License</Copyright>

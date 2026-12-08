@@ -2,7 +2,7 @@
 	"Name": "DREDGE Split-Screen Co-op",
 	"Author": "ZoZeck",
 	"ModGUID": "ZoZeck.DredgeSplitScreenCoop",
-	"Version": "0.1.0",
+	"Version": "0.2.0",
 	"ModAssembly": "DredgeSplitScreen.dll",
 	"MinWinchVersion": "0.6.2",
 	"Entrypoint": "DredgeSplitScreen.Loader/Initialize"

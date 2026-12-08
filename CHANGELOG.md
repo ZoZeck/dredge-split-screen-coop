@@ -6,6 +6,10 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), versions: [Sem
 
 ## [Unreleased]
 
+## [0.2.0] — 2026-12-08
+
+Public beta.
+
 ### Added
 
 - All mod texts are in the 12 languages of the game: English, Russian, German, French, Italian, Spanish, Portuguese (Brazil), Polish, Japanese, Korean, Simplified and Traditional Chinese. They follow the game language and change at once when it is switched in the settings.
