@@ -40,6 +40,7 @@ namespace DredgeSplitScreen
                                              "Are you sure you want to quit?\n\nThe game saves only when both boats are docked.\n{0}. Last save: {1}.\nEverything since then will be lost.") },
             { CoopSaveRules.KeyQuitNoSave, ("Выйти без сохранения", "Quit without saving") },
             { CoopCopy.KeyButton, ("Из одиночной", "From single") },
+            { CoopReportBug.Key, ("Сообщить об ошибке", "Report a bug") },
             { CoopCopy.KeyPick, ("Продолжить одиночную игру вдвоём\n\nВыберите одиночное сохранение. В кооп-слот попадёт его копия, само сохранение не изменится.",
                                  "Continue a single-player game together\n\nPick a single-player save. A copy goes into this co-op slot; the save itself is not changed.") },
             { CoopCopy.KeyBoat, ("Лодка второго игрока\n\n«Копия лодки 1» — тот же корпус, улучшения и снаряжение. Трюм и трал пустые, сюжетных предметов и реликвий нет. Можно сразу плыть куда угодно.\n\n«Новая лодка» — как в начале игры: простой корпус и стартовое снаряжение. Улучшения покупаются заново у корабельщика за общие деньги.\n\nЛодка 2 появится у того же причала, на соседнем месте.",
