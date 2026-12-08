@@ -71,7 +71,7 @@ To uninstall, delete that folder. Co-op saves stay in `saves-coop` next to the g
 | | How it works |
 |---|---|
 | **Time** | Runs while at least one player is sailing or fishing, at normal speed |
-| **Saving** | Only when **both** boats are docked (docks may differ). A message under the clock tells you when the game is waiting for the other boat |
+| **Saving** | Only when **both** boats are docked (docks may differ). A message under the clock tells you when the game is waiting for the other boat. More: [co-op saves](docs/en/saves.md) |
 | **Sleep** | Both boats docked and both players choose to rest. Either player can wake up |
 | **Pause** | Either player can pause; only the one who paused controls the menu |
 | **Map** | Opens in your half only and does not pause the game |

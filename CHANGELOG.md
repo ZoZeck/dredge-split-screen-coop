@@ -24,7 +24,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), versions: [Sem
 - One weather for the world: close together both see the same; in a zone where the world weather is impossible a player has none. Rain and snow are visible to each player at their own boat.
 - Glowing rocks: apart — by each player's panic; close together — they glow for both if at least one needs it.
 - The world edge holds both boats: the warning in your own half, the Leviathan for whoever sailed out; close together — one for both, far apart — one each.
-- Separate co-op saves: a "Co-op (2 players)" button in the main menu, own slots in the `saves-coop` folder (single-player saves are never touched), "From single" — continue a single-player game together on a copy (boat 2 is a copy of boat 1 or a new one, as at the start of the game), "Who is playing today?" — together or alone with either boat. A co-op save is written only when both boats are docked; a message under the clock says so; on quitting — a warning which boat is at sea. Boat 2 keeps its own dock and has a different colour by default. Details: `docs/saves.md`.
+- Separate co-op saves: a "Co-op (2 players)" button in the main menu, own slots in the `saves-coop` folder (single-player saves are never touched), "From single" — continue a single-player game together on a copy (boat 2 is a copy of boat 1 or a new one, as at the start of the game), "Who is playing today?" — together or alone with either boat. A co-op save is written only when both boats are docked; a message under the clock says so; on quitting — a warning which boat is at sea. Boat 2 keeps its own dock and has a different colour by default. Details: `docs/en/saves.md`.
 - Teleport (the island ability and the teleport anchor) moves only the boat of whoever used it; the partner's camera stays with their boat. If the partner is already at the arrival point, the boat lands next to them in open water, not inside them.
 
 ### Changed
@@ -71,7 +71,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), versions: [Sem
 - The story did not count P2's conversations: dialogue nodes visited by P2 were not recorded.
 - The tutorial hint ("Rotate the camera…") drifted to the seam and got cut.
 - A stamp placed by one player did not appear on the other's already open map.
-- Game code called by "nobody" (disabled buttons, callbacks, lambdas, async methods) ran as P1: P2's selection frame got stuck on the map, P1's window "stayed open" for P2 and P2's boat could not move, both players saw the notifications. Now all such code runs as its owner (`docs/ownership.md`).
+- Game code called by "nobody" (disabled buttons, callbacks, lambdas, async methods) ran as P1: P2's selection frame got stuck on the map, P1's window "stayed open" for P2 and P2's boat could not move, both players saw the notifications. Now all such code runs as its owner (`docs/en/ownership.md`).
 - Pause: only the player who paused navigates the menu; the second gamepad no longer scrolls the menu or opens the map for them.
 - The small Devil's Spine fire fish did not see P2's boat.
 - When the boats were far apart, the world went dark around both (pieces of islands, fishing spots).

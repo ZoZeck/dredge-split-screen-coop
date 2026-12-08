@@ -2,7 +2,7 @@ namespace DredgeSplitScreen
 {
     internal static partial class Program
     {
-        /// <summary>Разобранные места подъёма событий игрока вне компонентов (см. docs/ownership.md).</summary>
+        /// <summary>Разобранные места подъёма событий игрока вне компонентов (см. docs/ru/ownership.md).</summary>
         private static string[] ReviewedRaiseSites() => new string[]
         {
             // Обработчик ремонта предмета (не компонент): зовётся из нажатия игрока

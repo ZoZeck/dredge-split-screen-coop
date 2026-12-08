@@ -2,6 +2,8 @@
 
 [Русская версия](CONTRIBUTING_RU.md)
 
+How the mod is built and works inside: [docs/en/development.md](docs/en/development.md).
+
 ## Game path
 
 Scripts take the game folder only from environment variables — there are no personal paths in the repository (`tools/env.sh`):
@@ -59,7 +61,8 @@ Rules:
 - no co-author lines or tool signatures (`Co-Authored-By`, "Generated with …");
 - the mod builds without errors before a commit; if a change affects in-game behaviour, run the related scenarios from `tests/regression`;
 - do not commit game files (assembly dumps, sprites, screenshots) — they live in `local/` and `.gitignore`;
-- do not commit saves, personal paths or personal data.
+- do not commit saves, personal paths or personal data;
+- documents are kept in two languages and changed together: in the root — `X.md` (English) and `X_RU.md` (Russian), in `docs/` — the same file in `docs/en/` and `docs/ru/`. Working notes that are not meant for everyone go to `local/`.
 
 ## Branches
 
