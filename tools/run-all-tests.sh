@@ -1,11 +1,12 @@
 #!/bin/bash
 # All tests: fast code tests of the rules (seconds), then the regression
-# scenarios tests/regression/*.txt — in parallel on two game copies
+# scenarios from tests/regression.yaml — in parallel on two game copies
 # (DREDGE_DIR and DREDGE_DIR2 if set); each copy runs its half of the
 # scenarios in ONE launch, with "reset" between scenarios (co-op off, the save
 # re-read from disk, back to the menu). Summary per scenario; exit code 1 on failure.
 # tools/run-all-tests.sh 04 18 — only scenarios whose name contains "04" or "18".
 # DREDGE_DIR2=none — one game copy only.
+# DRY=1 — only build local/suite-N.txt (no unit tests, no game) and exit.
 cd "$(dirname "$0")/.."
 . "$(dirname "${BASH_SOURCE[0]}")/env.sh"
 MAIN="$DREDGE_DIR"
@@ -13,23 +14,35 @@ SECOND="${DREDGE_DIR2:-none}"
 FILTERS=("$@")
 fail=0
 
-echo "=== быстрые тесты правил (код)"
-unit=$(tools/run-unit-tests.sh 2>&1) || fail=1
-echo "$unit" | grep -E "FAIL|ИТОГ"
+if [ -z "$DRY" ]; then
+  echo "=== быстрые тесты правил (код)"
+  unit=$(tools/run-unit-tests.sh 2>&1) || fail=1
+  echo "$unit" | grep -E "FAIL|ИТОГ"
+fi
 
+REG=tests/regression.yaml
+# Commands of scenario "<name>: |" in $REG: 2-space indent, CR and comment lines removed.
+block() {
+  awk -v n="$1" '{ sub(/\r$/, "") } $0 == n": |" { on = 1; next } on && /^[^ ]/ { exit }
+    on && /^ *$/ { b = b "\n"; next } on { printf "%s", b; b = ""; sub(/^  /, ""); print }' "$REG" | grep -v '^#'
+}
 games=("$MAIN"); [ -f "$SECOND/DREDGE.exe" ] && games+=("$SECOND")
 n=${#games[@]}
 mkdir -p local
 for i in $(seq 0 $((n-1))); do : > "local/suite-$i.txt"; done
 k=0
-for sc in tests/regression/*.txt; do
-  if [ ${#FILTERS[@]} -gt 0 ]; then ok=0; for f0 in "${FILTERS[@]}"; do [[ "$(basename "$sc")" == *"$f0"* ]] && ok=1; done; [ $ok -eq 1 ] || continue; fi
+for sc in $(grep -E '^[a-z0-9-]+: \|' "$REG" | cut -d: -f1); do
+  if [ ${#FILTERS[@]} -gt 0 ]; then ok=0; for f0 in "${FILTERS[@]}"; do [[ "$sc" == *"$f0"* ]] && ok=1; done; [ $ok -eq 1 ] || continue; fi
   f="local/suite-$((k % n)).txt"
   [ -s "$f" ] && echo "reset" >> "$f"
-  echo "section $(basename "$sc" .txt)" >> "$f"
-  grep -v '^#' "$sc" | tr -d '\r' >> "$f"
+  echo "section $sc" >> "$f"
+  block "$sc" >> "$f"
   k=$((k+1))
 done
+if [ -n "$DRY" ]; then
+  for i in $(seq 0 $((n-1))); do echo "local/suite-$i.txt: $(grep -c '^section ' "local/suite-$i.txt") scenarios"; done
+  exit 0
+fi
 
 start=$SECONDS
 pids=()

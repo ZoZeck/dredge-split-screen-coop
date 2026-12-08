@@ -1,0 +1,1692 @@
+# In-game regression scenarios for the test build: scenarios with expect checks.
+# Unlike tests/scenarios.yaml (exploration, no checks) they run as one suite in one game launch.
+#
+# Each key is a scenario name; its block holds the commands of the test mode, one per line
+# (see tests/README.md). Lines starting with # are comments.
+# Run all of them:  tools/run-all-tests.sh
+# Only scenarios whose name contains 04 or 18:  tools/run-all-tests.sh 04 18
+# Run one:  tools/run-scenario.sh <name> [timeout-sec]
+
+01-dock-both: |
+  # Two players at the same dock, independently: own windows, own selection frames, gamepad only, shared clock in the centre.
+  continue
+  waitfor game 120
+  wait 3
+  coop
+  wait 4
+  expect gamepad
+  expect clockcenter
+  press p1 RIGHT
+  wait 1
+  expect p1focus
+  drive p2 5.5 0 3.5 60
+  press p2 A 9
+  wait 10
+  waitfor p2docked 20
+  press p2 RIGHT
+  wait 1
+  expect p2focus
+  press p2 RIGHT
+  wait 1
+  press p2 A
+  wait 4
+  expect p2window-market
+  givefish p1 1
+  press p1 RIGHT
+  wait 1
+  click CoopHalf_P1/DockUI/DestinationButtonContainer/DestinationButton: Storage
+  wait 3
+  expect p1window-storage
+  expect p2window-market
+  shot dock-both
+
+02-sea-maps: |
+  # At sea: each player has an own map in their own half; the game keeps running while the map is open.
+  continue
+  waitfor game 120
+  wait 3
+  coop
+  wait 4
+  # Since 2026-12-06 P2 starts at P1's dock, so it undocks first.
+  hold p2 B
+  wait 2
+  release p2 B
+  waitfor p2undocked 12
+  wait 1
+  hold p1 B
+  wait 2
+  release p1 B
+  waitfor p1undocked 12
+  wait 2
+  press p2 Y
+  wait 2
+  press p2 RB
+  wait 1.5
+  press p2 DOWN
+  wait 1
+  expect p2focus
+  press p2 UP
+  wait 0.7
+  press p2 RIGHT
+  wait 1
+  press p2 A
+  wait 2.5
+  expect p2map
+  expect p2mapscrim
+  expect p1nomap
+  expect running
+  press p1 Y
+  wait 2
+  press p1 RB
+  wait 1.5
+  press p1 RIGHT
+  wait 1
+  press p1 A
+  wait 2.5
+  expect p1map
+  expect p1mapscrim
+  expect p2map
+  expect running
+  press p2 B
+  wait 2
+  expect p2nomap
+  expect p1map
+  shot maps
+
+03-fishing-tray: |
+  # Fishing: the catch window in its own half left of the hold, the catch tray is visible; P2's item tooltip is its own.
+  continue
+  waitfor game 120
+  wait 3
+  coop
+  wait 4
+  # Since 2026-12-06 P2 starts at P1's dock, so it undocks first.
+  hold p2 B
+  wait 2
+  release p2 B
+  waitfor p2undocked 12
+  wait 1
+  hold p1 B
+  wait 2
+  release p1 B
+  waitfor p1undocked 12
+  wait 2
+  minigame FISHING_RADIAL
+  teleport cloth
+  wait 2
+  press p1 A
+  wait 2.5
+  press p1 X
+  wait 2
+  expect p1fishwindow
+  call HarvestMinigameView ShowStorageTray CoopHalf_P1
+  wait 2
+  expect p1tray
+  givefish p2 1
+  press p2 Y
+  wait 2.5
+  press p2 UP
+  wait 0.8
+  press p2 RIGHT
+  wait 1.2
+  shot fishing
+
+04-hits: |
+  # A monster hit goes into the hold of the boat that was hit (project owner's decision 2026-12-06).
+  continue
+  waitfor game 120
+  wait 3
+  coop
+  wait 4
+  hitprobe p2
+  expect hitonlytarget 3
+  hull after-p2
+  wait 4
+  hitprobe p1
+  expect hitonlytarget 3
+  hull after-p1
+
+05-world-events: |
+  # World events and the edge of the world are per player (project owner's decision 2026-12-06).
+  continue
+  waitfor game 120
+  wait 3
+  coop
+  wait 4
+  # Since 2026-12-06 P2 starts at P1's dock, so it undocks first.
+  hold p2 B
+  wait 2
+  release p2 B
+  waitfor p2undocked 12
+  wait 1
+  hold p1 B
+  wait 2
+  release p1 B
+  waitfor p1undocked 12
+  wait 1
+  expect p1event-none
+  expect p2event-none
+  # P2 far beyond the edge of the world: the Leviathan comes to P2, nothing for P1.
+  edge p2 soft
+  expect p2warning 4
+  expect p1nowarning
+  edge p2 hard
+  expect p2event-Leviathan 8
+  expect p1event-none
+  eventsof
+  near
+  shot 05-edge-p2
+  edge p2 home
+  wait 3
+  expect p2nowarning 6
+  eventsof
+  # Both beyond the edge, far from each other: each gets an own Leviathan.
+  wait 4
+  edge p1 hard
+  expect p1event-Leviathan 8
+  expect p2event-Leviathan
+  eventsof
+  edge p1 home
+  edge p2 home
+
+06-leviathan-near: |
+  # Both boats close together beyond the edge of the world: one Leviathan for the two.
+  continue
+  waitfor game 120
+  wait 3
+  coop
+  wait 4
+  # Since 2026-12-06 P2 starts at P1's dock, so it undocks first.
+  hold p2 B
+  wait 2
+  release p2 B
+  waitfor p2undocked 12
+  wait 1
+  hold p1 B
+  wait 2
+  release p1 B
+  waitfor p1undocked 12
+  wait 1
+  together p2
+  expect near
+  edge p1 hard
+  together p2
+  # close together beyond the edge: exactly one Leviathan for the two (it goes to whoever checked the edge first)
+  expect oneleviathan 8
+  wait 6
+  expect oneleviathan
+  eventsof
+  near
+  shot 06-leviathan-near
+
+07-place-monsters: |
+  # A place monster follows the nearest boat (project owner's decision 2026-12-06).
+  continue
+  waitfor game 120
+  wait 3
+  coop
+  wait 4
+  # Since 2026-12-06 P2 starts at P1's dock, so it undocks first.
+  hold p2 B
+  wait 2
+  release p2 B
+  waitfor p2undocked 12
+  wait 1
+  hold p1 B
+  wait 2
+  release p1 B
+  waitfor p1undocked 12
+  wait 2
+  # Boats far from each other; the fish spawns at P2 targeting P1, as in the original game.
+  edge p2 soft
+  wait 1
+  spawnmarrow p2
+  expect marrowtarget-p2 3
+  near
+  # P1 sails up to P2: the fish stays on P2 (hysteresis, no flip-flopping).
+  together p1
+  wait 2
+  expect marrowtarget-p2
+  # P2 sails far away: the fish switches to P1.
+  edge p2 home
+  expect marrowtarget-p1 3
+  near
+
+08-environment: |
+  # Ocean and panic follow the boat of each half (project owner's decision 2026-12-06).
+  continue
+  waitfor game 120
+  wait 3
+  coop
+  wait 4
+  # Since 2026-12-06 P2 starts at P1's dock, so it undocks first.
+  hold p2 B
+  wait 2
+  release p2 B
+  waitfor p2undocked 12
+  wait 1
+  hold p1 B
+  wait 2
+  release p1 B
+  waitfor p1undocked 12
+  wait 2
+  edge p2 soft
+  wait 2
+  env
+  expect oceanunderboats 3
+  expect fogclearunderboats 3
+  sanity p2 0.05
+  sanity p1 1
+  wait 2
+  env
+  expect p2panicvisual 3
+  shot 08-panic-p2
+  sanity p1 0.05
+  sanity p2 1
+  wait 2
+  env
+  expect p1panicvisual 3
+  # P2 in a zone with its own fog: each half has its own fog.
+  tomodifier p2 Fog
+  wait 2
+  wait 2
+  env
+  expect fogdiffers 3
+  shot 08-fog-p2
+
+09-ghost-rocks: |
+  # Ghost rocks are shared: spawned for the panicking P2, P1 sees them too; they never pop up in plain view.
+  continue
+  waitfor game 120
+  wait 3
+  coop
+  wait 4
+  # Since 2026-12-06 P2 starts at P1's dock, so it undocks first.
+  hold p2 B
+  wait 2
+  release p2 B
+  waitfor p2undocked 12
+  wait 1
+  hold p1 B
+  wait 2
+  release p1 B
+  waitfor p1undocked 12
+  wait 1
+  terminal p1 time.set 1.02
+  sanity p1 1
+  sanity p2 0
+  toghostrock p2
+  wait 3
+  ghostrocks
+  expect ghostrocks 10
+  expect ghostrocksappearfar
+  ghostrocks
+  shot 09-rocks-p2
+  # P1 (calm) sails up to P2: the rocks stay, they are shared.
+  together p1
+  wait 3
+  sanity p1 1
+  sanity p2 0
+  expect ghostrocks
+  ghostrocks
+  shot 09-rocks-both
+  # P2's lights: the rocks are visible in P2's half too.
+  press p2 X
+  wait 2
+  shot 09-rocks-lights
+
+10-own-actions: |
+  # "Sell all" and "Repair all" affect only the player's own boat (project owner's decision 2026-12-06).
+  continue
+  waitfor game 120
+  wait 3
+  coop
+  wait 4
+  drive p2 5.5 0 3.5 60
+  press p2 A 9
+  wait 10
+  waitfor p2docked 20
+  press p2 RIGHT
+  wait 1
+  press p2 RIGHT
+  wait 1
+  press p2 A
+  wait 4
+  expect p2window-market
+  givefish p1 2
+  givefish p2 2
+  terminal p1 damage
+  terminal p2 damage
+  wait 1
+  hull before
+  wait 4
+  notes
+  mark
+  sellall p2
+  expect p2notified 2
+  expect p1quiet
+  expect p2fish-0 2
+  expect p1fishkept
+  mark
+  repairall p1
+  expect p1hull-0 2
+  expect p2hullkept
+
+11-pause: |
+  # One pause for both; only the player who paused can unpause (project owner's decision 2026-12-06).
+  continue
+  waitfor game 120
+  wait 3
+  coop
+  wait 4
+  hold p1 B
+  wait 2
+  release p1 B
+  waitfor p1undocked 12
+  wait 2
+  # P2 pauses: the game is paused for both.
+  press p2 START
+  expect pausedbyp2 3
+  shot 11-pause-p2
+  # P1 tries to unpause: the pause stays.
+  press p1 START
+  wait 1
+  press p1 B
+  wait 1
+  expect pausedbyp2
+  # P2 unpauses.
+  press p2 START
+  expect running 3
+  wait 2
+  # P1 pauses, P2 cannot unpause, P1 unpauses.
+  press p1 START
+  expect pausedbyp1 3
+  press p2 START
+  wait 1
+  press p2 B
+  wait 1
+  expect pausedbyp1
+  press p1 START
+  expect running 3
+  # Case from a real game: P2 has a window open and presses pause; the pause is never attributed to P1.
+  wait 2
+  press p2 Y
+  wait 2
+  press p2 START
+  wait 1
+  expect notpausedbyp1
+  press p2 START
+  wait 1
+  expect notpausedbyp1
+  press p2 START
+  wait 2
+  expect running 5
+
+12-dock-slots: |
+  # A dock slot taken by one player is not given to the other (project owner's decision 2026-12-06).
+  continue
+  waitfor game 120
+  wait 3
+  coop
+  wait 4
+  # Since 2026-12-06 P2 starts at P1's dock, so it undocks first.
+  hold p2 B
+  wait 2
+  release p2 B
+  waitfor p2undocked 12
+  wait 1
+  expect p1docked
+  drive p2 5.5 0 3.5 60
+  wait 2
+  press p2 A 9
+  wait 10
+  waitfor p2docked 20
+  expect dockedapart
+  near
+  shot 12-dock-slots
+
+13-weather: |
+  # One weather for the world; both see the rain, each in their own half (project owner's decision 2026-12-06).
+  continue
+  waitfor game 120
+  wait 3
+  coop
+  wait 4
+  # Since 2026-12-06 P2 starts at P1's dock, so it undocks first.
+  hold p2 B
+  wait 2
+  release p2 B
+  waitfor p2undocked 12
+  wait 1
+  hold p1 B
+  wait 2
+  release p1 B
+  waitfor p1undocked 12
+  wait 1
+  edge p2 soft
+  wait 2
+  terminal p1 weather.set HeavyRain
+  wait 6
+  weather
+  expect p1rain 5
+  expect p2rain 5
+  shot 13-rain-both
+
+14-lore-rocks: |
+  # Glowing rocks: apart, by each player's own panic; close together, for both (project owner's decision 2026-12-06).
+  continue
+  waitfor game 120
+  wait 3
+  coop
+  wait 4
+  # Since 2026-12-06 P2 starts at P1's dock, so it undocks first.
+  hold p2 B
+  wait 2
+  release p2 B
+  waitfor p2undocked 12
+  wait 1
+  hold p1 B
+  wait 2
+  release p1 B
+  waitfor p1undocked 12
+  wait 1
+  edge p2 soft
+  sanity p1 1
+  sanity p2 0
+  wait 4
+  sanity p1 1
+  sanity p2 0
+  expect p2loreglow 6
+  expect p1lorequiet
+  together p1
+  sanity p1 1
+  sanity p2 0
+  expect p1loreglow 8
+
+15-undock-p2: |
+  # P2 undocks from the dock where P1 is also moored: P2's boat is free, P1 stays at the dock, frozen.
+  continue
+  waitfor game 120
+  wait 3
+  coop
+  wait 4
+  drive p2 5.5 0 3.5 60
+  press p2 A 9
+  wait 10
+  waitfor p2docked 20
+  expect p1frozen
+  wait 2
+  hold p2 B
+  wait 2
+  release p2 B
+  waitfor p2undocked 12
+  expect p2free 4
+  expect p1frozen
+  stick p2 left 0 1
+  wait 3
+  stick p2 left 0 0
+  near
+
+16-tooltip-side: |
+  # The item tooltip in the hold does not cover the cell under the cursor, for both players.
+  continue
+  waitfor game 120
+  wait 3
+  coop
+  wait 4
+  # Since 2026-12-06 P2 starts at P1's dock, so it undocks first.
+  hold p2 B
+  wait 2
+  release p2 B
+  waitfor p2undocked 12
+  wait 1
+  hold p1 B
+  wait 2
+  release p1 B
+  waitfor p1undocked 12
+  wait 2
+  givefish p1 2
+  givefish p2 2
+  press p1 Y
+  wait 2.5
+  press p1 UP
+  wait 0.8
+  press p1 RIGHT
+  wait 1.2
+  expect p1tooltipclear 3
+  shot 16-tooltip-p1
+  press p2 Y
+  wait 2.5
+  press p2 UP
+  wait 0.8
+  press p2 RIGHT
+  wait 0.8
+  press p2 RIGHT
+  wait 0.8
+  press p2 UP
+  wait 1.2
+  expect p2tooltipclear 3
+  shot 16-tooltip-both
+
+17-boat-collision: |
+  # Boats collide; on impact both boats take damage.
+  continue
+  waitfor game 120
+  wait 3
+  coop
+  wait 4
+  # Since 2026-12-06 P2 starts at P1's dock, so it undocks first.
+  hold p2 B
+  wait 2
+  release p2 B
+  waitfor p2undocked 12
+  wait 1
+  hold p1 B
+  wait 2
+  release p1 B
+  waitfor p1undocked 12
+  wait 1
+  edge p1 soft
+  wait 8
+  nearmate p2 18
+  wait 2
+  markhull
+  stick p2 left 0 1
+  wait 5
+  stick p2 left 0 0
+  hull after
+  near
+  expect bothdamaged 3
+  shot 17-collision
+
+18-inspect-camera: |
+  # Inspecting a spot (buoy): the camera moves to the buoy only for the player who inspected it.
+  continue
+  waitfor game 120
+  wait 3
+  coop
+  wait 4
+  # Since 2026-12-06 P2 starts at P1's dock, so it undocks first.
+  hold p2 B
+  wait 2
+  release p2 B
+  waitfor p2undocked 12
+  wait 1
+  toinspect p2
+  wait 2
+  press p2 A 1
+  expect p2inspectcam 8
+  expect p1notinspectcam
+  shot 18-inspect
+
+19-spawn-clear: |
+  # F10 at a dock: P2 appears at the same dock in a free slot, moored (project owner's decision 2026-12-06).
+  continue
+  waitfor game 120
+  wait 3
+  coop
+  wait 3
+  expect p1docked 10
+  expect p2startdocked 5
+  near
+  hull start
+  shot 19-start-docked
+  # P2 undocks and sails away: it is free.
+  hold p2 B
+  wait 2
+  release p2 B
+  waitfor p2undocked 12
+  expect p2free 4
+
+20-spawn-sea: |
+  # F10 at sea: P2 appears nearby in open water, not in the rocks.
+  continue
+  waitfor game 120
+  wait 3
+  hold p1 B
+  wait 2
+  release p1 B
+  wait 4
+  stick p1 left 0 1
+  wait 4
+  stick p1 left 0 0
+  wait 2
+  coop
+  wait 2
+  expect p2spawnclear
+  near
+  hull start
+  shot 20-spawn-sea
+
+21-sleep-both: |
+  # Sleep: both at a dock, the first one waits, the second chooses to rest, the night passes (project owner's decision 2026-12-06).
+  continue
+  waitfor game 120
+  wait 3
+  coop
+  wait 4
+  expect p2startdocked
+  click CoopHalf_P1/DockUI/DestinationButtonContainer/BoatActionsDestinationUI(Clone)/SubDestinationContainer/BoatActionSubDestinationButton (1)
+  wait 2
+  expect notsleeping
+  expect p1waitssleep
+  shot 21-p1-waits
+  click CoopHalf_P2/DockUI/DestinationButtonContainer/BoatActionsDestinationUI(Clone)/SubDestinationContainer/BoatActionSubDestinationButton (1)
+  expect sleeping 4
+  shot 21-both-sleep
+
+22-sleep-wait: |
+  # Sleep: the partner is at sea, so no sleep; the one who chose waits, the partner gets an invitation; "Leave" cancels the wait.
+  continue
+  waitfor game 120
+  wait 3
+  coop
+  wait 4
+  hold p2 B
+  wait 2
+  release p2 B
+  waitfor p2undocked 12
+  wait 2
+  notes
+  click CoopHalf_P1/DockUI/DestinationButtonContainer/BoatActionsDestinationUI(Clone)/SubDestinationContainer/BoatActionSubDestinationButton (1)
+  wait 2
+  expect notsleeping
+  expect p1waitssleep
+  expect p1notified
+  expect p2notified
+  expect p2notesclear
+  shot 22-p1-waits-p2-sea
+  wait 3
+  press p1 B
+  wait 2
+  expect notsleeping
+
+23-scrim-seam: |
+  # The map dimming has no seam where the halves meet.
+  continue
+  waitfor game 120
+  wait 3
+  coop
+  wait 4
+  hold p1 B
+  wait 2
+  release p1 B
+  waitfor p1undocked 12
+  hold p2 B
+  wait 2
+  release p2 B
+  waitfor p2undocked 12
+  wait 2
+  press p1 Y
+  wait 2
+  press p1 RB
+  wait 1.5
+  press p1 RIGHT
+  wait 1
+  press p1 A
+  wait 3
+  shot seam-p1map
+  press p2 Y
+  wait 2
+  press p2 RB
+  wait 1.5
+  press p2 DOWN
+  wait 1
+  press p2 UP
+  wait 0.7
+  press p2 RIGHT
+  wait 1
+  press p2 A
+  wait 3
+  expect p1map
+  expect p2map
+  shot seam-bothmaps
+  expect seamclosed 3
+
+24-research: |
+  # The research window at a dock: in each player's own half, does not get in the partner's way.
+  continue
+  waitfor game 120
+  wait 3
+  coop
+  wait 4
+  click CoopHalf_P1/DockUI/DestinationButtonContainer/BoatActionsDestinationUI(Clone)/SubDestinationContainer/BoatActionSubDestinationButton (2)
+  wait 3
+  expect p1research 3
+  expect running
+  shot 24-research-p1
+  click CoopHalf_P2/DockUI/DestinationButtonContainer/BoatActionsDestinationUI(Clone)/SubDestinationContainer/BoatActionSubDestinationButton (2)
+  wait 3
+  expect p2research 3
+  expect p1research
+  wait 1
+  shot 24-research-both
+
+25-fishing-p2: |
+  # Fishing for P2: "teleport p2" moves P2's boat to the fishing spot; the catch window is in P2's half.
+  continue
+  waitfor game 120
+  wait 3
+  coop
+  wait 4
+  hold p2 B
+  wait 2
+  release p2 B
+  waitfor p2undocked 12
+  wait 2
+  minigame FISHING_RADIAL
+  teleport p2 cloth
+  wait 2
+  press p2 A
+  wait 2.5
+  press p2 X
+  wait 2
+  expect p2fishwindow
+
+26-upgrade-window: |
+  # The boat upgrade window: in each player's own half.
+  continue
+  waitfor game 120
+  wait 3
+  coop
+  wait 4
+  upgradewin p1
+  wait 3
+  expect p1upgrade 3
+  shot 26-upgrade-p1
+  upgradewin p2
+  wait 3
+  expect p2upgrade 3
+  expect p1upgrade
+  shot 26-upgrade-both
+
+27-teleport-ability: |
+  # The "teleport to island" ability (manifest): moves only the boat of the player who used it;
+  # the partner's camera stays with its own boat; the second to arrive is placed next to it, not inside the partner's boat.
+  # A screenshot is written at the end of the frame: put "wait" after "shot", or the next command ends up in the frame.
+  continue
+  waitfor game 120
+  wait 3
+  coop
+  wait 4
+  hold p2 B
+  wait 2
+  release p2 B
+  waitfor p2undocked 12
+  wait 1
+  hold p1 B
+  wait 2
+  release p1 B
+  waitfor p1undocked 12
+  wait 2
+  ability p2 manifest
+  wait 1
+  expect p1camhome
+  shot 27-p2-teleporting
+  expect p2teleported 15
+  wait 4
+  expect p1camhome
+  shot 27-p2-teleported
+  wait 1
+  mark
+  ability p1 manifest
+  wait 1
+  expect p2camhome
+  expect p1teleported 15
+  wait 4
+  expect boatsapart
+  expect p1hullkept
+  expect p2hullkept
+  shot 27-both-on-island
+  wait 1
+
+28-coop-saves: |
+  # Co-op saves (project owner's decisions 2026-12-07): "Co-op (2 players)" -> "From single player" -> "Together";
+  # message under the clock; quit without saving (boat 2 at sea); on load boat 2 is at the dock from the save when undocking.
+  waitfor title 120
+  wait 2
+  click ButtonContainer/Coop
+  wait 3
+  expect coopsaves
+  savewrites on
+  clicktext Из одиночной
+  wait 2
+  clicktext день 3
+  wait 2
+  clicktext Копия лодки 1
+  wait 2
+  click SaveSlotWindow/Container/Panel/SlotList/SaveSlot/LoadOrNewButton
+  wait 2
+  clicktext Вдвоём
+  waitfor game 180
+  wait 5
+  expect coopon 40
+  wait 2
+  hold p2 B
+  wait 2
+  release p2 B
+  expect bannersaved 5
+  waitfor p2undocked 12
+  expect bannerdock 6
+  press p1 START
+  wait 2
+  click QuitButton
+  wait 2
+  shot 28-quit-not-both
+  clicktext Выйти без
+  waitfor title 60
+  wait 2
+  click ButtonContainer/Coop
+  wait 3
+  click SaveSlotWindow/Container/Panel/SlotList/SaveSlot/LoadOrNewButton
+  wait 2
+  clicktext Вдвоём
+  waitfor game 180
+  wait 5
+  expect coopon 40
+  expect p2savedock 10
+  wait 1
+
+29-coop-solo: |
+  # Solo play in a co-op save: "Solo: boat 2" uses boat 2's data, boat 1 is moored; "Solo: boat 1".
+  waitfor title 120
+  wait 2
+  click ButtonContainer/Coop
+  wait 3
+  savewrites on
+  clicktext Из одиночной
+  wait 2
+  clicktext день 3
+  wait 2
+  clicktext Копия лодки 1
+  wait 2
+  click SaveSlotWindow/Container/Panel/SlotList/SaveSlot/LoadOrNewButton
+  wait 2
+  clicktext Вдвоём
+  waitfor game 180
+  wait 5
+  expect coopon 40
+  wait 2
+  press p1 START
+  wait 2
+  click QuitButton
+  wait 2
+  clicktext Подтвердить
+  waitfor title 60
+  wait 2
+  click ButtonContainer/Coop
+  wait 3
+  click SaveSlotWindow/Container/Panel/SlotList/SaveSlot/LoadOrNewButton
+  wait 2
+  clicktext Один: лодка 2
+  waitfor game 180
+  wait 6
+  expect coopoff
+  expect parked 10
+  expect soloboat2 5
+  press p1 START
+  wait 2
+  click QuitButton
+  wait 2
+  clicktext Подтвердить
+  waitfor title 60
+  wait 2
+  click ButtonContainer/Coop
+  wait 3
+  click SaveSlotWindow/Container/Panel/SlotList/SaveSlot/LoadOrNewButton
+  wait 2
+  clicktext Один: лодка 1
+  waitfor game 180
+  wait 6
+  expect coopoff
+  expect parked 10
+  wait 1
+
+30-p2-window-close: |
+  # P2's window closes even if P1 opened and closed their own in the meantime;
+  # the node tooltip in P2's window is in P2's half.
+  continue
+  waitfor game 120
+  wait 3
+  coop
+  wait 4
+  click CoopHalf_P2/DockUI/DestinationButtonContainer/BoatActionsDestinationUI(Clone)/SubDestinationContainer/BoatActionSubDestinationButton (2)
+  wait 3
+  expect p2research 3
+  press p2 RIGHT
+  wait 1.2
+  expect p2tooltip 3
+  shot 30-p2-tooltip
+  click CoopHalf_P1/DockUI/DestinationButtonContainer/BoatActionsDestinationUI(Clone)/SubDestinationContainer/BoatActionSubDestinationButton (2)
+  wait 3
+  expect p1research 3
+  press p1 B
+  wait 2
+  expect p1noresearch 3
+  expect p2research
+  press p2 B
+  wait 2
+  expect p2noresearch 3
+  shot 30-p2-closed
+
+31-p2-shortcuts: |
+  # P2's D-pad: quick actions (up = map) open windows in P2's half.
+  continue
+  waitfor game 120
+  wait 3
+  coop
+  wait 4
+  hold p2 B
+  wait 2
+  release p2 B
+  waitfor p2undocked 12
+  wait 2
+  press p2 UP
+  wait 2
+  expect p2map 3
+  expect p1nomap
+  shot 31-p2-map
+  press p2 B
+  wait 2
+  press p2 LEFT
+  wait 2
+  shot 31-p2-journal
+
+32-p2-story-node: |
+  # A P2 conversation counts for the story: the visited node is recorded.
+  continue
+  waitfor game 120
+  wait 3
+  coop
+  wait 5
+  unvisit PackageDelivery_0_Ask
+  clicktext p2 Мэр
+  wait 3
+  press p2 A
+  wait 2
+  press p2 A
+  wait 2
+  press p2 A
+  wait 2
+  press p2 A
+  wait 2
+  press p2 A
+  wait 2
+  press p2 A
+  wait 2
+  press p2 A
+  wait 2
+  press p2 A
+  wait 2
+  press p2 A
+  wait 2
+  press p2 A
+  wait 2
+  press p2 B
+  wait 2
+  press p2 A
+  wait 2
+  press p2 A
+  wait 2
+  expect visited:PackageDelivery_0_Ask 5
+  shot 32-p2-story
+
+33-coop-new-game: |
+  # New co-op game: co-op turns on after the intro cutscene and the opening conversation, not in the middle of them;
+  # P2 has a compass and the panic eye, plus the dock camera.
+  waitfor title 120
+  wait 2
+  click ButtonContainer/Coop
+  wait 3
+  click SaveSlotWindow/Container/Panel/SlotList/SaveSlot/LoadOrNewButton
+  wait 30
+  # intro cutscene: co-op is not on yet
+  expect coopoff
+  wait 15
+  press p1 A
+  wait 1.5
+  press p1 A
+  wait 1.5
+  press p1 A
+  wait 1.5
+  press p1 A
+  wait 1.5
+  # the opening conversation is running: co-op is still waiting
+  expect coopoff
+  press p1 A
+  wait 1.5
+  press p1 A
+  wait 1.5
+  press p1 A
+  wait 1.5
+  press p1 A
+  wait 1.5
+  press p1 A
+  wait 1.5
+  press p1 A
+  wait 1.5
+  press p1 A
+  wait 1.5
+  press p1 A
+  wait 1.5
+  press p1 A
+  wait 1.5
+  press p1 A
+  wait 1.5
+  press p1 A
+  wait 1.5
+  press p1 A
+  wait 1.5
+  press p1 A
+  wait 1.5
+  press p1 A
+  wait 1.5
+  press p1 A
+  wait 1.5
+  press p1 A
+  wait 1.5
+  press p1 A
+  wait 1.5
+  press p1 A
+  wait 1.5
+  press p1 A
+  wait 1.5
+  press p1 A
+  wait 1.5
+  press p1 A
+  wait 1.5
+  press p1 A
+  wait 1.5
+  press p1 A
+  wait 1.5
+  press p1 A
+  wait 1.5
+  press p1 A
+  wait 1.5
+  press p1 A
+  wait 1.5
+  expect coopon 60
+  wait 3
+  vcams
+  shot 33-new-game
+  expect p2docked
+  expect p2dockcam 5
+  expect p1topui 3
+  expect p2topui 3
+
+34-tutorial-half: |
+  # The tutorial window stays inside its own half for any step anchors.
+  continue
+  waitfor game 120
+  wait 3
+  coop
+  wait 4
+  tutorial 0
+  wait 2
+  expect tutorialinhalf
+  tutorial 1
+  wait 2
+  expect tutorialinhalf
+  tutorial 2
+  wait 2
+  expect tutorialinhalf
+  tutorial 3
+  wait 2
+  expect tutorialinhalf
+  tutorial 4
+  wait 2
+  expect tutorialinhalf
+
+35-map-stamps: |
+  # A map marker placed or removed by one player shows up at once on the other player's open map.
+  continue
+  waitfor game 120
+  wait 3
+  coop
+  wait 4
+  hold p2 B
+  hold p1 B
+  wait 2
+  release p2 B
+  release p1 B
+  waitfor p2undocked 12
+  waitfor p1undocked 12
+  wait 2
+  press p2 UP
+  wait 2
+  expect p2map 3
+  wait 0.6
+  wait 1
+  press p1 UP
+  wait 2
+  expect p1map 3
+  press p1 A
+  wait 1.5
+  press p1 A
+  wait 2
+  shot 35-stamp-both
+  expect mapstampsync 3
+  press p1 X
+  wait 2
+  expect mapstampsempty 3
+
+36-copy-new-boat: |
+  # "From single player" -> "New boat": boat 2 is as at the start of the game, without upgrades (project owner's decision 2026-12-07).
+  waitfor title 120
+  wait 2
+  click ButtonContainer/Coop
+  wait 3
+  clicktext Из одиночной
+  wait 2
+  clicktext день 3
+  wait 2
+  shot 36-boat-choice
+  clicktext Новая лодка
+  wait 2
+  click SaveSlotWindow/Container/Panel/SlotList/SaveSlot/LoadOrNewButton
+  wait 2
+  clicktext Вдвоём
+  waitfor game 180
+  wait 5
+  expect coopon 40
+  expect p2freshboat 5
+  shot 36-new-boat
+
+37-pause-one-pad: |
+  # Pause: only the player who paused drives the menu; the other player's actions do nothing.
+  continue
+  waitfor game 120
+  wait 3
+  coop
+  wait 4
+  hold p2 B
+  hold p1 B
+  wait 2
+  release p2 B
+  release p1 B
+  waitfor p2undocked 12
+  waitfor p1undocked 12
+  wait 2
+  # P1 pauses: P2's D-pad does not open the map behind the menu
+  press p1 START
+  wait 2
+  press p2 UP
+  wait 2
+  expect p2nomap
+  expect p2noframestale
+  shot 37-pause-p1
+  press p1 START
+  wait 2
+  # P2 pauses: P1's D-pad does not open the map
+  press p2 START
+  wait 2
+  press p1 UP
+  wait 2
+  expect p1nomap
+  shot 37-pause-p2
+  press p2 START
+  wait 2
+  expect running 3
+
+38-p2-map-frame: |
+  # P2's selection frame does not stay on screen after placing a marker on the map.
+  continue
+  waitfor game 120
+  wait 3
+  coop
+  wait 4
+  hold p2 B
+  wait 2
+  release p2 B
+  waitfor p2undocked 12
+  wait 2
+  press p2 UP
+  wait 2
+  expect p2map 3
+  press p2 A
+  wait 1.5
+  press p2 A
+  wait 2
+  press p2 B
+  wait 2
+  expect p2noframestale 3
+  # the second B closes the map (the first one closes the marker panel)
+  press p2 B
+  wait 2
+  expect p2nomap 3
+  expect p2noframestale 3
+  expect p2nowindows 3
+  expect p2free 3
+  shot 38-p2-after-stamp
+  wait 1
+
+39-p1-window-p2-free: |
+  # A P1 window does not "stay open" for P2: P2's boat can sail.
+  continue
+  waitfor game 120
+  wait 3
+  coop
+  wait 4
+  hold p2 B
+  hold p1 B
+  wait 2
+  release p2 B
+  release p1 B
+  waitfor p2undocked 12
+  waitfor p1undocked 12
+  wait 2
+  # P1's hold
+  press p1 Y
+  wait 2.5
+  expect p2nowindows
+  expect p2free
+  press p1 B
+  wait 2
+  expect p1nowindows 3
+  expect p2nowindows
+  # P1's map
+  press p1 UP
+  wait 2
+  expect p1map 3
+  expect p2free
+  press p1 B
+  wait 2
+  expect p1nowindows 3
+  expect p2nowindows
+  expect p2free
+
+40-far-apart: |
+  # Boats far from each other: the world around each of them does not shut down.
+  continue
+  waitfor game 120
+  wait 3
+  coop
+  wait 4
+  hold p2 B
+  wait 2
+  release p2 B
+  waitfor p2undocked 12
+  wait 2
+  movefar p2 600
+  wait 4
+  expect p1nearvisible 3
+  expect p2nearvisible 3
+  expect p2poiparticles 5
+  shot 40-far
+  wait 1
+
+41-death-reload: |
+  # P2's boat sinks -> "Load last save": co-op is set up again.
+  # Previously the "co-op already started" flag survived the end of the game, and after loading only P1 played.
+  waitfor title 120
+  wait 2
+  click ButtonContainer/Coop
+  wait 3
+  clicktext Из одиночной
+  wait 2
+  clicktext день 3
+  wait 2
+  clicktext Копия лодки 1
+  wait 2
+  click SaveSlotWindow/Container/Panel/SlotList/SaveSlot/LoadOrNewButton
+  wait 2
+  clicktext Вдвоём
+  waitfor game 180
+  wait 5
+  expect coopon 40
+  terminal p2 player.die
+  wait 8
+  shot 41-game-over
+  clicktext Загрузить последнее
+  waitfor game 180
+  wait 5
+  expect coopon 60
+  expect interactsplit 5
+  shot 41-reloaded
+
+42-sleep-cancel: |
+  # Sleeping together: a shared "You rest until dawn..." screen; either player can stop the sleep, no matter who went to bed first
+  # (project owner's decision 2026-12-07).
+  continue
+  waitfor game 120
+  wait 3
+  coop
+  wait 4
+  expect p2startdocked
+  talk p1 20
+  talk p2 20
+  waitfor p1window-DOCK 25
+  waitfor p2window-DOCK 25
+  wait 4
+  # P1 went to bed first, P2 second: the night passes; P2 presses B and the sleep stops
+  click CoopHalf_P1/DockUI/DestinationButtonContainer/BoatActionsDestinationUI(Clone)/SubDestinationContainer/BoatActionSubDestinationButton (1)
+  wait 2
+  click CoopHalf_P2/DockUI/DestinationButtonContainer/BoatActionsDestinationUI(Clone)/SubDestinationContainer/BoatActionSubDestinationButton (1)
+  expect sleeping 4
+  wait 1
+  press p2 B
+  expect notsleeping 3
+  shot 42-p2-woke
+  waitfor p1window-DOCK 15
+  waitfor p2window-DOCK 15
+  wait 4
+  # both went to bed again (this time P2 first): P1 presses B
+  click CoopHalf_P2/DockUI/DestinationButtonContainer/BoatActionsDestinationUI(Clone)/SubDestinationContainer/BoatActionSubDestinationButton (1)
+  wait 2
+  click CoopHalf_P1/DockUI/DestinationButtonContainer/BoatActionsDestinationUI(Clone)/SubDestinationContainer/BoatActionSubDestinationButton (1)
+  expect sleeping 4
+  wait 1
+  press p1 B
+  expect notsleeping 3
+  wait 3
+  expect p1docked
+  expect p2docked
+  waitfor p1window-DOCK 15
+  waitfor p2window-DOCK 15
+  shot 42-p1-woke
+
+43-monster-hit-note-p2: |
+  # A monster hits P2: the notifications ("Hull damaged", "equipment damaged") appear only for P2
+  # (string-load callbacks used to run with no owner, and some notifications
+  # about a night fish hitting P2 showed up for P1). The hit is real: player sensor and damage, like a fish.
+  continue
+  waitfor game 120
+  wait 3
+  coop
+  wait 4
+  hold p2 B
+  wait 2
+  release p2 B
+  waitfor p2undocked 12
+  wait 2
+  notes
+  hitprobe p2
+  wait 4
+  hitprobe p2
+  wait 4
+  expect p2notified
+  expect p1quiet
+  expect hitonlytarget
+  shot 43-hit-p2
+
+44-settings-one-pad: |
+  # The settings screen without pause (there used to be two selection frames and two "Game mode" tooltips,
+  # and both players scrolled): while it is open, its own selection system is used and P2's actions do nothing; if P2 opened it, P2's gamepad drives it.
+  continue
+  waitfor game 120
+  wait 3
+  coop
+  wait 4
+  hold p2 B
+  hold p1 B
+  wait 2
+  release p2 B
+  release p1 B
+  waitfor p2undocked 12
+  waitfor p1undocked 12
+  wait 2
+  # Real pause: the menu item tooltip ("Game mode") appears only for the player who paused
+  press p1 START
+  wait 3
+  expect p1tooltip 3
+  expect p2notooltip
+  shot 44-pause-p1
+  press p1 START
+  wait 2
+  press p2 START
+  wait 3
+  expect pausedbyp2
+  expect p2tooltip 3
+  expect p1notooltip
+  shot 44-pause-p2
+  press p2 START
+  wait 2
+  # P1 opened the settings: P2's D-pad does not open the map behind the menu, no P2 frame
+  settings p1 on
+  expect settingsshown 3
+  wait 1
+  press p2 UP
+  wait 2
+  expect p2nomap
+  expect p2noframestale
+  shot 44-settings-p1
+  settings p1 off
+  expect settingshidden 3
+  wait 2
+  # P2 opened the settings: P1's D-pad does not open the map
+  settings p2 on
+  expect settingsshown 3
+  wait 1
+  press p1 UP
+  wait 2
+  expect p1nomap
+  expect p1noframestale
+  shot 44-settings-p2
+  settings p2 off
+  expect settingshidden 3
+  wait 2
+  # after closing, P2 is independent again: P2's D-pad opens P2's map
+  press p2 UP
+  expect p2map 4
+
+45-p2-far-dock-save: |
+  # Boat 2 spent the night at a different, distant dock: after loading it is still there (it used to happen
+  # that with P2 in Little Marrow and P1 in Greater Marrow, P2 ended up in Greater Marrow after loading: the distant dock was culled and the mod could not find it).
+  waitfor title 120
+  wait 2
+  click ButtonContainer/Coop
+  wait 3
+  savewrites on
+  clicktext Из одиночной
+  wait 2
+  clicktext день 3
+  wait 2
+  clicktext Копия лодки 1
+  wait 2
+  click SaveSlotWindow/Container/Panel/SlotList/SaveSlot/LoadOrNewButton
+  wait 2
+  clicktext Вдвоём
+  waitfor game 180
+  wait 5
+  expect coopon 40
+  wait 2
+  hold p2 B
+  wait 2
+  release p2 B
+  waitfor p2undocked 12
+  wait 2
+  # P2 at the Little Marrow dock (139, 6): closer by teleport, then like a player, holding A
+  moveto p2 139 8
+  wait 3
+  hold p2 A
+  wait 4
+  release p2 A
+  waitfor p2dockat-little-marrow 10
+  expect bannersaved 8
+  wait 2
+  press p1 START
+  wait 2
+  click QuitButton
+  wait 2
+  clicktext Подтвердить
+  wait 2
+  waitfor title 60
+  wait 2
+  click ButtonContainer/Coop
+  wait 3
+  click SaveSlotWindow/Container/Panel/SlotList/SaveSlot/LoadOrNewButton
+  wait 2
+  clicktext Вдвоём
+  waitfor game 180
+  wait 5
+  expect coopon 40
+  expect p2dockat-little-marrow 10
+  expect p1dockat-greater-marrow 5
+  shot 45-p2-little-marrow
+
+46-last-health-hit: |
+  # One player has a single health cell left: hits on either of the two
+  # still go into the hold of the boat that was hit.
+  continue
+  waitfor game 120
+  wait 3
+  coop
+  wait 4
+  hull start
+  hitprobe p1
+  wait 4
+  hull p1-hit1
+  hitprobe p1
+  wait 4
+  hull p1-hit2
+  hitprobe p2
+  wait 4
+  expect hitonlytarget
+  hull p2-hit-while-p1-low
+  hitprobe p2 3 one
+  wait 4
+  expect hitonlytarget
+  hull p2-big-hit
+  hitprobe p1 3 one
+  wait 4
+  hull p1-big-hit-at-one
+
+47-p2-file-versions: |
+  # A boat 2 file from a newer mod version is read (fields the mod does not know are skipped),
+  # and a copy is kept before it is overwritten; a corrupt file is not lost either: a copy is kept next to it and boat 2 is created
+  # anew (co-op save format check, 2026-12-08).
+  waitfor title 120
+  wait 2
+  click ButtonContainer/Coop
+  wait 3
+  savewrites on
+  clicktext Из одиночной
+  wait 2
+  clicktext день 3
+  wait 2
+  clicktext Копия лодки 1
+  wait 2
+  click SaveSlotWindow/Container/Panel/SlotList/SaveSlot/LoadOrNewButton
+  wait 2
+  clicktext Вдвоём
+  waitfor game 180
+  wait 5
+  expect coopon 40
+  wait 2
+  hold p2 B
+  wait 2
+  release p2 B
+  waitfor p2undocked 12
+  wait 2
+  # P2 has a catch; undock and dock at the same dock again: save
+  givefish p2 2
+  wait 1
+  mark
+  moveto p2 4 4
+  wait 3
+  hold p2 A
+  wait 4
+  release p2 A
+  waitfor p2docked 10
+  expect bannersaved 8
+  wait 2
+  p2file newer
+  wait 1
+  press p1 START
+  wait 2
+  click QuitButton
+  wait 2
+  clicktext Подтвердить
+  wait 2
+  waitfor title 60
+  wait 2
+  click ButtonContainer/Coop
+  wait 3
+  click SaveSlotWindow/Container/Panel/SlotList/SaveSlot/LoadOrNewButton
+  wait 2
+  clicktext Вдвоём
+  waitfor game 180
+  wait 5
+  expect coopon 40
+  expect p2fishkept 5
+  expect p2kept-newer 3
+  wait 2
+  p2file garbage
+  wait 1
+  press p1 START
+  wait 2
+  click QuitButton
+  wait 2
+  clicktext Подтвердить
+  wait 2
+  waitfor title 60
+  wait 2
+  click ButtonContainer/Coop
+  wait 3
+  click SaveSlotWindow/Container/Panel/SlotList/SaveSlot/LoadOrNewButton
+  wait 2
+  clicktext Вдвоём
+  waitfor game 180
+  wait 5
+  expect coopon 40
+  expect p2kept-unreadable 3
+  shot 47-p2-file-versions
+
+48-vibration-own-pad: |
+  # Vibration goes only to the gamepad of the player it happened to
+  # (P1's gamepad used to vibrate from P2's actions and vice versa). The game vibrated the last active
+  # gamepad; a monster hit uses the game's hit vibration.
+  continue
+  waitfor game 120
+  wait 3
+  coop
+  wait 4
+  press p1 A
+  wait 1
+  hitprobe p2
+  wait 3
+  expect hitonlytarget
+  expect vibrateonlytarget
+  wait 2
+  press p2 A
+  wait 1
+  hitprobe p1
+  wait 3
+  expect hitonlytarget
+  expect vibrateonlytarget
+
+49-report-bug-button: |
+  # The pause menu has "Report a bug": the D-pad reaches it, A opens the issue form
+  # on GitHub (in the test only a log entry is written).
+  continue
+  waitfor game 120
+  wait 3
+  coop
+  wait 4
+  press p1 START
+  wait 2
+  uiselect p1 Сообщить об ошибке
+  wait 12
+  shot 49-report-bug
+  press p1 B
+  wait 1
+  press p1 START
+  wait 1
+
+50-unknown-game-version: |
+  # Unknown DREDGE version: the "Co-op" button shows an explanation instead of the co-op slots,
+  # co-op does not turn on; single player is not affected. A known version works as usual.
+  waitfor title 120
+  wait 2
+  gameversion 9.9.9
+  click ButtonContainer/Coop
+  wait 2
+  expect versionblocked
+  expect singlesaves
+  shot 50-version-blocked
+  press p1 B
+  wait 1
+  gameversion off
+  click ButtonContainer/Coop
+  wait 2
+  expect coopsaves
