@@ -76,6 +76,6 @@ test(dock): two players at the same dock
 При выпуске версии:
 
 1. обновить `Version` в `mod_meta.json` и `.csproj`;
-2. перенести пункты из «Не выпущено» в новый раздел `CHANGELOG.md`;
+2. перенести пункты из «Не выпущено» в новый раздел в обоих журналах — `CHANGELOG.md` (английский) и `CHANGELOG_RU.md` (русский); каждое изменение пишется в оба;
 3. коммит `build: release X.Y.Z` и тег `X.Y.Z` — без «v», ровно как `Version` (так ждёт шаблон Winch и список модов DREDGE);
 4. архив выпуска — `tools/release.sh` (`local/release/<ModGUID>.zip`).

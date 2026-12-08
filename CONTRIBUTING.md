@@ -76,6 +76,6 @@ Rules:
 To release a version:
 
 1. update `Version` in `mod_meta.json` and `.csproj`;
-2. move the "Unreleased" items into a new section of `CHANGELOG.md`;
+2. move the "Unreleased" items into a new section of both `CHANGELOG.md` (English) and `CHANGELOG_RU.md` (Russian) — every change is written to both;
 3. commit `build: release X.Y.Z` and tag `X.Y.Z` — no "v", exactly as `Version` (expected by the Winch template and the DREDGE mod list);
 4. build the release archive with `tools/release.sh` (`local/release/<ModGUID>.zip`).

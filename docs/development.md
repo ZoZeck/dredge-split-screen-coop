@@ -40,6 +40,6 @@ tools/run-test.sh tests/scenarios/docks-both.txt 300
 ## Документы
 
 - [CONTRIBUTING.md](../CONTRIBUTING.md) — правила коммитов, веток и версий
-- [CHANGELOG.md](../CHANGELOG.md) — история версий
+- [CHANGELOG.md](../CHANGELOG.md) / [CHANGELOG_RU.md](../CHANGELOG_RU.md) — история версий (английский / русский)
 - [docs/decisions.md](decisions.md) — решения по геймплею и интерфейсу кооператива
 - [docs/HANDOFF.md](HANDOFF.md) — подробный журнал разработки и устройства мода

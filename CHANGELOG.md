@@ -1,93 +1,93 @@
-# История изменений
+# Changelog
 
-Формат — [Keep a Changelog](https://keepachangelog.com/ru/1.1.0/), версии — [SemVer](https://semver.org/lang/ru/).
+[Русская версия](CHANGELOG_RU.md)
 
-## [Не выпущено]
+Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), versions: [SemVer](https://semver.org/).
 
-### Добавлено
+## [Unreleased]
 
-- Установщик для обычных игроков `DREDGE-SplitScreen-Coop-Setup.exe` (`installer/`): находит DREDGE (Steam, GOG), проверяет версию Winch — ставит или обновляет его, только если его нет или он старее нужного; скачивает мод из последнего выпуска на GitHub; умеет удалять мод. В README — два способа установки: установщик и вручную.
-- Случайные события мира у каждого игрока свои — по его панике, месту и времени. Одна и та же угроза не идёт у двоих одновременно; лодки рядом делят одно событие.
-- Монстры мест (ночная рыба, змей Скал, монстры Хребта и Прядей, крокодилы, ледяной монстр) — в том же количестве, что в одиночной игре, и идут за ближайшей лодкой.
-- Океан, туман, цвет воды и эффект паники — по лодке каждой половины.
-- Камни-призраки общие: появляются, если нужны хотя бы одному по его панике, видны обоим, не возникают на глазах ни у кого.
-- Сон: только когда оба у причала и оба выбрали отдых; выбравший первым ждёт, напарнику — приглашение.
-- F10 у причала: лодка P2 появляется у того же причала на свободном месте, пришвартованной.
-- Лодки сталкиваются друг с другом (у причала — нет), при ударе повреждения у обеих.
-- Пауза одна на двоих: ставит любой, снимает и листает меню только тот, кто поставил.
-- Маленькие уведомления сбоку (урон, продажа и т.п.) — только в половине того, с кем это случилось.
-- Место у причала, занятое одним игроком, второму не достаётся — он встаёт на другое место порта; свободных нет — причаливание отменяется.
-- Погода одна на мир: рядом у двоих одинаковая; в зоне, где мировая погода невозможна, у игрока её нет. Дождь и снег видны каждому у себя.
-- Светящиеся камни: порознь — по панике каждого, рядом — светятся у обоих, если должны хотя бы у одного.
-- Край мира держит обе лодки: предупреждение в своей половине, Левиафан у того, кто заплыл; рядом — один на двоих, далеко — у каждого свой.
-- Отдельные кооп-сохранения: кнопка «Кооп (2 игрока)» в главном меню, свои слоты в папке `saves-coop` (одиночные сохранения мод не трогает), «Из одиночной» — продолжить одиночную игру вдвоём на копии (лодка 2 — копия лодки 1 или новая, как в начале игры), «Кто сегодня играет?» — вдвоём или одному любой из двух лодок. Кооп-сохранение пишется, только когда обе лодки у причала; под часами — сообщение об этом; при выходе — предупреждение, какая лодка в море. Лодка 2 хранит свой причал и по умолчанию другого цвета. Подробно — `docs/saves.md`.
-- Телепорт (умение к острову и якорь телепорта) переносит только лодку того, кто его применил; камера напарника остаётся у своей лодки. Если напарник уже в точке прибытия, лодка встаёт рядом на свободной воде, а не в него.
+### Added
 
-### Изменено
+- Setup program for regular players `DREDGE-SplitScreen-Coop-Setup.exe` (`installer/`): finds DREDGE (Steam, GOG), checks the Winch version and installs or updates Winch only when it is missing or older than required, downloads the mod from the latest GitHub release, can remove the mod. The README describes two ways to install: the setup program and manual.
+- Random world events are per player — by their own panic, location and time. The same threat never runs for both at once; boats close together share one event.
+- Location monsters (the night fish, the Gale Cliffs serpent, Devil's Spine and Twisted Strand monsters, crocodiles, the ice monster) appear in the same numbers as in single-player and follow the nearest boat.
+- Ocean, fog, water colour and the panic effect follow the boat of each half.
+- Ghost rocks are shared: they appear if at least one player needs them by panic, are visible to both and never pop up in front of anyone.
+- Sleep: only when both are docked and both chose to rest; whoever chose first waits, the partner gets an invitation.
+- F10 at a dock: P2's boat appears moored in a free slot of the same dock.
+- Boats collide with each other (not at a dock); a collision damages both.
+- One pause for both: anyone can pause; only the one who paused navigates the menu and resumes.
+- Small side notifications (damage, sales, etc.) appear only in the half of the player they happened to.
+- A dock slot taken by one player is not given to the other — they moor in another slot of the port; if none is free, docking is cancelled.
+- One weather for the world: close together both see the same; in a zone where the world weather is impossible a player has none. Rain and snow are visible to each player at their own boat.
+- Glowing rocks: apart — by each player's panic; close together — they glow for both if at least one needs it.
+- The world edge holds both boats: the warning in your own half, the Leviathan for whoever sailed out; close together — one for both, far apart — one each.
+- Separate co-op saves: a "Co-op (2 players)" button in the main menu, own slots in the `saves-coop` folder (single-player saves are never touched), "From single" — continue a single-player game together on a copy (boat 2 is a copy of boat 1 or a new one, as at the start of the game), "Who is playing today?" — together or alone with either boat. A co-op save is written only when both boats are docked; a message under the clock says so; on quitting — a warning which boat is at sea. Boat 2 keeps its own dock and has a different colour by default. Details: `docs/saves.md`.
+- Teleport (the island ability and the teleport anchor) moves only the boat of whoever used it; the partner's camera stays with their boat. If the partner is already at the arrival point, the boat lands next to them in open water, not inside them.
 
-- Две сборки: тестовая (`tools/build.sh`, `-c Test`) и для игроков (`tools/release.sh`, `-c Release`). В сборке для игроков нет тестового режима, выгрузок интерфейса и сцены (раньше `scene-dump.txt` писался при каждой загрузке) и отладочных клавиш F7–F11. Лицензия MIT.
-- Журнал: в журнале Winch только события; частые данные (стики, путь ввода P2, место и скорость лодок, отсечение мира, радиальное меню, сводка контекста) — в отдельной записи `Logs/coop-trace/` без потерь: замер раз в 0,25 с, только изменившиеся поля, повторы схлопываются, gzip при выходе, хранятся 5 последних (`tools/trace.py` разворачивает). Первая строка мода в журнале — версии мода, игры, Winch и система; в главном меню — язык игры и дополнения. Мод — в стадии беты.
-- Имя мода: «DREDGE Split-Screen Co-op», автор ZoZeck, ModGUID `ZoZeck.DredgeSplitScreenCoop` (было `local.DredgeSplitScreen`): папка мода — `DREDGE/Mods/ZoZeck.DredgeSplitScreenCoop/`, архив выпуска — `ZoZeck.DredgeSplitScreenCoop.zip`.
+### Changed
 
-- Тесты кодом без игры (секунды): правила решений и проверки по DLL игры и мода — имена, события, все места подъёма событий игрока (`tests/README.md`).
+- Two builds: test (`tools/build.sh`, `-c Test`) and player (`tools/release.sh`, `-c Release`). The player build has no test mode, no UI and scene dumps (`scene-dump.txt` used to be written on every load) and no F7–F11 debug keys. MIT license.
+- Logging: the Winch log keeps events only; frequent data (sticks, P2's input path, boat positions and speeds, world culling, the radial menu, context summary) goes to a separate record in `Logs/coop-trace/` without loss: a sample every 0.25 s, changed fields only, repeats collapsed, gzip on exit, last 5 kept (`tools/trace.py` expands it). The mod's first log line has the mod, game and Winch versions and the system; the main menu adds the game language and DLCs. The mod is in beta.
+- Mod name: "DREDGE Split-Screen Co-op", author ZoZeck, ModGUID `ZoZeck.DredgeSplitScreenCoop` (was `local.DredgeSplitScreen`): the mod folder is `DREDGE/Mods/ZoZeck.DredgeSplitScreenCoop/`, the release archive is `ZoZeck.DredgeSplitScreenCoop.zip`.
+- Code tests without the game (seconds): decision rules and checks on the game and mod DLLs — names, events, every place that raises a player event (`tests/README.md`).
+- F10 no longer enables co-op in a single-player game: co-op lives in co-op saves only.
+- Side notifications moved lower, below the save message.
+- Autotests write saves to their own folder (`-dssaves`), not to the player's.
 
-- F10 в одиночной игре больше не включает кооп: кооп — только в кооп-сохранениях.
-- Уведомления сбоку опущены ниже, под сообщение о сохранении.
-- Автотесты пишут сохранения в свою папку (`-dssaves`), а не в папку игрока.
+### Fixed
 
-### Исправлено
-
-- Вибрация — только на геймпад того игрока, с кем это случилось; вибрации игроков больше не складываются (замечание 45).
-- Файл второй лодки, который не прочитался (битый или от более новой версии мода), больше не теряется: файл от новой версии читается (неизвестные поля пропускаются), а перед перезаписью и перед пересозданием лодки рядом кладётся его копия. При игре одному лодка напарника у далёкого причала теперь находится (замечание 44).
-- Смена разрешения или размера окна во время коопа: половины интерфейса, всплывающие и управляющие подсказки раскладываются заново. Раньше на ультрашироких экранах интерфейс стоял колонкой посередине половины, а подсказки P1 заезжали в половину P2 (замечание 43).
-- Подсказка узла исследования или улучшения у P2 заезжала в половину P1.
-- Баннеры игры («Исследование завершено», улучшение, способность, трофей, книга) вставали поперёк стыка; теперь — в половине того, чьё это событие.
-- Значок над местом действия (якорь причала, рыба) был один на двоих и виден обоим; теперь у каждого свой.
-- Экран причала напарника не обновлялся после разговора, открывшего новые места, и полоса долга у игроков расходилась.
-- После гибели лодки «Загрузить последнее сохранение» загружало игру без второй лодки; на экране гибели сыпались ошибки «ускорения».
-- Ждущий сна напарника не знал, как передумать: в уведомлении — «удерживайте B».
-- Сон вдвоём: «Проснуться» (B) работает у любого из двух игроков.
-- В меню паузы и в настройках — одна подсказка и одна рамка выбора; листает только тот, кто открыл.
-- Уведомления об ударе монстра по P2 больше не показываются у P1.
-- Окно «Кто сегодня играет?»: «Вдвоём» сверху, две кнопки «Один» под ней, отмена — кнопкой «Назад».
-- Осмотр буя уводил камеру второго игрока к бую.
-- После F10 лодка P2 иногда появлялась внутри скалы.
-- Рамка выбора P1 перескакивала на кнопки причала P2.
-- Уведомления P2 наезжали на общие часы.
-- P2 застревал у причала после отчаливания («выехал не полностью»): событие отчаливания уходило P1.
-- Пауза, поставленная P2 при открытом окне, записывалась за P1.
-- Подсказка предмета закрывала ячейки трюма.
-- Шов посередине каждой половины на воде: камера отражений рисовала только в половину своей текстуры.
-- Ночью у P2 его лодка и всё вокруг тонули в тумане: центр ночного тумана ставился по лодке P1. Теперь у каждой половины свой.
-- Удар монстра, смерча и опасных мест достаётся той лодке, которую ударили; раньше всё шло в трюм P1.
-- Затемнение вокруг карты, журнала, сообщений и энциклопедии — на всю половину игрока, как в оригинале.
-- Окна каюты P2 считались «ничьими» после установки владельцев.
-- Окно улучшений («Плавучий док») или исследований у P2 переставало закрываться, если P1 тем временем открыл и закрыл своё окно.
-- Подсказка узла улучшения или исследования P2 показывалась в половине P1.
-- Крестовина второго геймпада не открывала карту, журнал и другие окна быстрыми действиями.
-- В новой кооп-игре кооп включался посреди вступления: у P2 не было компаса и глаза паники, камера причала не включалась (кнопки причала наезжали друг на друга), вступление шло в обеих половинах. Теперь кооп включается после вступления.
-- Сюжет не засчитывал разговоры P2: пройденные им узлы разговора не записывались.
-- Обучающая подсказка («Вращайте камеру…») уходила к стыку половин и обрезалась.
-- Метка, поставленная одним игроком, не появлялась на уже открытой карте другого.
-- Код игры, вызванный «ничьим» (выключение кнопок, обратные вызовы, лямбды, асинхронные методы), работал от имени P1: рамка выбора P2 зависала на карте, окно P1 «оставалось открытым» у P2 и его лодка не могла плыть, уведомления видели оба. Теперь весь такой код — от имени владельца (`docs/ownership.md`).
-- Пауза: меню ведёт только тот, кто её поставил; второй геймпад больше не листает меню и не открывает карту за ним.
-- Маленькие огненные рыбы Хребта не видели лодку P2.
-- Когда лодки далеко друг от друга, у обеих гас мир вокруг (куски островов, точки лова).
+- Vibration goes only to the gamepad of the player it happened to; the players' vibrations no longer stack (issue 45).
+- A second-boat file that could not be read (broken or from a newer mod version) is no longer lost: a file from a newer version is read (unknown fields are skipped), and a copy is kept next to it before it is overwritten or the boat is recreated. In solo play the partner's boat at a distant dock is now found (issue 44).
+- Changing the resolution or window size during co-op lays out the halves, tooltips and control prompts again. Before, on ultrawide screens the UI stood as a column in the middle of each half and P1's prompts spilled into P2's half (issue 43).
+- P2's research or upgrade node tooltip spilled into P1's half.
+- Game banners ("Research complete", upgrade, ability, trophy, book) were placed across the seam; now they appear in the half of the player the event belongs to.
+- The marker above an interaction point (dock anchor, fish) was shared and visible to both; now each player has their own.
+- The partner's dock screen did not refresh after a conversation unlocked new places, and the debt bar differed between players.
+- After a boat sank, "Load last save" loaded the game without the second boat; "boost" errors flooded the death screen.
+- The player waiting for the partner to sleep did not know how to cancel: the notification now says "hold B".
+- Sleeping together: "Wake up" (B) works for either player.
+- The pause menu and settings show one tooltip and one selection frame; only whoever opened them navigates.
+- Notifications about a monster hitting P2 no longer show at P1.
+- "Who is playing today?" window: "Together" on top, the two "Solo" buttons below, cancel with "Back".
+- Inspecting a buoy moved the second player's camera to the buoy.
+- After F10, P2's boat sometimes appeared inside a rock.
+- P1's selection frame jumped onto P2's dock buttons.
+- P2's notifications overlapped the shared clock.
+- P2 got stuck at the dock after undocking ("half left the berth"): the undock event went to P1.
+- A pause set by P2 with a window open was attributed to P1.
+- The item tooltip covered hold cells.
+- A seam on the water in the middle of each half: the reflection camera drew only into half of its texture.
+- At night P2's boat and its surroundings drowned in fog: the night fog centre followed P1's boat. Now each half has its own.
+- Hits from monsters, waterspouts and hazards go to the boat that was hit; before, everything went into P1's hold.
+- The dimming around the map, journal, messages and encyclopedia covers the player's whole half, as in the original.
+- P2's cabin windows were treated as ownerless after owners were set.
+- P2's upgrade ("Floating Dock") or research window stopped closing if P1 opened and closed their own window meanwhile.
+- P2's upgrade or research node tooltip appeared in P1's half.
+- The second gamepad's D-pad did not open the map, journal and other windows via quick actions.
+- In a new co-op game co-op started in the middle of the intro: P2 had no compass and panic eye, the dock camera did not turn on (dock buttons overlapped), the intro played in both halves. Now co-op starts after the intro.
+- The story did not count P2's conversations: dialogue nodes visited by P2 were not recorded.
+- The tutorial hint ("Rotate the camera…") drifted to the seam and got cut.
+- A stamp placed by one player did not appear on the other's already open map.
+- Game code called by "nobody" (disabled buttons, callbacks, lambdas, async methods) ran as P1: P2's selection frame got stuck on the map, P1's window "stayed open" for P2 and P2's boat could not move, both players saw the notifications. Now all such code runs as its owner (`docs/ownership.md`).
+- Pause: only the player who paused navigates the menu; the second gamepad no longer scrolls the menu or opens the map for them.
+- The small Devil's Spine fire fish did not see P2's boat.
+- When the boats were far apart, the world went dark around both (pieces of islands, fishing spots).
 
 ## [0.1.0] — 2026-12-06
 
-Первая версия в git: всё, что сделано до переноса.
+The first version in git: everything done before the move.
 
-### Добавлено
+### Added
 
-- Экран пополам: у каждого игрока своя камера, лодка, управление со своего геймпада.
-- Свои умения, фонари, радиальное меню, подзорная труба; замедление в радиальном меню — для обоих.
-- Свой интерфейс у каждого: трюм, окна причала, подсказки управления, разговоры с NPC (свой движок диалогов у P2 с общими переменными сюжета).
-- Рыбалка у каждого своя: окно лова, мини-игры, лоток улова.
-- Сохранение лодки, улучшений и трюма P2 в отдельном файле рядом с сейвом.
-- Время: идёт, если плывёт или рыбачит хотя бы один, без сложения.
-- Раскладка интерфейса половины по макету (масштаб 0,74): трюм справа, магазин и склад слева, реплика внизу слева, окно лова с лотком в левой колонке, общие часы по центру, компас у каждого.
-- Подсказка предмета и рамка выбора кнопки — свои у каждого.
-- Карта, журнал, сообщения, энциклопедия — в своей половине, без паузы; на карте обе лодки.
-- Только геймпадные подсказки управления в кооперативе.
-- Тестовый режим: два виртуальных геймпада, сценарии, снимки, выгрузка интерфейса; запись сейвов в тесте заблокирована.
+- Split screen: each player has their own camera, boat and controls on their own gamepad.
+- Own abilities, lights, radial menu, spyglass; the radial menu slow-down applies to both.
+- Own UI for each player: hold, dock windows, control prompts, conversations with NPCs (P2 has their own dialogue engine with shared story variables).
+- Fishing is per player: fishing window, minigames, catch tray.
+- P2's boat, upgrades and hold are saved in a separate file next to the save.
+- Time runs while at least one player is sailing or fishing, without adding up.
+- Half-screen UI layout from the mockup (scale 0.74): hold on the right, shop and storage on the left, dialogue line at the bottom left, fishing window with the tray in the left column, a shared clock in the centre, a compass for each player.
+- The item tooltip and the button selection frame are per player.
+- Map, journal, messages, encyclopedia open in your own half without pausing; both boats are on the map.
+- Gamepad-only control prompts in co-op.
+- Test mode: two virtual gamepads, scenarios, screenshots, UI export; save writing is blocked in tests.
