@@ -8,8 +8,9 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), versions: [Sem
 
 ### Added
 
+- Game version check: co-op works only on DREDGE versions the mod was tested on (now 1.5.3). After a game update to an unknown version the "Co-op (2 players)" button explains that co-op is off until the mod is updated, and co-op does not start, so co-op saves are safe; single-player works as usual. The first log line says whether the game version is supported.
 - A "Report a bug" button in the bottom row of the pause and settings menu opens the bug report form on GitHub in the game's language (a free GitHub account is needed).
-- Setup program for regular players `DREDGE-SplitScreen-Coop-Setup.exe` (`installer/`): finds DREDGE (Steam, GOG), checks the Winch version and installs or updates Winch only when it is missing or older than required, downloads the mod from the latest GitHub release, can remove the mod. The README describes two ways to install: the setup program and manual.
+- Setup program for regular players `DREDGE-SplitScreen-Coop-Setup.exe` (`installer/`): finds DREDGE (Steam, GOG), installs exactly Winch 0.6.2, the version the mod is tested with, from a direct link and checks its SHA-256 (a new Winch release or a replaced file cannot break the mod); a Winch that is already 0.6.2 is left as it is, an older one is replaced, a newer one gets a warning and an offer to go back to 0.6.2; downloads the mod from the latest GitHub release, can remove the mod; a clear message when GitHub has no release yet or there is no internet. The README describes two ways to install: the setup program and manual.
 - Random world events are per player — by their own panic, location and time. The same threat never runs for both at once; boats close together share one event.
 - Location monsters (the night fish, the Gale Cliffs serpent, Devil's Spine and Twisted Strand monsters, crocodiles, the ice monster) appear in the same numbers as in single-player and follow the nearest boat.
 - Ocean, fog, water colour and the panic effect follow the boat of each half.

@@ -25,7 +25,7 @@ Beta · Windows · Winch mod · [Русская версия](README_RU.md)
 | | |
 |---|---|
 | Game | DREDGE 1.5.3 on Steam or GOG (not the Microsoft Store version) |
-| Mod loader | [Winch](https://github.com/DREDGE-Mods/Winch) 0.6.2 or newer |
+| Mod loader | [Winch 0.6.2](https://github.com/DREDGE-Mods/Winch/releases/tag/v0.6.2) — the version the mod is tested with; newer ones may work, but are not checked |
 | System | Windows |
 | Controllers | **Two gamepads.** Keyboard and mouse are not used in co-op |
 
@@ -35,14 +35,14 @@ Beta · Windows · Winch mod · [Русская версия](README_RU.md)
 
 1. Download `DREDGE-SplitScreen-Coop-Setup.exe` from [Releases](../../releases) and run it.
 2. Windows may show "Windows protected your PC" — the setup is not signed. Click **More info → Run anyway**.
-3. The setup finds DREDGE by itself (Steam or GOG); check the folder and click **Install**. It downloads the mod and, if needed, the [Winch](https://github.com/DREDGE-Mods/Winch) mod loader: Winch is installed when it is missing or older than the mod needs; a suitable Winch is left as it is.
+3. The setup finds DREDGE by itself (Steam or GOG); check the folder and click **Install**. It downloads the mod and, if needed, the [Winch](https://github.com/DREDGE-Mods/Winch) mod loader: the setup always installs Winch 0.6.2, the version the mod is tested with, and checks the file's checksum. If your Winch is newer, the setup warns that co-op may not work right and offers to go back to 0.6.2.
 4. Start the game — the main menu now has a **Co-op (2 players)** button.
 
 To update the mod, run the setup again (**Update**). To remove it, click **Remove the mod**: Winch and co-op saves stay.
 
 ### Advanced: manual
 
-1. Install [Winch](https://github.com/DREDGE-Mods/Winch) 0.6.2 or newer.
+1. Install [Winch 0.6.2](https://github.com/DREDGE-Mods/Winch/releases/tag/v0.6.2): unpack `Winch.zip` into the DREDGE folder.
 2. Download `ZoZeck.DredgeSplitScreenCoop.zip` from [Releases](../../releases).
 3. Create the folder `DREDGE/Mods/ZoZeck.DredgeSplitScreenCoop/` and unpack the archive into it.
 4. Start the game — the main menu now has a **Co-op (2 players)** button.

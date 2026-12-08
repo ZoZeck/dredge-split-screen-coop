@@ -11,9 +11,9 @@
 | Папка | Что внутри |
 |---|---|
 | `src/DredgeSplitScreen/` | исходники мода (`Coop*.cs` — по подсистемам, `Loader.cs` — точка входа) |
-| `tests/scenarios/` | сценарии автотестов для встроенного тестового режима (два виртуальных геймпада) |
+| `tests/` | тесты кодом без игры (`unit/`) и игровые сценарии для тестового режима (`regression/`, два виртуальных геймпада) |
 | `tools/` | сборка, запуск автотеста, разбор сборок игры (`il/`), генератор макета интерфейса (`mockup/`) |
-| `docs/` | журнал работы (`HANDOFF.md`), решения по дизайну (`decisions.md`) |
+| `docs/` | устройство мода: чей код (`ownership.md`), кооп-сохранения (`saves.md`), картинки для README |
 | `local/` | рабочие данные, **не в git**: выгрузка спрайтов игры, снимки, вывод макета |
 
 ## Сборка
@@ -23,7 +23,7 @@
 | Сборка | Команда | Что внутри |
 |---|---|---|
 | Тестовая (`-c Test`) | `tools/build.sh` — прямо в папку модов игры (путь — переменная `DREDGE_DIR`) | всё, плюс тестовый режим (`autotest.txt`, `autorun.txt`), выгрузки интерфейса и сцены, отладочные клавиши F7–F11 |
-| Для игроков (`-c Release`) | `tools/release.sh` → `local/release/DredgeSplitScreen-<версия>.zip` | без тестового кода (файлы `CoopTest*`, `CoopAutorun`, `CoopDiagnostics`, `UiExport`, `UiDump`, `SceneDump` не компилируются, остальное — под `#if COOPTEST`) |
+| Для игроков (`-c Release`) | `tools/release.sh` → `local/release/<ModGUID>.zip` и установщик | без тестового кода (файлы `CoopTest*`, `CoopAutorun`, `CoopDiagnostics`, `UiExport`, `UiDump`, `SceneDump` не компилируются, остальное — под `#if COOPTEST`) |
 
 Автотесты в игре работают только с тестовой сборкой; юнит-тесты (`tools/run-unit-tests.sh`) проверяют сборку для игроков.
 
@@ -41,5 +41,5 @@ tools/run-test.sh tests/scenarios/docks-both.txt 300
 
 - [CONTRIBUTING.md](../CONTRIBUTING.md) — правила коммитов, веток и версий
 - [CHANGELOG.md](../CHANGELOG.md) / [CHANGELOG_RU.md](../CHANGELOG_RU.md) — история версий (английский / русский)
-- [docs/decisions.md](decisions.md) — решения по геймплею и интерфейсу кооператива
-- [docs/HANDOFF.md](HANDOFF.md) — подробный журнал разработки и устройства мода
+- [docs/ownership.md](ownership.md) — от имени какого игрока выполняется код игры
+- [docs/saves.md](saves.md) — кооп-сохранения: где лежат, когда пишутся, формат файла лодки 2
