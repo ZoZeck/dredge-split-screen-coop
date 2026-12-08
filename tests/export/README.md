@@ -1,7 +1,9 @@
-# Выгрузка состояний интерфейса для макета
+# UI state export for the mockup
 
-Каждый файл — одно состояние экрана в коопе глазами игроков (обе половины).
-`tools/export-ui.sh` прогоняет их за один запуск игры (как `run-all-tests.sh`),
-в конце каждого — `ui off` + `shot bg-…` (мир без интерфейса, фон доски),
-`ui on` + `uiexport …` (дерево интерфейса со спрайтами) + `shot …` (сверка).
-Доски макета собирает `tools/mockup/gen_coop.py` из `local/uiexport-coop`.
+[Русская версия](README_RU.md)
+
+Each file is one screen state in co-op as the players see it (both halves).
+`tools/export-ui.sh` runs them all in one game launch (like `run-all-tests.sh`);
+each ends with `ui off` + `shot bg-…` (the world without UI, the board background),
+`ui on` + `uiexport …` (the UI tree with sprites) + `shot …` (for comparison).
+The mockup boards are built by `tools/mockup/gen_coop.py` from `local/uiexport-coop`.

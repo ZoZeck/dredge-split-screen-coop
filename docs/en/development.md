@@ -21,7 +21,7 @@ For those who want to build the mod or change the code. Commit and version rules
 - `tools/run-unit-tests.sh` — co-op rules and checks on the game DLL, without starting the game, in seconds.
 - `tools/run-all-tests.sh` — everything: unit tests and the in-game scenarios from `tests/regression`. Needs the test build. In test mode the mod drives two virtual gamepads itself and does not touch your saves. About half an hour on one copy of the game, twice as fast on two.
 
-Scenario commands are described in [tests/README.md](../../tests/README.md) (in Russian).
+Scenario commands are described in [tests/README.md](../../tests/README.md).
 
 ## How the mod works
 
